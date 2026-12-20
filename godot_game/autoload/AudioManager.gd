@@ -1,0 +1,180 @@
+extends Node
+
+## Dual-deck adaptive crossfading music engine + SFX + Music Bus Ducking during voice lines.
+
+const MUSIC_PATHS := {
+	"01_starting_screen":    "res://assets/audio/music/01_starting_screen.mp3",
+	"02_loading_screen":     "res://assets/audio/music/02_loading_screen.ogg",
+	"03_tavern_camp":        "res://assets/audio/music/03_tavern_camp.mp3",
+	"04_gothic_exploration": "res://assets/audio/music/04_gothic_exploration.mp3",
+	"05_mystery_tension":    "res://assets/audio/music/05_mystery_tension.ogg",
+	"06_boss_showdown":      "res://assets/audio/music/06_boss_showdown.mp3",
+	"07_tragedy_betrayal":   "res://assets/audio/music/07_tragedy_betrayal.mp3",
+}
+
+const SFX_PATHS := {
+	"click":    "res://assets/audio/sfx/rpg_sound_pack/interface/interface1.wav",
+	"hover":    "res://assets/audio/sfx/rpg_sound_pack/interface/interface2.wav",
+	"page":     "res://assets/audio/sfx/rpg_sound_pack/inventory/cloth.wav",
+	"coin":     "res://assets/audio/sfx/rpg_sound_pack/inventory/coin.wav",
+	"dice":     "res://assets/audio/sfx/rpg_sound_pack/inventory/wood-small.wav",
+	"nat20":    "res://assets/audio/sfx/rpg_sound_pack/spell/spell.wav",
+	"nat1":     "res://assets/audio/sfx/rpg_sound_pack/battle/swing.wav",
+	"potion":   "res://assets/audio/sfx/rpg_sound_pack/inventory/bottle.wav",
+}
+
+var _deck_a: AudioStreamPlayer
+var _deck_b: AudioStreamPlayer
+var _active_is_a := true
+var _current_track := ""
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _sfx_idx := 0
+var _sfx_cache: Dictionary = {}
+var _music_base_db := -4.0
+var _duck_tween: Tween
+
+
+func _ready() -> void:
+	_deck_a = AudioStreamPlayer.new()
+	_deck_a.bus = &"Music"
+	add_child(_deck_a)
+
+	_deck_b = AudioStreamPlayer.new()
+	_deck_b.bus = &"Music"
+	add_child(_deck_b)
+
+	for i in range(6):
+		var p := AudioStreamPlayer.new()
+		p.bus = &"SFX"
+		add_child(p)
+		_sfx_players.append(p)
+
+
+func _load_audio_stream(res_path: String) -> AudioStream:
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	if not FileAccess.file_exists(abs_path):
+		return null
+	var ext := abs_path.get_extension().to_lower()
+	if ext == "mp3":
+		var f := FileAccess.open(abs_path, FileAccess.READ)
+		if f == null:
+			return null
+		var s := AudioStreamMP3.new()
+		s.data = f.get_buffer(f.get_length())
+		s.loop = true
+		return s
+	elif ext == "ogg":
+		var s := AudioStreamOggVorbis.load_from_file(abs_path)
+		if s:
+			s.loop = true
+		return s
+	elif ext == "wav":
+		return _load_wav_file(abs_path)
+	return null
+
+
+func _load_wav_file(abs_path: String) -> AudioStreamWAV:
+	var f := FileAccess.open(abs_path, FileAccess.READ)
+	if f == null:
+		return null
+	var bytes := f.get_buffer(f.get_length())
+	return parse_wav_bytes(bytes)
+
+
+static func parse_wav_bytes(bytes: PackedByteArray) -> AudioStreamWAV:
+	if bytes.size() < 44:
+		return null
+	var channels := bytes.decode_u16(22)
+	var sample_rate := bytes.decode_u32(24)
+	var bits_per_sample := bytes.decode_u16(34)
+
+	# Locate 'data' chunk robustly
+	var pos := 12
+	var data_offset := 44
+	var data_size := bytes.size() - 44
+	while pos + 8 <= bytes.size():
+		var chunk_id := bytes.slice(pos, pos + 4).get_string_from_ascii()
+		var chunk_size := bytes.decode_u32(pos + 4)
+		if chunk_id == "data":
+			data_offset = pos + 8
+			data_size = mini(chunk_size, bytes.size() - data_offset)
+			break
+		pos += 8 + chunk_size
+
+	var wav := AudioStreamWAV.new()
+	wav.mix_rate = sample_rate
+	wav.stereo = (channels == 2)
+	wav.format = AudioStreamWAV.FORMAT_16_BITS if bits_per_sample == 16 else AudioStreamWAV.FORMAT_8_BITS
+	wav.data = bytes.slice(data_offset, data_offset + data_size)
+	return wav
+
+
+func play_music(state_id: String, crossfade_sec: float = 1.4) -> void:
+	if state_id == _current_track:
+		return
+	var path: String = MUSIC_PATHS.get(state_id, MUSIC_PATHS["04_gothic_exploration"])
+	var stream := _load_audio_stream(path)
+	if stream == null:
+		return
+	_current_track = state_id
+
+	var incoming := _deck_b if _active_is_a else _deck_a
+	var outgoing := _deck_a if _active_is_a else _deck_b
+	_active_is_a = not _active_is_a
+
+	incoming.stream = stream
+	incoming.volume_db = -36.0
+	incoming.play()
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(incoming, "volume_db", 0.0, crossfade_sec)
+	if outgoing.playing:
+		tw.tween_property(outgoing, "volume_db", -40.0, crossfade_sec)
+		tw.chain().tween_callback(outgoing.stop)
+
+
+func play_sfx(sfx_name: String, pitch_jitter: float = 0.05) -> void:
+	if not _sfx_cache.has(sfx_name):
+		var p: String = SFX_PATHS.get(sfx_name, "")
+		if p.is_empty():
+			return
+		var st := _load_audio_stream(p)
+		if st == null:
+			return
+		_sfx_cache[sfx_name] = st
+	var player := _sfx_players[_sfx_idx]
+	_sfx_idx = (_sfx_idx + 1) % _sfx_players.size()
+	player.stream = _sfx_cache[sfx_name]
+	player.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+	player.play()
+
+
+func set_bus_volume_pct(bus_name: String, pct: float) -> void:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	var clamped := clampf(pct, 0.0, 100.0)
+	if clamped <= 0.5:
+		AudioServer.set_bus_mute(idx, true)
+	else:
+		AudioServer.set_bus_mute(idx, false)
+		var db := linear_to_db(clamped / 100.0)
+		AudioServer.set_bus_volume_db(idx, db)
+		if bus_name == "Music":
+			_music_base_db = db
+
+
+func duck_music(ducked: bool) -> void:
+	var idx := AudioServer.get_bus_index("Music")
+	if idx < 0 or AudioServer.is_bus_mute(idx):
+		return
+	if _duck_tween:
+		_duck_tween.kill()
+	var target_db := (_music_base_db - 9.0) if ducked else _music_base_db
+	_duck_tween = create_tween()
+	_duck_tween.tween_method(
+		func(v: float) -> void: AudioServer.set_bus_volume_db(idx, v),
+		AudioServer.get_bus_volume_db(idx),
+		target_db,
+		0.35
+	)

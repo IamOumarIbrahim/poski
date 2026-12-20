@@ -262,11 +262,11 @@ NIGHTLY_TWISTS: list[dict] = [
 
 MUSIC_TRACKS: dict[str, str] = {
     "01_starting_screen":    "audio/music/01_starting_screen.mp3",
-    "02_loading_screen":     "audio/music/02_loading_screen.flac",
+    "02_loading_screen":     "audio/music/02_loading_screen.ogg",
     "03_tavern_camp":        "audio/music/03_tavern_camp.mp3",
     "04_gothic_exploration": "audio/music/04_gothic_exploration.mp3",
     "05_mystery_tension":    "audio/music/05_mystery_tension.ogg",
-    "06_boss_showdown":      "audio/music/06_boss_showdown.wav",
+    "06_boss_showdown":      "audio/music/06_boss_showdown.mp3",
     "07_tragedy_betrayal":   "audio/music/07_tragedy_betrayal.mp3",
 }
 

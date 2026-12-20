@@ -7,3 +7,5 @@ frontend/dist/
 data/poski.db
 data/voice_cache/
 assets
+godot_game/assets
+godot_game/.godot/
