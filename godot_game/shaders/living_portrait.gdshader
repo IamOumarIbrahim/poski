@@ -91,6 +91,12 @@ void fragment() {
 			}
 		}
 
+		// 6. Dynamic Rim Light (subtle themed edge highlight along silhouette when speaking/lit)
+		float edge_l = smoothstep(0.08, 0.24, luma) * (1.0 - smoothstep(0.55, 0.85, luma));
+		float rim_dir = smoothstep(0.65, 0.15, inner_uv.x) * smoothstep(0.85, 0.15, inner_uv.y);
+		float rim_power = (0.10 + voice_amp * 0.18) * edge_l * rim_dir;
+		col.rgb = clamp(col.rgb + particle_color * rim_power, 0.0, 1.0);
+
 		float gray = dot(col.rgb, vec3(0.299, 0.587, 0.114));
 		col.rgb = mix(col.rgb, vec3(gray), desaturate);
 		col.rgb = mix(col.rgb, flash_color, hit_flash * 0.65);

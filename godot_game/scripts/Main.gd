@@ -126,6 +126,7 @@ func _ready() -> void:
 	font_alagard = _load_font(ALAGARD_PATH)
 	living_shader = load(LIVING_SHADER_PATH)
 	atmo_shader = load(ATMO_SHADER_PATH)
+	_apply_gothic_theme()
 
 	_build_title_screen()
 	_build_loading_screen()
@@ -347,6 +348,61 @@ func _load_font(res_path: String) -> FontFile:
 	return f
 
 
+func _apply_gothic_theme() -> void:
+	var th := Theme.new()
+	th.default_font = font_alagard
+
+	# Obsidian & Antique-Gold Panel StyleBox
+	var panel_sb := StyleBoxFlat.new()
+	panel_sb.bg_color = Color(0.067, 0.075, 0.106, 0.94)
+	panel_sb.border_color = Color(0.71, 0.55, 0.27, 0.95)
+	panel_sb.set_border_width_all(2)
+	panel_sb.set_corner_radius_all(3)
+	panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
+	panel_sb.shadow_size = 6
+	th.set_stylebox("panel", "Panel", panel_sb)
+
+	# Class Cards / Generic Gothic Buttons
+	var btn_norm := StyleBoxFlat.new()
+	btn_norm.bg_color = Color(0.08, 0.09, 0.13, 0.95)
+	btn_norm.border_color = Color(0.58, 0.44, 0.22, 0.90)
+	btn_norm.set_border_width_all(2)
+	btn_norm.set_corner_radius_all(3)
+	btn_norm.set_content_margin_all(12)
+
+	var btn_hov := btn_norm.duplicate() as StyleBoxFlat
+	btn_hov.bg_color = Color(0.14, 0.12, 0.15, 0.98)
+	btn_hov.border_color = Color(0.95, 0.78, 0.42, 1.0)
+
+	var btn_prs := btn_norm.duplicate() as StyleBoxFlat
+	btn_prs.bg_color = Color(0.18, 0.14, 0.10, 1.0)
+	btn_prs.border_color = Color(1.0, 0.85, 0.46, 1.0)
+
+	th.set_stylebox("normal", "Button", btn_norm)
+	th.set_stylebox("hover", "Button", btn_hov)
+	th.set_stylebox("pressed", "Button", btn_prs)
+	th.set_stylebox("focus", "Button", btn_hov)
+
+	# Dark Obsidian LineEdit Inputs
+	var le_sb := StyleBoxFlat.new()
+	le_sb.bg_color = Color(0.05, 0.055, 0.08, 0.96)
+	le_sb.border_color = Color(0.62, 0.48, 0.25, 0.92)
+	le_sb.set_border_width_all(2)
+	le_sb.set_corner_radius_all(2)
+	le_sb.content_margin_left = 12
+	le_sb.content_margin_right = 12
+
+	var le_focus := le_sb.duplicate() as StyleBoxFlat
+	le_focus.border_color = Color(0.96, 0.80, 0.44, 1.0)
+
+	th.set_stylebox("normal", "LineEdit", le_sb)
+	th.set_stylebox("focus", "LineEdit", le_focus)
+	th.set_color("font_color", "LineEdit", Color(0.95, 0.90, 0.78))
+	th.set_color("font_placeholder_color", "LineEdit", Color(0.56, 0.53, 0.48))
+
+	theme = th
+
+
 func _load_tex(res_path: String) -> Texture2D:
 	if _tex_cache.has(res_path):
 		return _tex_cache[res_path]
@@ -437,26 +493,26 @@ func _build_title_screen() -> void:
 	vbox.add_theme_constant_override("separation", 16)
 	screen_title.add_child(vbox)
 
-	var btn_new := _make_pixel_button("NEW CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 30)
+	var btn_new := _make_pixel_button("NEW CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 30)
 	btn_new.pressed.connect(func() -> void: show_screen("creator"))
 	vbox.add_child(btn_new)
 
-	var btn_cont := _make_pixel_button("CONTINUE CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
+	var btn_cont := _make_pixel_button("CONTINUE CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
 	btn_cont.pressed.connect(func() -> void:
 		show_screen("saves")
 		GameClient.fetch_saves()
 	)
 	vbox.add_child(btn_cont)
 
-	var btn_inf := _make_pixel_button("INFINITE SANDBOX", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
+	var btn_inf := _make_pixel_button("INFINITE SANDBOX", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
 	btn_inf.pressed.connect(func() -> void: _start_with_loading("Kaelia", "Cinder", "oathspeaker", "infinite", {}))
 	vbox.add_child(btn_inf)
 
-	var btn_settings := _make_pixel_button("SETTINGS", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
+	var btn_settings := _make_pixel_button("SETTINGS", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
 	btn_settings.pressed.connect(func() -> void: settings_overlay.visible = true)
 	vbox.add_child(btn_settings)
 
-	var btn_quit := _make_pixel_button("QUIT", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
+	var btn_quit := _make_pixel_button("QUIT", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
 	btn_quit.pressed.connect(func() -> void: get_tree().quit())
 	vbox.add_child(btn_quit)
 
@@ -894,9 +950,10 @@ func _on_state_updated(state: Dictionary) -> void:
 		int(state.get("day", 1)),
 	]
 
-	# Background & Music
+	# Background, District Reverb Zone & Music
 	var bg_rel: String = str(node.get("background", "backgrounds/1080p/02_hearth_tavern.png"))
 	dlg_bg.texture = _load_tex("res://assets/" + bg_rel)
+	AudioManager.set_reverb_zone(str(state.get("current_district", "hearth_tavern")))
 	AudioManager.play_music(str(node.get("music_state", "03_tavern_camp")), 1.2)
 
 	# Boss Dialogue Duel Resolve Bar

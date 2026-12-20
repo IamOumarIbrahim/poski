@@ -98,8 +98,8 @@ func _build_ui() -> void:
 	btn_close.size = Vector2(300, 66)
 	btn_close.ignore_texture_size = true
 	btn_close.stretch_mode = TextureButton.STRETCH_SCALE
-	btn_close.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_280x64.png")
-	btn_close.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_280x64.png")
+	btn_close.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
+	btn_close.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn_close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_close.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)

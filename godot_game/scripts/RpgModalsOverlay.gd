@@ -360,9 +360,9 @@ func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> T
 	btn.size = sz
 	btn.ignore_texture_size = true
 	btn.stretch_mode = TextureButton.STRETCH_SCALE
-	btn.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_280x64.png")
-	btn.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_280x64.png")
-	btn.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_280x64.png")
+	btn.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
+	btn.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
+	btn.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var lbl := Label.new()
 	lbl.text = label_text

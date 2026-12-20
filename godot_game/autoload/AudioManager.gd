@@ -32,6 +32,7 @@ var _sfx_idx := 0
 var _sfx_cache: Dictionary = {}
 var _music_base_db := -12.0
 var _duck_tween: Tween
+var _voice_reverb: AudioEffectReverb
 
 
 func _ready() -> void:
@@ -39,6 +40,15 @@ func _ready() -> void:
 	set_bus_volume_pct("Music", 25.0)
 	set_bus_volume_pct("Voice", 65.0)
 	set_bus_volume_pct("SFX", 35.0)
+
+	# District Reverb Zone effect on Voice bus (subtle room acoustics)
+	var v_idx: int = AudioServer.get_bus_index("Voice")
+	if v_idx >= 0:
+		_voice_reverb = AudioEffectReverb.new()
+		_voice_reverb.room_size = 0.35
+		_voice_reverb.damping = 0.55
+		_voice_reverb.wet = 0.10
+		AudioServer.add_bus_effect(v_idx, _voice_reverb)
 
 	_deck_a = AudioStreamPlayer.new()
 	_deck_a.bus = &"Music"
@@ -183,6 +193,24 @@ func set_bus_volume_pct(bus_name: String, pct: float) -> void:
 		AudioServer.set_bus_volume_db(idx, db)
 		if bus_name == "Music":
 			_music_base_db = db
+
+
+func set_reverb_zone(district_id: String) -> void:
+	if _voice_reverb == null:
+		return
+	match district_id:
+		"cathedral_quarter", "lake_of_sorrows":
+			_voice_reverb.room_size = 0.78
+			_voice_reverb.wet = 0.24
+		"arcane_academy":
+			_voice_reverb.room_size = 0.60
+			_voice_reverb.wet = 0.17
+		"dead_cornfield":
+			_voice_reverb.room_size = 0.45
+			_voice_reverb.wet = 0.12
+		_:
+			_voice_reverb.room_size = 0.24
+			_voice_reverb.wet = 0.08
 
 
 func duck_music(ducked: bool) -> void:
