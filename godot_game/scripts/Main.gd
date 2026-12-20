@@ -362,23 +362,27 @@ func _apply_gothic_theme() -> void:
 	var th := Theme.new()
 	th.default_font = font_alagard
 
-	# Obsidian & Antique-Gold Panel StyleBox
+	# Obsidian & Antique-Gold Panel StyleBox with deep grounding contact shadow
 	var panel_sb := StyleBoxFlat.new()
-	panel_sb.bg_color = Color(0.067, 0.075, 0.106, 0.94)
+	panel_sb.bg_color = Color(0.067, 0.075, 0.106, 0.95)
 	panel_sb.border_color = Color(0.71, 0.55, 0.27, 0.95)
 	panel_sb.set_border_width_all(2)
 	panel_sb.set_corner_radius_all(3)
-	panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.65)
-	panel_sb.shadow_size = 6
+	panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.82)
+	panel_sb.shadow_size = 18
+	panel_sb.shadow_offset = Vector2(0, 8)
 	th.set_stylebox("panel", "Panel", panel_sb)
 
-	# Class Cards / Generic Gothic Buttons
+	# Class Cards / Choice Buttons with grounded drop shadow
 	var btn_norm := StyleBoxFlat.new()
-	btn_norm.bg_color = Color(0.08, 0.09, 0.13, 0.95)
-	btn_norm.border_color = Color(0.58, 0.44, 0.22, 0.90)
+	btn_norm.bg_color = Color(0.08, 0.09, 0.13, 0.96)
+	btn_norm.border_color = Color(0.58, 0.44, 0.22, 0.92)
 	btn_norm.set_border_width_all(2)
 	btn_norm.set_corner_radius_all(3)
 	btn_norm.set_content_margin_all(12)
+	btn_norm.shadow_color = Color(0.0, 0.0, 0.0, 0.78)
+	btn_norm.shadow_size = 14
+	btn_norm.shadow_offset = Vector2(0, 6)
 
 	var btn_hov := btn_norm.duplicate() as StyleBoxFlat
 	btn_hov.bg_color = Color(0.14, 0.12, 0.15, 0.98)
@@ -508,26 +512,26 @@ func _build_title_screen() -> void:
 	vbox.add_theme_constant_override("separation", 16)
 	screen_title.add_child(vbox)
 
-	var btn_new := _make_pixel_button("NEW CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 30)
+	var btn_new := _make_pixel_button("new chronicle", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 32)
 	btn_new.pressed.connect(func() -> void: show_screen("creator"))
 	vbox.add_child(btn_new)
 
-	var btn_cont := _make_pixel_button("CONTINUE CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
+	var btn_cont := _make_pixel_button("continue chronicle", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 30)
 	btn_cont.pressed.connect(func() -> void:
 		show_screen("saves")
 		GameClient.fetch_saves()
 	)
 	vbox.add_child(btn_cont)
 
-	var btn_inf := _make_pixel_button("INFINITE SANDBOX", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
+	var btn_inf := _make_pixel_button("infinite sandbox", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 30)
 	btn_inf.pressed.connect(func() -> void: _start_with_loading("Kaelia", "Cinder", "oathspeaker", "infinite", {}))
 	vbox.add_child(btn_inf)
 
-	var btn_settings := _make_pixel_button("SETTINGS", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
+	var btn_settings := _make_pixel_button("settings", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 30)
 	btn_settings.pressed.connect(func() -> void: settings_overlay.visible = true)
 	vbox.add_child(btn_settings)
 
-	var btn_quit := _make_pixel_button("QUIT", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 28)
+	var btn_quit := _make_pixel_button("quit", "res://assets/ui/buttons/btn_dark_lg_choice_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png", Vector2(420, 68), 30)
 	btn_quit.pressed.connect(func() -> void: get_tree().quit())
 	vbox.add_child(btn_quit)
 
@@ -652,69 +656,64 @@ func _build_dialogue_screen() -> void:
 	hud_right.add_theme_constant_override("separation", 10)
 	screen_dialogue.add_child(hud_right)
 
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_world_map.png", "M", "World Map [M]", func() -> void: map_overlay.open_with_state(GameClient.current_state)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/controls/icons/icon_inventory.png", "I", "Inventory [I]", func() -> void: rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_party_camp.png", "P", "Party & Factions [P]", func() -> void: rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_quest_new.png", "J", "Quests [J]", func() -> void: rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_dialogue_log.png", "L", "Chronicle Log [L]", func() -> void: rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)))
-
-	var btn_replay := _make_pixel_button("R", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(56, 46), 20)
-	btn_replay.tooltip_text = "Replay Character Voice [R]"
-	btn_replay.pressed.connect(func() -> void: VoiceClient.replay_last())
-	hud_right.add_child(btn_replay)
-
-	var btn_cfg := _make_pixel_button("OPT", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(78, 46), 18)
-	btn_cfg.tooltip_text = "Settings [Esc]"
-	btn_cfg.pressed.connect(func() -> void: settings_overlay.visible = not settings_overlay.visible)
-	hud_right.add_child(btn_cfg)
-
-	var btn_menu := _make_pixel_button("TITLE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(96, 46), 18)
-	btn_menu.tooltip_text = "Return to Title Screen"
-	btn_menu.pressed.connect(func() -> void:
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_world_map.png", "m", "world map [m]", func() -> void: map_overlay.open_with_state(GameClient.current_state)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/controls/icons/icon_inventory.png", "i", "inventory [i]", func() -> void: rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_party_camp.png", "p", "party & factions [p]", func() -> void: rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_quest_new.png", "j", "quests [j]", func() -> void: rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_dialogue_log.png", "l", "chronicle log [l]", func() -> void: rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/skills/skill_persuasion.png", "r", "replay voice [r]", func() -> void: VoiceClient.replay_last()))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/rpg_systems/inventory_items/item_clockwork_gear.png", "esc", "settings [esc]", func() -> void: settings_overlay.visible = not settings_overlay.visible))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/rpg_systems/map_factions/pin_tavern_safe.png", "title", "return to title", func() -> void:
 		VoiceClient.stop()
 		show_screen("title")
 		AudioManager.play_music("01_starting_screen", 1.2)
-	)
-	hud_right.add_child(btn_menu)
+	))
 
-	# Boss Dialogue Duel Resolve Bar (hidden unless boss_duel active)
-	dlg_boss_bar = Control.new()
-	dlg_boss_bar.position = Vector2(660, 68)
-	dlg_boss_bar.size = Vector2(600, 64)
+	# Clean Obsidian & Gold Boss Resolve Bar (sits cleanly above portrait with breathing room)
+	dlg_boss_bar = Panel.new()
+	dlg_boss_bar.position = Vector2(680, 74)
+	dlg_boss_bar.size = Vector2(560, 42)
 	dlg_boss_bar.visible = false
 	screen_dialogue.add_child(dlg_boss_bar)
 
 	dlg_boss_fill_clip = Control.new()
 	dlg_boss_fill_clip.clip_contents = true
-	dlg_boss_fill_clip.position = Vector2(28, 18)
-	dlg_boss_fill_clip.size = Vector2(544, 28)
+	dlg_boss_fill_clip.position = Vector2(4, 4)
+	dlg_boss_fill_clip.size = Vector2(552, 34)
 	dlg_boss_bar.add_child(dlg_boss_fill_clip)
 
-	var bfill := TextureRect.new()
-	bfill.texture = _load_tex("res://assets/ui/rpg_systems/d20_duel/boss_bar_fill_crimson.png")
-	bfill.size = Vector2(544, 28)
-	bfill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var bfill := ColorRect.new()
+	bfill.color = Color(0.62, 0.12, 0.16, 0.92)
+	bfill.size = Vector2(552, 34)
 	dlg_boss_fill_clip.add_child(bfill)
 
-	var bframe := TextureRect.new()
-	bframe.texture = _load_tex("res://assets/ui/rpg_systems/d20_duel/boss_bar_frame.png")
-	bframe.size = Vector2(600, 64)
-	bframe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	dlg_boss_bar.add_child(bframe)
-
 	dlg_boss_name_lbl = Label.new()
-	dlg_boss_name_lbl.position = Vector2(0, 14)
-	dlg_boss_name_lbl.size = Vector2(600, 34)
+	dlg_boss_name_lbl.position = Vector2(0, 4)
+	dlg_boss_name_lbl.size = Vector2(560, 34)
 	dlg_boss_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dlg_boss_name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	dlg_boss_name_lbl.add_theme_font_override("font", font_alagard)
 	dlg_boss_name_lbl.add_theme_font_size_override("font_size", 24)
 	dlg_boss_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.85))
 	dlg_boss_bar.add_child(dlg_boss_name_lbl)
 
-	# Center 5-Layer Voice-Synced Living Portrait
+	# Deep Contact Shadow behind Living Portrait so it grounds into the scene
+	var portrait_shadow := Panel.new()
+	portrait_shadow.position = Vector2(684, 140)
+	portrait_shadow.size = Vector2(552, 344)
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	psb.shadow_color = Color(0.0, 0.0, 0.0, 0.85)
+	psb.shadow_size = 24
+	psb.shadow_offset = Vector2(0, 12)
+	portrait_shadow.add_theme_stylebox_override("panel", psb)
+	portrait_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_dialogue.add_child(portrait_shadow)
+
+	# Center 5-Layer Voice-Synced Living Portrait (clear 16px gap below boss bar)
 	dlg_portrait = TextureRect.new()
-	dlg_portrait.position = Vector2(680, 128)
-	dlg_portrait.size = Vector2(560, 356)
+	dlg_portrait.position = Vector2(680, 132)
+	dlg_portrait.size = Vector2(560, 352)
 	dlg_portrait.pivot_offset = Vector2(280, 178)
 	dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dlg_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -755,6 +754,19 @@ func _build_dialogue_screen() -> void:
 	dlg_roll_lbl.add_theme_font_size_override("font_size", 24)
 	dlg_roll_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
 	screen_dialogue.add_child(dlg_roll_lbl)
+
+	# Deep Contact Shadow under Parchment Dialogue Box
+	var box_shadow := Panel.new()
+	box_shadow.position = Vector2(368, 534)
+	box_shadow.size = Vector2(1184, 264)
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	bsb.shadow_color = Color(0.0, 0.0, 0.0, 0.88)
+	bsb.shadow_size = 26
+	bsb.shadow_offset = Vector2(0, 14)
+	box_shadow.add_theme_stylebox_override("panel", bsb)
+	box_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_dialogue.add_child(box_shadow)
 
 	# Parchment Dialogue Box
 	dlg_box_holder = Control.new()
@@ -821,14 +833,14 @@ func _build_dialogue_screen() -> void:
 	screen_dialogue.add_child(custom_row)
 
 	dlg_custom_input = LineEdit.new()
-	dlg_custom_input.placeholder_text = "Type any custom D&D action for the AI Dungeon Master (e.g. 'Inspect the bloodstain with my dragon')..."
+	dlg_custom_input.placeholder_text = "type any custom action for the ai dungeon master..."
 	dlg_custom_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dlg_custom_input.add_theme_font_override("font", font_alagard)
-	dlg_custom_input.add_theme_font_size_override("font_size", 22)
+	dlg_custom_input.add_theme_font_size_override("font_size", 23)
 	dlg_custom_input.text_submitted.connect(func(_t: String) -> void: _submit_custom_action())
 	custom_row.add_child(dlg_custom_input)
 
-	var btn_act := _make_pixel_button("ACT", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(140, 52), 22)
+	var btn_act := _make_pixel_button("act", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(140, 52), 24)
 	btn_act.pressed.connect(_submit_custom_action)
 	custom_row.add_child(btn_act)
 
@@ -1002,8 +1014,8 @@ func _on_state_updated(state: Dictionary) -> void:
 		var cur_r: float = float(bd.get("resolve", 3))
 		var max_r: float = maxf(1.0, float(bd.get("resolve_max", 4)))
 		dlg_boss_bar.visible = true
-		dlg_boss_name_lbl.text = "%s  -  RESOLVE %d/%d" % [str(bd.get("boss_name", "BOSS")).to_upper(), int(cur_r), int(max_r)]
-		dlg_boss_fill_clip.size.x = 544.0 * clampf(cur_r / max_r, 0.0, 1.0)
+		dlg_boss_name_lbl.text = "%s - resolve %d/%d" % [str(bd.get("boss_name", "boss")).to_lower(), int(cur_r), int(max_r)]
+		dlg_boss_fill_clip.size.x = 552.0 * clampf(cur_r / max_r, 0.0, 1.0)
 		dlg_atmo_mat.set_shader_parameter("tension", 0.65)
 	else:
 		dlg_boss_bar.visible = false

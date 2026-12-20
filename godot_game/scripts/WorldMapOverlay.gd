@@ -39,7 +39,7 @@ func _tex(path: String) -> Texture2D:
 
 func _build_ui() -> void:
 	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.03, 0.05, 0.88)
+	shade.color = Color(0.03, 0.03, 0.05, 0.97)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
@@ -52,7 +52,7 @@ func _build_ui() -> void:
 	add_child(map_tex)
 
 	var title := Label.new()
-	title.text = "REALM OF ASHENSPIRE - WORLD MAP"
+	title.text = "realm of ashenspire - world map"
 	title.position = Vector2(0, 14)
 	title.size = Vector2(1920, 48)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -82,7 +82,7 @@ func _build_ui() -> void:
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		btn.mouse_entered.connect(func() -> void:
 			AudioManager.play_sfx("hover", 0.06)
-			_info_title.text = dname.to_upper()
+			_info_title.text = dname.to_lower()
 			_info_desc.text = ddesc
 			var tw := btn.create_tween()
 			tw.tween_property(btn, "scale", Vector2(1.18, 1.18), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -118,7 +118,7 @@ func _build_ui() -> void:
 	add_child(info_panel)
 
 	_info_title = Label.new()
-	_info_title.text = "SELECT A DISTRICT TO TRAVEL"
+	_info_title.text = "select a district to travel"
 	_info_title.position = Vector2(24, 14)
 	_info_title.size = Vector2(1152, 34)
 	_info_title.add_theme_font_override("font", _font)
@@ -136,7 +136,7 @@ func _build_ui() -> void:
 	_info_desc.add_theme_color_override("font_color", Color(0.90, 0.86, 0.76))
 	info_panel.add_child(_info_desc)
 
-	_btn_resume_camp = _make_btn("RESUME MAIN QUEST", Vector2(1370, 886), Vector2(360, 56), 22)
+	_btn_resume_camp = _make_btn("resume main quest", Vector2(1370, 886), Vector2(360, 56), 24)
 	_btn_resume_camp.visible = false
 	_btn_resume_camp.pressed.connect(func() -> void:
 		AudioManager.play_sfx("page", 0.05)
@@ -145,7 +145,7 @@ func _build_ui() -> void:
 	)
 	add_child(_btn_resume_camp)
 
-	var btn_close := _make_btn("CLOSE [M]", Vector2(1370, 954), Vector2(360, 58), 24)
+	var btn_close := _make_btn("close [m]", Vector2(1370, 954), Vector2(360, 58), 26)
 	btn_close.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		visible = false

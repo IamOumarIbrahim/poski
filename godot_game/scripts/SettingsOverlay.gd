@@ -13,7 +13,9 @@ var _tex_loader: Callable
 var _living_enabled: bool = true
 var _voice_enabled: bool = true
 var _living_btn: TextureButton
+var _living_knob: TextureRect
 var _voice_btn: TextureButton
+var _voice_knob: TextureRect
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -40,49 +42,66 @@ func _build_ui() -> void:
 	add_child(panel)
 
 	var title := Label.new()
-	title.text = "CHRONICLE SETTINGS"
+	title.text = "chronicle settings"
 	title.position = Vector2(0, 26)
 	title.size = Vector2(900, 52)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", _font)
-	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_font_size_override("font_size", 44)
 	title.add_theme_color_override("font_color", Color(0.95, 0.80, 0.46))
 	panel.add_child(title)
 
 	var buses := [
-		{"bus": "Master", "label": "MASTER VOLUME", "default": 40.0, "y": 118.0},
-		{"bus": "Music",  "label": "MUSIC VOLUME",  "default": 25.0, "y": 212.0},
-		{"bus": "Voice",  "label": "VOICE ACTING",  "default": 65.0, "y": 306.0},
-		{"bus": "SFX",    "label": "SOUND EFFECTS", "default": 35.0, "y": 400.0},
+		{"bus": "Master", "label": "master volume", "default": 40.0, "y": 118.0},
+		{"bus": "Music",  "label": "music volume",  "default": 25.0, "y": 212.0},
+		{"bus": "Voice",  "label": "voice acting",  "default": 65.0, "y": 306.0},
+		{"bus": "SFX",    "label": "sound effects", "default": 35.0, "y": 400.0},
 	]
 	for b in buses:
 		_add_gothic_slider(panel, str(b["label"]), str(b["bus"]), float(b["default"]), float(b["y"]))
 
-	# Toggles
-	_add_lbl(panel, "5-LAYER LIVING PORTRAITS", Vector2(70, 520), 26, Color(0.94, 0.88, 0.76))
+	# Toggles with real sliding gold knobs!
+	_add_lbl(panel, "5-layer living portraits", Vector2(70, 520), 28, Color(0.94, 0.88, 0.76))
 	_living_btn = TextureButton.new()
+	_living_btn.ignore_texture_size = true
+	_living_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_living_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_on.png")
 	_living_btn.position = Vector2(690, 514)
 	_living_btn.size = Vector2(128, 48)
-	_living_btn.ignore_texture_size = true
-	_living_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_living_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_living_knob = TextureRect.new()
+	_living_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_living_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_living_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
+	_living_knob.position = Vector2(82, 8)
+	_living_knob.size = Vector2(32, 32)
+	_living_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_living_btn.add_child(_living_knob)
 	_living_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_living_enabled = not _living_enabled
 		_living_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _living_enabled else "toggle_track_off"))
+		_living_knob.position.x = 82.0 if _living_enabled else 14.0
 		living_portraits_toggled.emit(_living_enabled)
 	)
 	panel.add_child(_living_btn)
 
-	_add_lbl(panel, "AI VOICE SYNTHESIS (19 VOICES)", Vector2(70, 600), 26, Color(0.94, 0.88, 0.76))
+	_add_lbl(panel, "ai voice synthesis (25 voices)", Vector2(70, 600), 28, Color(0.94, 0.88, 0.76))
 	_voice_btn = TextureButton.new()
+	_voice_btn.ignore_texture_size = true
+	_voice_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_on.png")
 	_voice_btn.position = Vector2(690, 594)
 	_voice_btn.size = Vector2(128, 48)
-	_voice_btn.ignore_texture_size = true
-	_voice_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_voice_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_voice_knob = TextureRect.new()
+	_voice_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_voice_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_voice_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
+	_voice_knob.position = Vector2(82, 8)
+	_voice_knob.size = Vector2(32, 32)
+	_voice_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_voice_btn.add_child(_voice_knob)
 	_voice_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_voice_enabled = not _voice_enabled
@@ -90,16 +109,17 @@ func _build_ui() -> void:
 		if not _voice_enabled:
 			VoiceClient.stop()
 		_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _voice_enabled else "toggle_track_off"))
+		_voice_knob.position.x = 82.0 if _voice_enabled else 14.0
 	)
 	panel.add_child(_voice_btn)
 
 	var btn_close := TextureButton.new()
-	btn_close.position = Vector2(300, 690)
-	btn_close.size = Vector2(300, 66)
 	btn_close.ignore_texture_size = true
 	btn_close.stretch_mode = TextureButton.STRETCH_SCALE
 	btn_close.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
 	btn_close.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
+	btn_close.position = Vector2(300, 690)
+	btn_close.size = Vector2(300, 66)
 	btn_close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_close.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
@@ -107,7 +127,7 @@ func _build_ui() -> void:
 		close_requested.emit()
 	)
 	var clbl := Label.new()
-	clbl.text = "CLOSE [ESC]"
+	clbl.text = "close [esc]"
 	clbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	clbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	clbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

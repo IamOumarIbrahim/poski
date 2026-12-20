@@ -99,7 +99,7 @@ func _build_ui() -> void:
 
 	# Title Header
 	var title := Label.new()
-	title.text = "FORGE YOUR CHRONICLE"
+	title.text = "forge your chronicle"
 	title.position = Vector2(0, 34)
 	title.size = Vector2(1920, 64)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -122,19 +122,19 @@ func _build_ui() -> void:
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	left_panel.add_child(portrait)
 
-	_add_label(left_panel, "PROTAGONIST NAME", Vector2(36, 290), 22, Color(0.90, 0.76, 0.45))
-	_name_edit = _make_line_edit("Kaelia", Vector2(36, 322), Vector2(388, 48))
+	_add_label(left_panel, "protagonist name", Vector2(36, 290), 24, Color(0.90, 0.76, 0.45))
+	_name_edit = _make_line_edit("kaelia", Vector2(36, 322), Vector2(388, 48))
 	left_panel.add_child(_name_edit)
 
-	_add_label(left_panel, "DRAGON FAMILIAR", Vector2(36, 390), 22, Color(0.90, 0.76, 0.45))
-	_dragon_edit = _make_line_edit("Cinder", Vector2(36, 422), Vector2(388, 48))
+	_add_label(left_panel, "dragon familiar", Vector2(36, 390), 24, Color(0.90, 0.76, 0.45))
+	_dragon_edit = _make_line_edit("cinder", Vector2(36, 422), Vector2(388, 48))
 	left_panel.add_child(_dragon_edit)
 
-	_add_label(left_panel, "STORY ENGINE MODE", Vector2(36, 496), 22, Color(0.90, 0.76, 0.45))
+	_add_label(left_panel, "story engine mode", Vector2(36, 496), 24, Color(0.90, 0.76, 0.45))
 	for i in range(MODES.size()):
 		var m: Dictionary = MODES[i]
 		var m_id: String = str(m["id"])
-		var btn := _make_btn(str(m["label"]), Vector2(36, 536 + i * 74), Vector2(388, 60), 22)
+		var btn := _make_btn(str(m["label"]).to_lower(), Vector2(36, 536 + i * 74), Vector2(388, 60), 24)
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click", 0.05)
 			_select_mode(m_id)
@@ -148,7 +148,7 @@ func _build_ui() -> void:
 	mid_panel.size = Vector2(680, 820)
 	add_child(mid_panel)
 
-	_add_label(mid_panel, "CHOOSE YOUR CALLING", Vector2(30, 22), 28, Color(0.95, 0.80, 0.46))
+	_add_label(mid_panel, "choose your calling", Vector2(30, 22), 30, Color(0.95, 0.80, 0.46))
 
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -208,9 +208,9 @@ func _build_ui() -> void:
 	right_panel.size = Vector2(540, 820)
 	add_child(right_panel)
 
-	_add_label(right_panel, "ABILITY SCORES", Vector2(30, 22), 28, Color(0.95, 0.80, 0.46))
+	_add_label(right_panel, "ability scores", Vector2(30, 22), 30, Color(0.95, 0.80, 0.46))
 
-	_points_lbl = _add_label(right_panel, "TOTAL SCORE: 76", Vector2(30, 62), 20, Color(0.75, 0.78, 0.84))
+	_points_lbl = _add_label(right_panel, "points left: 4", Vector2(30, 62), 22, Color(0.75, 0.78, 0.84))
 
 	for i in range(STATS.size()):
 		var st: String = STATS[i]
@@ -224,7 +224,7 @@ func _build_ui() -> void:
 		ico.size = Vector2(64, 64)
 		right_panel.add_child(ico)
 
-		_add_label(right_panel, st, Vector2(110, y + 16), 28, Color(0.95, 0.86, 0.68))
+		_add_label(right_panel, st.to_lower(), Vector2(110, y + 16), 30, Color(0.95, 0.86, 0.68))
 
 		var minus_btn := TextureButton.new()
 		minus_btn.ignore_texture_size = true
@@ -270,7 +270,7 @@ func _build_ui() -> void:
 		right_panel.add_child(mod_lbl)
 		_stat_mod_lbls[st] = mod_lbl
 
-	var btn_std := _make_btn("STANDARD ARRAY", Vector2(30, 695), Vector2(230, 56), 20)
+	var btn_std := _make_btn("standard array", Vector2(30, 695), Vector2(230, 56), 22)
 	btn_std.pressed.connect(func() -> void:
 		AudioManager.play_sfx("page", 0.05)
 		abilities = {"STR": 10, "DEX": 12, "CON": 13, "INT": 14, "WIS": 8, "CHA": 15}
@@ -279,7 +279,7 @@ func _build_ui() -> void:
 	)
 	right_panel.add_child(btn_std)
 
-	var btn_roll := _make_btn("ROLL 4D6", Vector2(280, 695), Vector2(230, 56), 20)
+	var btn_roll := _make_btn("roll 4d6", Vector2(280, 695), Vector2(230, 56), 22)
 	btn_roll.pressed.connect(func() -> void:
 		AudioManager.play_sfx("dice", 0.08)
 		_roll_4d6_local()
@@ -287,14 +287,14 @@ func _build_ui() -> void:
 	right_panel.add_child(btn_roll)
 
 	# Bottom Action Bar
-	var btn_back := _make_btn("BACK TO TITLE", Vector2(90, 976), Vector2(280, 68), 26)
+	var btn_back := _make_btn("back to title", Vector2(90, 976), Vector2(280, 68), 28)
 	btn_back.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		back_requested.emit()
 	)
 	add_child(btn_back)
 
-	var btn_go := _make_btn("BEGIN CHRONICLE", Vector2(1430, 976), Vector2(400, 68), 28)
+	var btn_go := _make_btn("begin chronicle", Vector2(1430, 976), Vector2(400, 68), 30)
 	btn_go.pressed.connect(func() -> void:
 		AudioManager.play_sfx("nat20", 0.04)
 		var pname: String = _name_edit.text.strip_edges()
@@ -384,7 +384,7 @@ func _select_class(cid: String) -> void:
 		b.modulate = Color(1.18, 1.05, 0.78, 1.0) if k == cid else Color(0.75, 0.75, 0.80, 1.0)
 	for c in CLASSES:
 		if str(c["id"]) == cid:
-			_class_desc_lbl.text = str(c["name"]).to_upper() + " - " + str(c["desc"])
+			_class_desc_lbl.text = str(c["name"]).to_lower() + " - " + str(c["desc"]).to_lower()
 			break
 
 
@@ -406,7 +406,7 @@ func _refresh_stats_ui() -> void:
 		ml.text = ("+%d" % m) if m >= 0 else str(m)
 		ml.add_theme_color_override("font_color", Color(0.55, 0.92, 0.62) if m >= 0 else Color(0.95, 0.45, 0.45))
 	var remaining: int = point_budget - total
-	_points_lbl.text = "POINTS LEFT: %d  (Total %d / %d)" % [remaining, total, point_budget]
+	_points_lbl.text = "points left: %d  (total %d / %d)" % [remaining, total, point_budget]
 	_points_lbl.add_theme_color_override("font_color", Color(0.95, 0.52, 0.38) if remaining <= 0 else Color(0.75, 0.84, 0.90))
 
 

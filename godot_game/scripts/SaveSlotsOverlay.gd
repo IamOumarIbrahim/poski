@@ -26,13 +26,21 @@ func _tex(path: String) -> Texture2D:
 
 
 func _build_ui() -> void:
+	var bg := TextureRect.new()
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.texture = _tex("res://assets/key_art/mc_class_select_backdrop.png")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.modulate = Color(0.55, 0.55, 0.62, 1.0)
+	add_child(bg)
+
 	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.04, 0.07, 0.88)
+	shade.color = Color(0.04, 0.04, 0.07, 0.72)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
 	var title := Label.new()
-	title.text = "CHRONICLE ARCHIVES"
+	title.text = "chronicle archives"
 	title.position = Vector2(0, 48)
 	title.size = Vector2(1920, 64)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -61,14 +69,14 @@ func _build_ui() -> void:
 	_empty_lbl.add_theme_color_override("font_color", Color(0.75, 0.72, 0.68))
 	add_child(_empty_lbl)
 
-	var btn_back := _make_btn("BACK", Vector2(310, 940), Vector2(240, 64), 24)
+	var btn_back := _make_btn("back", Vector2(310, 940), Vector2(240, 64), 26)
 	btn_back.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		back_requested.emit()
 	)
 	add_child(btn_back)
 
-	var btn_new := _make_btn("FORGE NEW CHRONICLE", Vector2(1210, 940), Vector2(400, 64), 24)
+	var btn_new := _make_btn("forge new chronicle", Vector2(1210, 940), Vector2(400, 64), 26)
 	btn_new.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		new_chronicle_requested.emit()
@@ -115,16 +123,16 @@ func populate_saves(saves: Array) -> void:
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_xp_star.png", str(int(item.get("level", 1))), Color(0.65, 0.86, 1.0))
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_day_sun.png", str(int(item.get("day", 1))), Color(0.95, 0.88, 0.72))
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/pin_location.png", str(item.get("district", "hearth_tavern")).replace("_", " ").capitalize(), Color(0.90, 0.86, 0.78))
-		_add_chip(meta_row, "res://assets/ui/icons_extra/utility/icon_quest_new.png", str(item.get("mode", "campaign")).to_upper(), Color(0.60, 0.94, 0.68))
+		_add_chip(meta_row, "res://assets/ui/icons_extra/utility/icon_quest_new.png", str(item.get("mode", "campaign")).to_lower(), Color(0.60, 0.94, 0.68))
 
-		var btn_load := _make_btn("RESUME", Vector2(870, 27), Vector2(180, 64), 22)
+		var btn_load := _make_btn("resume", Vector2(870, 27), Vector2(180, 64), 24)
 		btn_load.pressed.connect(func() -> void:
 			AudioManager.play_sfx("page", 0.05)
 			load_requested.emit(sid)
 		)
 		row.add_child(btn_load)
 
-		var btn_del := _make_btn("DELETE", Vector2(1066, 27), Vector2(160, 64), 22)
+		var btn_del := _make_btn("delete", Vector2(1066, 27), Vector2(160, 64), 24)
 		btn_del.modulate = Color(1.0, 0.72, 0.72, 1.0)
 		btn_del.pressed.connect(func() -> void:
 			AudioManager.play_sfx("nat1", 0.06)

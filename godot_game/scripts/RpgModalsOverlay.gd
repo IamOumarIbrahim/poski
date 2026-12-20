@@ -61,29 +61,23 @@ func _build_ui() -> void:
 	frame.size = Vector2(1500, 932)
 	add_child(frame)
 
-	# Tab Bar
+	# Evenly-spaced Tab Bar (lowercase Alagard)
 	var tabs := [
-		{"id": "inventory", "label": "[I] INVENTORY",    "x": 30},
-		{"id": "party",     "label": "[P] PARTY & FACTIONS", "x": 320},
-		{"id": "quests",    "label": "[J] QUESTS",       "x": 650},
-		{"id": "log",       "label": "[L] CHRONICLE LOG","x": 940},
+		{"id": "inventory", "label": "[i] inventory",       "x": 30},
+		{"id": "party",     "label": "[p] party & factions", "x": 330},
+		{"id": "quests",    "label": "[j] quests",           "x": 630},
+		{"id": "log",       "label": "[l] chronicle log",    "x": 930},
 	]
 	for t in tabs:
 		var tid: String = str(t["id"])
-		var b := _make_btn(str(t["label"]), Vector2(float(t["x"]), 22), Vector2(276, 56), 21)
+		var b := _make_btn(str(t["label"]), Vector2(float(t["x"]), 22), Vector2(284, 56), 23)
 		b.pressed.connect(func() -> void:
 			AudioManager.play_sfx("page", 0.05)
 			_switch_tab(tid)
 		)
 		frame.add_child(b)
 
-	var btn_x := TextureButton.new()
-	btn_x.texture_normal = _tex("res://assets/ui/controls/icons/btn_close_x_normal.png")
-	btn_x.texture_hover = _tex("res://assets/ui/controls/icons/btn_close_x_hover.png")
-	btn_x.position = Vector2(1426, 22)
-	btn_x.size = Vector2(52, 52)
-	btn_x.ignore_texture_size = true
-	btn_x.stretch_mode = TextureButton.STRETCH_SCALE
+	var btn_x := _make_btn("x", Vector2(1414, 22), Vector2(56, 56), 26)
 	btn_x.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		visible = false
@@ -109,7 +103,7 @@ func _build_ui() -> void:
 	detail.size = Vector2(640, 680)
 	_tab_inv.add_child(detail)
 
-	_inv_detail_title = _add_lbl(detail, "SELECT AN ITEM", Vector2(28, 28), 34, Color(0.96, 0.80, 0.44))
+	_inv_detail_title = _add_lbl(detail, "select an item", Vector2(28, 28), 34, Color(0.96, 0.80, 0.44))
 	_inv_detail_desc = Label.new()
 	_inv_detail_desc.position = Vector2(28, 86)
 	_inv_detail_desc.size = Vector2(584, 420)
@@ -119,7 +113,7 @@ func _build_ui() -> void:
 	_inv_detail_desc.add_theme_color_override("font_color", Color(0.92, 0.88, 0.78))
 	detail.add_child(_inv_detail_desc)
 
-	_btn_use_item = _make_btn("USE ITEM", Vector2(170, 570), Vector2(300, 68), 26)
+	_btn_use_item = _make_btn("use item", Vector2(170, 570), Vector2(300, 68), 28)
 	_btn_use_item.visible = false
 	_btn_use_item.pressed.connect(func() -> void:
 		if not _selected_item_id.is_empty():
@@ -134,7 +128,7 @@ func _build_ui() -> void:
 	_tab_party.size = Vector2(1440, 800)
 	frame.add_child(_tab_party)
 
-	_add_lbl(_tab_party, "RECRUITED COMPANIONS", Vector2(24, 14), 30, Color(0.96, 0.80, 0.44))
+	_add_lbl(_tab_party, "recruited companions", Vector2(24, 14), 30, Color(0.96, 0.80, 0.44))
 	var pscroll := ScrollContainer.new()
 	pscroll.position = Vector2(24, 62)
 	pscroll.size = Vector2(760, 710)
@@ -143,7 +137,7 @@ func _build_ui() -> void:
 	_party_box.add_theme_constant_override("separation", 16)
 	pscroll.add_child(_party_box)
 
-	_add_lbl(_tab_party, "FACTION STANDINGS", Vector2(820, 14), 30, Color(0.96, 0.80, 0.44))
+	_add_lbl(_tab_party, "faction standings", Vector2(820, 14), 30, Color(0.96, 0.80, 0.44))
 	_faction_box = VBoxContainer.new()
 	_faction_box.position = Vector2(820, 62)
 	_faction_box.size = Vector2(590, 710)
@@ -208,34 +202,31 @@ func _rebuild_inventory() -> void:
 	var inv: Array = _state.get("inventory", [])
 	var items_cat: Dictionary = _catalog.get("items", {})
 	for idx in range(16):
-		var slot := TextureButton.new()
+		var slot := Button.new()
 		slot.custom_minimum_size = Vector2(150, 150)
-		slot.ignore_texture_size = true
-		slot.stretch_mode = TextureButton.STRETCH_SCALE
 		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if idx < inv.size():
 			var iid: String = str(inv[idx])
 			var meta: Dictionary = items_cat.get(iid, {})
 			var rarity: String = str(meta.get("rarity", "common"))
-			slot.texture_normal = _tex("res://assets/ui/rpg_systems/inventory_items/slot_%s.png" % rarity)
-			slot.texture_hover = _tex("res://assets/ui/rpg_systems/inventory_items/slot_hover.png")
 			var ico := TextureRect.new()
 			ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ico.texture = _tex("res://assets/ui/rpg_systems/inventory_items/%s.png" % iid)
-			ico.position = Vector2(23, 23)
-			ico.size = Vector2(104, 104)
+			ico.set_anchors_preset(Control.PRESET_FULL_RECT)
+			ico.offset_left = 8
+			ico.offset_right = -8
+			ico.offset_top = 8
+			ico.offset_bottom = -8
 			ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(ico)
 			slot.pressed.connect(func() -> void:
 				AudioManager.play_sfx("click", 0.06)
 				_selected_item_id = iid
-				_inv_detail_title.text = str(meta.get("name", iid.replace("_", " ").capitalize())).to_upper()
-				_inv_detail_desc.text = str(meta.get("desc", "A relic carried through the mist of Ashenspire.")) + "\n\nRarity: " + rarity.capitalize()
+				_inv_detail_title.text = str(meta.get("name", iid.replace("item_", "").replace("_", " "))).to_lower()
+				_inv_detail_desc.text = str(meta.get("desc", "a relic carried through the mist of ashenspire.")).to_lower() + "\n\nrarity: " + rarity.to_lower()
 				_btn_use_item.visible = bool(meta.get("usable", false)) or iid.find("vial") != -1 or iid.find("syringe") != -1
 			)
-		else:
-			slot.texture_normal = _tex("res://assets/ui/rpg_systems/inventory_items/slot_empty.png")
 		_inv_grid.add_child(slot)
 
 
@@ -255,16 +246,17 @@ func _rebuild_party_and_factions() -> void:
 		_party_box.add_child(row)
 
 		var pt := TextureRect.new()
-		pt.texture = _tex("res://assets/portraits/%s/framed/calm.png" % cid)
-		pt.position = Vector2(12, 12)
-		pt.size = Vector2(144, 94)
 		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pt.texture = _tex("res://assets/portraits/%s/framed/calm.png" % cid)
+		pt.position = Vector2(14, 12)
+		pt.size = Vector2(144, 94)
 		row.add_child(pt)
 
-		var cname: String = str(chars_cat.get(cid, {}).get("name", cid.capitalize()))
+		var fallback_names := {"feathered_armor": "morgana", "alchemist_boss": "doctor voss", "shadow_duelist": "cassian", "gnome_tinkerer": "doctor fletch", "emerald_sorceress": "empress python", "elder_arcanist": "master tori", "pale_inquisitor": "sister isolde", "eclipse_light": "solenne", "eclipse_shadow": "nyxara", "eye_tyrant": "vorgath", "spore_empress": "empress vaelora"}
+		var cname: String = str(chars_cat.get(cid, {}).get("name", fallback_names.get(cid, cid.replace("_", " ")))).to_lower()
 		_add_lbl(row, cname, Vector2(174, 24), 28, Color(0.96, 0.88, 0.74))
-		_add_lbl(row, "Affinity: %d" % score, Vector2(174, 64), 22, Color(0.75, 0.86, 0.78))
+		_add_lbl(row, "affinity: %d" % score, Vector2(174, 64), 22, Color(0.75, 0.86, 0.78))
 
 		var heart_name: String = "affinity_bonded" if score >= 5 else ("affinity_ally" if score >= 2 else ("affinity_hostile" if score <= -3 else ("affinity_wary" if score < 0 else "affinity_neutral")))
 		var hico := TextureRect.new()
