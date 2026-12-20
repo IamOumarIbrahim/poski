@@ -8,16 +8,58 @@ extends Control
 signal cutscene_finished()
 
 const FRAME_COUNT := 28
-const FRAME_DIR := "res://assets/cutscenes/prologue_frames/frame_%02d.png"
-const NARRATION_PATH := "res://assets/cutscenes/prologue_narration.wav"
-const TOTAL_DURATION := 36.7
 
-const SUBTITLES := [
-	{"start": 0.0,   "text": "there is a lake beneath the spires that does not reflect the sky. it drinks what you love, one quiet night at a time, until even your own name feels borrowed."},
-	{"start": 9.7,   "text": "above the mist, crowns fracture and old towers burn from within. every oath in this valley has a price, and the darkness always collects."},
-	{"start": 18.36, "text": "some fight the forgetting with lightning. some surrender to the crows. and some stand by the black water, watching the last face they remember slip away."},
-	{"start": 27.47, "text": "yet tonight, a single ember refuses to go cold. cross the stone bridge, wanderer. push open the tavern door. whatever waits inside still remembers your warmth."},
-]
+const CUTSCENES := {
+	"prologue": {
+		"frame_dir": "res://assets/cutscenes/prologue_frames/frame_%02d.png",
+		"narration": "res://assets/cutscenes/prologue_narration.wav",
+		"duration": 36.7,
+		"subtitles": [
+			{"start": 0.0,   "text": "there is a lake beneath the spires that does not reflect the sky. it drinks what you love, one quiet night at a time, until even your own name feels borrowed."},
+			{"start": 9.7,   "text": "above the mist, crowns fracture and old towers burn from within. every oath in this valley has a price, and the darkness always collects."},
+			{"start": 18.36, "text": "some fight the forgetting with lightning. some surrender to the crows. and some stand by the black water, watching the last face they remember slip away."},
+			{"start": 27.47, "text": "yet tonight, a single ember refuses to go cold. cross the stone bridge, wanderer. push open the tavern door. whatever waits inside still remembers your warmth."},
+		],
+	},
+	"act2": {
+		"frame_dir": "res://assets/cutscenes/act2_frames/frame_%02d.png",
+		"narration": "res://assets/cutscenes/act2_narration.wav",
+		"duration": 25.2,
+		"subtitles": [
+			{"start": 0.0,  "text": "once, the arcane academy shone beneath a single golden astrolabe, where two gifted minds studied side by side. then pride soured into poison."},
+			{"start": 6.5,  "text": "one reached for forbidden emerald flame. the other sealed himself behind brass gears and amber wards."},
+			{"start": 12.6, "text": "their war cracked the great hall in two, leaving only shattered glass, silent weeping, and a broken gate."},
+			{"start": 18.8, "text": "now the lake's dark tide climbs the steps. beneath a cold moon, a lantern approaches the threshold."},
+		],
+	},
+	"act3": {
+		"frame_dir": "res://assets/cutscenes/act3_frames/frame_%02d.png",
+		"narration": "res://assets/cutscenes/act3_narration.wav",
+		"duration": 26.0,
+		"subtitles": [
+			{"start": 0.0,  "text": "under a gentler harvest moon, two steadfast friends braided straw charms in golden fields. then came the black frost, and with it a whisper on crow wings."},
+			{"start": 6.8,  "text": "a dark crown promised mercy for the dying soil, yet every bargain demands flesh."},
+			{"start": 12.8, "text": "green wool tore as monstrous feathers erupted into the storm, leaving straw and sorrow nailed to a splintered post."},
+			{"start": 19.2, "text": "deep beneath the sinkholes, emerald roots pulse in the dark, waiting for a warm lantern to step into the mist."},
+		],
+	},
+	"act4": {
+		"frame_dir": "res://assets/cutscenes/act4_frames/frame_%02d.png",
+		"narration": "res://assets/cutscenes/act4_narration.wav",
+		"duration": 27.3,
+		"subtitles": [
+			{"start": 0.0,  "text": "the lake of sorrows boils beneath a bleeding moon. from her obsidian throne, a tempest of black wings blots out the cathedral sky."},
+			{"start": 7.0,  "text": "on stone bridges and rain-slicked rooftops, the last defenders hold the line with pale lanterns and drawn steel."},
+			{"start": 13.8, "text": "below the draining waters, eleven cyan eyes open in the sunken dark while ancient titans tear the eclipse apart."},
+			{"start": 20.5, "text": "at the obsidian causeway, one small ember unfurls its wings, answering the night in defiant gold and crimson fire."},
+		],
+	},
+}
+
+var _active_id: String = "prologue"
+var _active_frame_dir: String = "res://assets/cutscenes/prologue_frames/frame_%02d.png"
+var _active_duration: float = 36.7
+var _active_subtitles: Array = []
 
 var _font: Font
 var _tex_loader: Callable
@@ -101,11 +143,21 @@ func _build_ui() -> void:
 
 
 func play_prologue() -> void:
+	play_cutscene("prologue")
+
+
+func play_cutscene(cutscene_id: String) -> void:
 	if _fade_tw != null:
 		_fade_tw.kill()
 		_fade_tw = null
 	if _voice_player != null and _voice_player.playing:
 		_voice_player.stop()
+	var cfg: Dictionary = CUTSCENES.get(cutscene_id, CUTSCENES["prologue"])
+	_active_id = cutscene_id if CUTSCENES.has(cutscene_id) else "prologue"
+	_active_frame_dir = str(cfg.get("frame_dir", ""))
+	_active_duration = float(cfg.get("duration", 28.0))
+	_active_subtitles = cfg.get("subtitles", []) as Array
+
 	visible = true
 	_playing = true
 	_elapsed = 0.0
@@ -117,11 +169,12 @@ func play_prologue() -> void:
 	_img_b.scale = Vector2.ONE
 	_img_a.modulate.a = 1.0
 	_img_b.modulate.a = 0.0
-	_sub_lbl.text = str(SUBTITLES[0]["text"]) if not SUBTITLES.is_empty() else ""
+	_sub_lbl.text = str(_active_subtitles[0]["text"]) if not _active_subtitles.is_empty() else ""
 	_show_frame(1)
 
 	AudioManager.play_music("02_loading_screen", 1.0)
-	var abs_wav: String = ProjectSettings.globalize_path(NARRATION_PATH)
+	var nar_path: String = str(cfg.get("narration", ""))
+	var abs_wav: String = ProjectSettings.globalize_path(nar_path)
 	if FileAccess.file_exists(abs_wav):
 		var f := FileAccess.open(abs_wav, FileAccess.READ)
 		if f != null:
@@ -151,17 +204,17 @@ func _process(delta: float) -> void:
 	if not _playing:
 		return
 	_elapsed += delta
-	if _elapsed >= TOTAL_DURATION:
+	if _elapsed >= _active_duration:
 		stop_and_finish()
 		return
 
-	var target_frame: int = clampi(int(floor(_elapsed / (TOTAL_DURATION / float(FRAME_COUNT)))) + 1, 1, FRAME_COUNT)
+	var target_frame: int = clampi(int(floor(_elapsed / (_active_duration / float(FRAME_COUNT)))) + 1, 1, FRAME_COUNT)
 	if target_frame != _cur_frame:
 		_show_frame(target_frame)
 
 	# Update subtitle
 	var sub_txt: String = ""
-	for s in SUBTITLES:
+	for s in _active_subtitles:
 		if _elapsed >= float(s["start"]):
 			sub_txt = str(s["text"])
 	_sub_lbl.text = sub_txt
@@ -179,7 +232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_frame(frame_idx: int) -> void:
 	_cur_frame = frame_idx
-	var tex: Texture2D = _tex(FRAME_DIR % frame_idx)
+	var tex: Texture2D = _tex(_active_frame_dir % frame_idx)
 	if tex == null:
 		return
 	var incoming: TextureRect = _img_a if _use_a else _img_b

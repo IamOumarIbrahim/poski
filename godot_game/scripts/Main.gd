@@ -82,6 +82,8 @@ var _toast_box: VBoxContainer
 var _prev_affinity: Dictionary = {}
 var _prev_factions: Dictionary = {}
 var _prev_gold: int = -1
+var _seen_act_cutscenes: Dictionary = {}
+var _pending_act_state: Dictionary = {}
 
 # Loading UI
 var loading_bg: TextureRect
@@ -948,6 +950,10 @@ func _on_prologue_cutscene_done() -> void:
 			str(args[3]),
 			args[4]
 		)
+	elif not _pending_act_state.is_empty():
+		var st: Dictionary = _pending_act_state
+		_pending_act_state = {}
+		_on_state_updated(st)
 
 
 func _start_with_loading(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
@@ -1051,6 +1057,15 @@ func _on_state_updated(state: Dictionary) -> void:
 	var node: Dictionary = _as_dict(state.get("current_node"))
 	if node.is_empty():
 		return
+	var cur_act: int = int(state.get("act", 1))
+	if cur_act >= 2 and cur_act <= 4:
+		var act_cid: String = "act%d" % cur_act
+		if not _seen_act_cutscenes.has(act_cid):
+			_seen_act_cutscenes[act_cid] = true
+			_pending_act_state = state
+			show_screen("cutscene")
+			cutscene_overlay.play_cutscene(act_cid)
+			return
 	show_screen("dialogue")
 	dlg_lore_popup.visible = false
 
