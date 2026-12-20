@@ -6,7 +6,19 @@ import random
 from pathlib import Path
 from fastapi.testclient import TestClient
 
-from backend.data.catalog import CHARACTERS, CLASSES, EXPRESSIONS
+from backend.data.catalog import (
+    ALL_BACKGROUNDS,
+    CHARACTERS,
+    CLASSES,
+    DISTRICTS,
+    EXPRESSIONS,
+    FACTIONS,
+    ITEMS,
+    LOADING_SCREENS,
+    MUSIC_TRACKS,
+    NIGHTLY_TWISTS,
+    SKILLS,
+)
 from backend.engine.ai_dm import validate_and_sanitize_dm_json
 from backend.engine.campaign import get_campaign_node
 from backend.engine.db import SaveStore
@@ -14,7 +26,7 @@ from backend.engine.dice import ability_modifier, perform_skill_check, roll_4d6_
 from backend.engine.game import PoskiGameEngine
 from backend.engine.models import CreateSaveRequest, GameState, PlayerCharacter
 from backend.engine.storylets import generate_storylet
-from backend.engine.voices import VoiceEngine
+from backend.engine.voices import VoiceEngine, normalize_for_tts
 from backend.main import create_app
 
 
@@ -142,3 +154,93 @@ def test_fastapi_endpoints_end_to_end(tmp_path: Path):
     assert voice_resp.status_code == 200
     assert voice_resp.headers["content-type"] == "audio/wav"
     assert len(voice_resp.content) > 2000
+
+
+def test_all_catalog_and_campaign_assets_exist_on_disk():
+    assets = Path(__file__).resolve().parent.parent / "assets"
+    for sk in SKILLS.values():
+        assert (assets / sk["icon"]).exists(), f"Missing skill icon: {sk['icon']}"
+    for cls in CLASSES.values():
+        assert (assets / cls["icon"]).exists(), f"Missing class icon: {cls['icon']}"
+    for cid, ch in CHARACTERS.items():
+        for expr in EXPRESSIONS:
+            p = assets / f"{ch['portrait_dir']}/framed/{expr}.png"
+            assert p.exists(), f"Missing framed portrait for {cid}/{expr}: {p}"
+    for it in ITEMS.values():
+        assert (assets / it["icon"]).exists(), f"Missing item icon: {it['icon']}"
+    for dist in DISTRICTS.values():
+        assert (assets / dist["bg"]).exists(), f"Missing district bg: {dist['bg']}"
+        assert (assets / dist["pin"]).exists(), f"Missing district pin: {dist['pin']}"
+    for fac in FACTIONS.values():
+        assert (assets / fac["icon"]).exists(), f"Missing faction icon: {fac['icon']}"
+    for tw in NIGHTLY_TWISTS:
+        assert (assets / tw["icon"]).exists(), f"Missing twist icon: {tw['icon']}"
+    for track in MUSIC_TRACKS.values():
+        assert (assets / track).exists(), f"Missing music track: {track}"
+    for ls in LOADING_SCREENS:
+        assert (assets / ls["file"]).exists(), f"Missing loading screen: {ls['file']}"
+    for bg in ALL_BACKGROUNDS:
+        assert (assets / "backgrounds/1080p" / bg).exists(), f"Missing 1080p bg: {bg}"
+
+
+def test_storylets_and_campaign_companion_interjections_and_25_cast():
+    st = GameState(save_id="cast25", party=["feathered_armor", "eclipse_light", "shadow_duelist"])
+    seen = set()
+    for i in range(120):
+        node = generate_storylet(st, rng=random.Random(500 + i))
+        seen.add(node.speaker_id)
+        if node.companion_interjection is not None:
+            ij = node.companion_interjection
+            assert ij["character_id"] in CHARACTERS
+            assert ij["name"] and ij["line"]
+    assert len(seen) >= 20, f"Expected broad 25-cast coverage, got {len(seen)}"
+
+    p2 = get_campaign_node("prologue_02", st)
+    assert p2.companion_interjection is not None
+    assert p2.companion_interjection["character_id"] == "vex"
+    assert p2.companion_interjection["name"] == "Vex"
+    assert p2.companion_interjection["line"]
+
+
+def test_ai_dm_sanitizer_handles_malformed_and_expansion_cast():
+    st = GameState(save_id="s_dm")
+    malformed = {
+        "speaker_id": ["unhashable"],
+        "expression": None,
+        "background": None,
+        "music_state": 123,
+        "text": "Shadows gather over Ashenspire.",
+        "keywords": None,
+        "choices": [
+            {"text": "Consult Solenne", "skill": "arcana", "dc": True},
+            {"text": "Ignore", "skill": ["bad"], "dc": "nan"},
+        ],
+    }
+    clean = validate_and_sanitize_dm_json(malformed, st)
+    assert clean.speaker_id == "feathered_armor"
+    assert clean.choices[0].dc == 13
+    assert clean.choices[1].skill is None
+
+    exp = validate_and_sanitize_dm_json(
+        {"speaker_id": "eye_tyrant", "expression": "aggression", "text": "Vorgath watches from the sunken vault.", "choices": None},
+        st,
+    )
+    assert exp.speaker_id == "eye_tyrant"
+    assert len(exp.choices) >= 2
+
+
+def test_normalize_for_tts_edge_cases():
+    assert normalize_for_tts("") == "..."
+    assert normalize_for_tts("   ") == "..."
+    assert normalize_for_tts(None) == "..."
+    assert normalize_for_tts("Hmph! Dr. Voss and Ms. Kora face EMPRESS CAMILLE'S curse — terrible…") == "Doctor Voss and Miss Kora face Empress Camille's curse - terrible..."
+    assert normalize_for_tts("Krrk! Tsk!") == "..."
+
+
+def test_save_store_list_all_includes_level(tmp_path: Path):
+    store = SaveStore(tmp_path / "lvl.db")
+    st = GameState(save_id="save_lvl")
+    st.player.level = 5
+    store.upsert(st)
+    rows = store.list_all()
+    assert len(rows) == 1 and rows[0]["level"] == 5

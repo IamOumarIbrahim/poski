@@ -37,7 +37,7 @@ def _get_llm_endpoint() -> tuple[str, str, str]:
 def validate_and_sanitize_dm_json(raw: dict, state: GameState) -> DialogueNode:
     """Strictly clamps every LLM-produced field to valid Poski catalog IDs."""
     speaker_id = raw.get("speaker_id", "feathered_armor")
-    if speaker_id not in CHARACTERS or speaker_id == "mc_default":
+    if not isinstance(speaker_id, str) or speaker_id not in CHARACTERS or speaker_id == "mc_default":
         speaker_id = "feathered_armor"
     speaker_name = CHARACTERS[speaker_id]["name"]
 
@@ -58,19 +58,22 @@ def validate_and_sanitize_dm_json(raw: dict, state: GameState) -> DialogueNode:
     if not text:
         raise ValueError("Empty dialogue text from AI DM")
 
-    keywords = [str(k)[:32] for k in raw.get("keywords", []) if isinstance(k, str)][:4]
+    raw_keywords = raw.get("keywords")
+    keywords = [str(k)[:32] for k in raw_keywords if isinstance(k, str)][:4] if isinstance(raw_keywords, list) else []
 
-    raw_choices = raw.get("choices", [])
+    raw_choices = raw.get("choices")
+    if not isinstance(raw_choices, list):
+        raw_choices = []
     choices: list[DialogueChoice] = []
     for idx, rc in enumerate(raw_choices[:4]):
         if not isinstance(rc, dict) or not rc.get("text"):
             continue
         sk = rc.get("skill")
-        if sk is not None and sk not in SKILLS:
+        if sk is not None and (not isinstance(sk, str) or sk not in SKILLS):
             sk = None
         dc = rc.get("dc")
         if sk is not None:
-            dc = max(8, min(20, int(dc))) if isinstance(dc, (int, float)) else 13
+            dc = max(8, min(20, int(dc))) if isinstance(dc, (int, float)) and not isinstance(dc, bool) else 13
         else:
             dc = None
         choices.append(

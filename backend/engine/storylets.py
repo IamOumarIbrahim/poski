@@ -130,10 +130,15 @@ def generate_storylet(state: GameState, rng: random.Random | None = None) -> Dia
     allies = [a for a in state.party if a != speaker_id and a in CHARACTERS]
     interjection = None
     if allies:
-        ally = CHARACTERS[r.choice(allies)]
+        ally_id = r.choice(allies)
+        ally = CHARACTERS[ally_id]
+        line = f"Stay sharp, {state.player.name} - tonight's {twist['name']} changes the odds."
         interjection = {
+            "character_id": ally_id,
+            "name": ally["name"],
+            "line": line,
             "speaker": ally["name"],
-            "text": f"Stay sharp, {state.player.name} - tonight's {twist['name']} changes the odds.",
+            "text": line,
         }
 
     # Random loot drop chance on skilled choices

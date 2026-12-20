@@ -80,7 +80,8 @@ class SaveStore:
     def list_all(self) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT save_id, player_name, class_id, mode, current_act, day, district, updated_at "
+                "SELECT save_id, player_name, class_id, mode, current_act, day, district, updated_at, "
+                "COALESCE(json_extract(state_json, '$.player.level'), 1) AS level "
                 "FROM saves ORDER BY updated_at DESC"
             ).fetchall()
         return [dict(r) for r in rows]

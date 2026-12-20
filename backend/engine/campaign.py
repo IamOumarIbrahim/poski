@@ -45,7 +45,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             speaker_id="kora", speaker_name="Kora", expression="smile",
             text="Well, well - an Ember-Kin dragon in Cathedral City! Name's Kora. My owl partner Vex spotted a white-haired surgeon, DOCTOR VOSS, dragging Hollowed survivors up to her lightning spire. Want the shortcut?",
             keywords=["DOCTOR VOSS", "Hollowed"],
-            companion_interjection={"speaker": "Vex", "text": "Hoo-careful! Lightning struck that spire three times before dusk."},
+            companion_interjection={"character_id": "vex", "name": "Vex", "line": "Hoo-careful! Lightning struck that spire three times before dusk.", "speaker": "Vex", "text": "Hoo-careful! Lightning struck that spire three times before dusk."},
             choices=[
                 DialogueChoice(id="p2_insight", text="Catch Kora hiding a glowing Academy scroll under her cloak", skill="insight", dc=11, next_node="prologue_kora_caught", fail_node="prologue_kora_deal", effects={"xp": 20}),
                 DialogueChoice(id="p2_bribe", text="Toss Kora 15 gold for the Cathedral spire shortcut", next_node="act1_01", effects={"gold": -15, "affinity": {"kora": 2}, "act": 1, "district": "cathedral_quarter", "quest_add": {"id": "q_voss", "title": "The Lightning Surgeon", "status": "active"}}),
@@ -137,7 +137,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             speaker_id="elder_arcanist", speaker_name="Master Tori", expression="sadness",
             text="Welcome, Ember-Kin. You stand in the wreckage of my greatest failure. Once, DOCTOR FLETCH and EMPRESS PYTHON were my two brightest students - always shoving each other across this very desk to win my praise. Now they wage a shadow war.",
             keywords=["DOCTOR FLETCH", "EMPRESS PYTHON"],
-            companion_interjection={"speaker": "Doctor Voss", "text": "And while those two bicker, the Lake of Sorrows keeps swallowing the city."} if has_voss else None,
+            companion_interjection={"character_id": "alchemist_boss", "name": "Doctor Voss", "line": "And while those two bicker, the Lake of Sorrows keeps swallowing the city.", "speaker": "Doctor Voss", "text": "And while those two bicker, the Lake of Sorrows keeps swallowing the city."} if has_voss else None,
             choices=[
                 DialogueChoice(id="a2_fletch", text="Visit Doctor Fletch in his Clockwork Loft (Good Guys)", next_node="act2_fletch"),
                 DialogueChoice(id="a2_python", text="Parley with Empress Python in the Emerald Sanctum (Bad Guys)", next_node="act2_python"),
@@ -150,7 +150,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             speaker_id="gnome_tinkerer", speaker_name="Doctor Fletch", expression="talking",
             text="Aha! Finally someone with working neurons! My aether-ward can shield the entire valley from EMPRESS CAMILLE'S Hollowing - unlike Python's reckless green fire! Take my Aether Gear. We need a Crow-Heart clue from the DEAD CORNFIELD.",
             keywords=["EMPRESS CAMILLE", "DEAD CORNFIELD"],
-            companion_interjection={"speaker": "Celeste", "text": "May the amethyst light guard your steps in that cursed field."},
+            companion_interjection={"character_id": "celeste", "name": "Celeste", "line": "May the amethyst light guard your steps in that cursed field.", "speaker": "Celeste", "text": "May the amethyst light guard your steps in that cursed field."},
             choices=[
                 DialogueChoice(id="a2f_go", text="Ally with Doctor Fletch and ride for the Dead Cornfield", next_node="act3_01", effects={"recruit": "gnome_tinkerer", "add_item": "item_clockwork_gear", "factions": {"academy": 3, "emerald_empire": -2}, "affinity": {"gnome_tinkerer": 3}, "act": 3, "district": "dead_cornfield", "quest_done": "q_academy", "quest_add": {"id": "q_harvest", "title": "The Black Harvest", "status": "active"}}),
             ],
@@ -161,7 +161,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             speaker_id="emerald_sorceress", speaker_name="Empress Python", expression="smile",
             text="So Fletch's little errands bored you? Wise choice. EMPRESS CAMILLE is a rotting relic clinging to a cursed lake. Help me shatter her Crimson Court, and my emerald flame will burn the Hollowing right out of Morgana's veins.",
             keywords=["EMPRESS CAMILLE", "Crimson Court"],
-            companion_interjection={"speaker": "Morgana", "text": "Don't trust her lightly... though her fire feels stronger than any ward."},
+            companion_interjection={"character_id": "feathered_armor", "name": "Morgana", "line": "Don't trust her lightly... though her fire feels stronger than any ward.", "speaker": "Morgana", "text": "Don't trust her lightly... though her fire feels stronger than any ward."},
             choices=[
                 DialogueChoice(id="a2p_deal", text="Accept Empress Python's pact and take her Emerald Shard", next_node="act3_01", effects={"add_item": "item_emerald_shard", "factions": {"emerald_empire": 3, "academy": -2}, "flag": {"python_pact": True}, "affinity": {"emerald_sorceress": 3}, "act": 3, "district": "dead_cornfield", "quest_done": "q_academy", "quest_add": {"id": "q_harvest", "title": "The Black Harvest", "status": "active"}}),
                 DialogueChoice(id="a2p_refuse", text="Refuse her throne and back Doctor Fletch instead", next_node="act2_fletch", effects={"affinity": {"emerald_sorceress": -2}}),
@@ -251,7 +251,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             speaker_id="stephan", speaker_name="Stephan", expression="aggression",
             text="HOLD THE LINE! Lumi, keep that ward up! Rouge, watch the rafters! Wait - is that an Ember-Kin dragon?! Thank the stars - help us push EMPRESS CAMILLE back!",
             keywords=["EMPRESS CAMILLE"],
-            companion_interjection={"speaker": "Lumi", "text": "Our golden barrier won't hold another wave of crows!"},
+            companion_interjection={"character_id": "lumi", "name": "Lumi", "line": "Our golden barrier won't hold another wave of crows!", "speaker": "Lumi", "text": "Our golden barrier won't hold another wave of crows!"},
             choices=[
                 DialogueChoice(id="a4_enter", text="Charge onto the altar steps and confront Empress Camille", next_node="act4_boss"),
             ],

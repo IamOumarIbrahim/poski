@@ -12,18 +12,20 @@ from pathlib import Path
 from backend.data.catalog import CHARACTERS
 
 
-def normalize_for_tts(text: str) -> str:
+def normalize_for_tts(text: str | None) -> str:
     """Ensure Kokoro / Chatterbox never spells out abbreviations or interjections letter-by-letter."""
-    s = text.strip().replace("*", "").replace("—", "-")
+    s = (text or "").strip().replace("*", "").replace("—", "-").replace("–", "-").replace("…", "...")
+    s = s.replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'")
     s = re.sub(r"\bDr\.\s*", "Doctor ", s, flags=re.IGNORECASE)
     s = re.sub(r"\bMr\.\s*", "Mister ", s, flags=re.IGNORECASE)
     s = re.sub(r"\bMrs\.\s*", "Missus ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bMs\.\s*", "Miss ", s, flags=re.IGNORECASE)
     s = re.sub(r"\bSt\.\s*", "Saint ", s, flags=re.IGNORECASE)
     # Remove consonant-heavy or vowel-less interjections that TTS spells out ("H-M-P-H", "K-R-R-K", "T-C-H")
     s = re.sub(r"\b(hmph|mph|tch|pfft|tsk|heh|krrk|kraaaw|grr+|brr+|shh+|ngh|psst)[.,!?]*\s*", "", s, flags=re.IGNORECASE)
     s = re.sub(r"\b[bcdfghjklmnpqrstvwxz]{3,}[.,!?]*\s*", "", s, flags=re.IGNORECASE)
-    # Lowercase ALL-CAPS multi-letter words (except I) so TTS reads them as normal words instead of spelling letters
-    s = re.sub(r"\b[A-Z]{2,}\b", lambda m: m.group(0).capitalize(), s)
+    # Lowercase ALL-CAPS multi-letter words (including possessives like CAMILLE'S) so TTS reads them naturally
+    s = re.sub(r"\b[A-Z]{2,}(?:'[A-Z]+)?\b", lambda m: m.group(0).lower().capitalize(), s)
     s = re.sub(r"\s+", " ", s).strip()
     return s[:450] or "..."
 

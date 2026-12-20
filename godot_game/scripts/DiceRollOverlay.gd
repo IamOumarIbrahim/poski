@@ -19,6 +19,8 @@ var _math_lbl: Label
 var _banner_lbl: Label
 var _flash_rect: ColorRect
 var _tw: Tween
+var _die_strip_tw: Tween
+var _vfx_strip_tw: Tween
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -105,11 +107,19 @@ func _build_ui() -> void:
 func play_roll(roll_data: Dictionary) -> void:
 	if _tw != null:
 		_tw.kill()
+		_tw = null
+	if _die_strip_tw != null:
+		_die_strip_tw.kill()
+		_die_strip_tw = null
+	if _vfx_strip_tw != null:
+		_vfx_strip_tw.kill()
+		_vfx_strip_tw = null
 
 	var skill_name: String = str(roll_data.get("skill", "CHECK")).to_upper()
 	var dc_val: int = int(roll_data.get("dc", 12))
 	var raw_die: int = int(roll_data.get("chosen_roll", 10))
-	var modifier: int = int(roll_data.get("modifier", 0))
+	var computed_mod: int = int(roll_data.get("ability_mod", 0)) + int(roll_data.get("proficiency_bonus", 0)) + int(roll_data.get("item_bonus", 0))
+	var modifier: int = int(roll_data.get("modifier", computed_mod))
 	var total: int = int(roll_data.get("total", raw_die + modifier))
 	var nat20: bool = bool(roll_data.get("nat20", false))
 	var nat1: bool = bool(roll_data.get("nat1", false))
@@ -117,6 +127,8 @@ func play_roll(roll_data: Dictionary) -> void:
 
 	visible = true
 	modulate = Color(1, 1, 1, 1)
+	_flash_rect.color = Color(1.0, 0.85, 0.35, 0.0)
+	_vfx_rect.visible = false
 	_card.scale = Vector2(0.85, 0.85)
 	_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
 	_die_tex.rotation_degrees = 0.0
@@ -130,7 +142,7 @@ func play_roll(roll_data: Dictionary) -> void:
 	_tw.tween_property(_card, "scale", Vector2(1.0, 1.0), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	# Phase 1: True 8-frame 3D pixel-art d20 tumble strip
-	_play_strip_on_rect(_die_tex, "res://assets/vfx/d20_gothic_tumble_strip.png", 8, 16.0, 1, false)
+	_die_strip_tw = _play_strip_on_rect(_die_tex, "res://assets/vfx/d20_gothic_tumble_strip.png", 8, 16.0, 1, false)
 	for step in range(6):
 		_tw.tween_callback(func() -> void:
 			_die_num_lbl.text = str(randi_range(1, 20))
@@ -139,6 +151,9 @@ func play_roll(roll_data: Dictionary) -> void:
 
 	# Phase 2: Impact + Hitstop + Face Swap
 	_tw.tween_callback(func() -> void:
+		if _die_strip_tw != null:
+			_die_strip_tw.kill()
+			_die_strip_tw = null
 		_die_tex.rotation_degrees = 0.0
 		_die_num_lbl.text = str(raw_die)
 		var sign_s: String = ("+%d" % modifier) if modifier >= 0 else str(modifier)
@@ -146,7 +161,7 @@ func play_roll(roll_data: Dictionary) -> void:
 
 		if nat20:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat20.png")
-			_play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat20_gold_burst_strip.png", 8, 14.0, 1, true)
+			_vfx_strip_tw = _play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat20_gold_burst_strip.png", 8, 14.0, 1, true)
 			_banner_lbl.text = "nat 20 - critical breakthrough!"
 			_banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
 			_flash_rect.color = Color(1.0, 0.85, 0.30, 0.28)
@@ -154,7 +169,7 @@ func play_roll(roll_data: Dictionary) -> void:
 			shake_requested.emit(10.0, 0.28)
 		elif nat1:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat1.png")
-			_play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat1_crimson_shatter_strip.png", 8, 14.0, 1, true)
+			_vfx_strip_tw = _play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat1_crimson_shatter_strip.png", 8, 14.0, 1, true)
 			_banner_lbl.text = "nat 1 - grave complication!"
 			_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.30, 0.30))
 			_flash_rect.color = Color(0.85, 0.12, 0.15, 0.30)
@@ -181,10 +196,10 @@ func play_roll(roll_data: Dictionary) -> void:
 	)
 
 
-func _play_strip_on_rect(rect: TextureRect, strip_path: String, hframes: int = 8, fps: float = 14.0, loop_count: int = 1, hide_on_done: bool = true) -> void:
+func _play_strip_on_rect(rect: TextureRect, strip_path: String, hframes: int = 8, fps: float = 14.0, loop_count: int = 1, hide_on_done: bool = true) -> Tween:
 	var base_tex: Texture2D = _tex(strip_path)
 	if base_tex == null:
-		return
+		return null
 	var fw: int = int(base_tex.get_width() / hframes)
 	var fh: int = base_tex.get_height()
 	var atlas := AtlasTexture.new()
@@ -203,3 +218,4 @@ func _play_strip_on_rect(rect: TextureRect, strip_path: String, hframes: int = 8
 	)
 	if hide_on_done:
 		stw.tween_callback(func() -> void: rect.visible = false)
+	return stw

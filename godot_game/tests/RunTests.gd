@@ -151,7 +151,65 @@ func _run() -> void:
 		push_error("TEST FAIL: SettingsOverlay or Gothic Wipe shader failed")
 		quit(1)
 		return
+	main.settings_overlay.visible = false
 	print("PASS: SettingsOverlay (4 draggable audio sliders & toggles) and Gothic Wipe shader verified")
+
+	# Regression: CutscenePlayerOverlay show_screen, play_prologue, stop_and_finish cleanup
+	main.show_screen("cutscene")
+	main.cutscene_overlay.play_prologue()
+	await process_frame
+	if not main.cutscene_overlay.visible or main.screen_title.visible or main.screen_dialogue.visible or main.screen_creator.visible or main.screen_saves.visible:
+		push_error("TEST FAIL: show_screen('cutscene') did not isolate cutscene_overlay cleanly")
+		quit(1)
+		return
+	main.cutscene_overlay.stop_and_finish()
+	await process_frame
+	if main.cutscene_overlay.visible:
+		push_error("TEST FAIL: CutscenePlayerOverlay.stop_and_finish() did not hide overlay")
+		quit(1)
+		return
+	print("PASS: CutscenePlayerOverlay show_screen isolation & stop_and_finish cleanup verified")
+
+	# Regression: Back-to-back DiceRollOverlay rolls (backend RollResult schema) & dlg_roll_lbl clearance
+	main.dice_overlay.play_roll({"skill": "arcana", "dc": 12, "chosen_roll": 20, "ability_mod": 3, "proficiency_bonus": 2, "item_bonus": 1, "total": 26, "nat20": true, "nat1": false, "success": true})
+	await process_frame
+	main.dice_overlay.play_roll({"skill": "intimidation", "dc": 14, "chosen_roll": 1, "ability_mod": 2, "proficiency_bonus": 0, "item_bonus": 0, "total": 3, "nat20": false, "nat1": true, "success": false})
+	await process_frame
+	if not main.dice_overlay.visible:
+		push_error("TEST FAIL: DiceRollOverlay failed when triggered twice in a row")
+		quit(1)
+		return
+	if main.dlg_roll_lbl.position.y + main.dlg_roll_lbl.size.y >= main.dlg_box_holder.position.y:
+		push_error("TEST FAIL: dlg_roll_lbl overlaps or touches dlg_box_holder")
+		quit(1)
+		return
+	print("PASS: DiceRollOverlay back-to-back rolls & dlg_roll_lbl layout clearance verified")
+
+	# Regression: _on_state_updated null/empty field safety & legacy interjection fallback
+	main._on_state_updated({
+		"save_id": "null_safety_test",
+		"player": null,
+		"affinity": null,
+		"factions": null,
+		"last_roll": null,
+		"current_node": {
+			"id": "n_null",
+			"speaker_id": "eclipse_light",
+			"speaker_name": "Solenne",
+			"expression": "nonexistent_expr",
+			"text": "Even with missing fields, the chronicle holds.",
+			"keywords": null,
+			"boss_duel": null,
+			"companion_interjection": {"speaker": "Vex", "text": "Legacy schema still renders!"},
+			"choices": null,
+		},
+	})
+	await process_frame
+	if main.dlg_portrait.texture == null or not main.dlg_interject_card.visible:
+		push_error("TEST FAIL: Portrait fallback or legacy companion_interjection failed")
+		quit(1)
+		return
+	print("PASS: _on_state_updated null safety, portrait fallback & interjection verified")
 
 	print("ALL GODOT POSKI ITERATION 4 TESTS PASSED!")
 	quit(0)

@@ -57,7 +57,7 @@ var _hold_repeating: bool = false
 
 
 func _process(delta: float) -> void:
-	if _hold_stat.is_empty():
+	if not visible or _hold_stat.is_empty():
 		return
 	_hold_timer -= delta
 	if _hold_timer <= 0.0:
@@ -384,7 +384,7 @@ func _select_class(cid: String) -> void:
 		b.modulate = Color(1.18, 1.05, 0.78, 1.0) if k == cid else Color(0.75, 0.75, 0.80, 1.0)
 	for c in CLASSES:
 		if str(c["id"]) == cid:
-			_class_desc_lbl.text = str(c["name"]).to_lower().to_lower() + " - " + str(c["desc"]).to_lower()
+			_class_desc_lbl.text = str(c["name"]).to_lower() + " - " + str(c["desc"]).to_lower()
 			break
 
 

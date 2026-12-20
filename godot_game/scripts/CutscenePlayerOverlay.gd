@@ -41,6 +41,8 @@ func setup(font_alagard: Font, tex_loader: Callable) -> void:
 
 
 func _tex(path: String) -> Texture2D:
+	if not _tex_loader.is_valid():
+		return null
 	return _tex_loader.call(path)
 
 
@@ -99,13 +101,23 @@ func _build_ui() -> void:
 
 
 func play_prologue() -> void:
+	if _fade_tw != null:
+		_fade_tw.kill()
+		_fade_tw = null
+	if _voice_player != null and _voice_player.playing:
+		_voice_player.stop()
 	visible = true
 	_playing = true
 	_elapsed = 0.0
 	_cur_frame = 0
 	_use_a = true
+	_img_a.texture = null
+	_img_b.texture = null
+	_img_a.scale = Vector2.ONE
+	_img_b.scale = Vector2.ONE
 	_img_a.modulate.a = 1.0
 	_img_b.modulate.a = 0.0
+	_sub_lbl.text = str(SUBTITLES[0]["text"]) if not SUBTITLES.is_empty() else ""
 	_show_frame(1)
 
 	AudioManager.play_music("02_loading_screen", 1.0)
@@ -121,13 +133,17 @@ func play_prologue() -> void:
 
 
 func stop_and_finish() -> void:
+	if _fade_tw != null:
+		_fade_tw.kill()
+		_fade_tw = null
+	if _voice_player != null and _voice_player.playing:
+		_voice_player.stop()
+	AudioManager.duck_music(false)
+	_sub_lbl.text = ""
+	visible = false
 	if not _playing:
 		return
 	_playing = false
-	if _voice_player.playing:
-		_voice_player.stop()
-	AudioManager.duck_music(false)
-	visible = false
 	cutscene_finished.emit()
 
 

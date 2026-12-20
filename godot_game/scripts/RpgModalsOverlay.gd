@@ -174,11 +174,27 @@ func _build_ui() -> void:
 
 
 func open_tab(tab_name: String, state: Dictionary, catalog: Dictionary) -> void:
-	_state = state
-	_catalog = catalog
+	_state = state if state != null else {}
+	_catalog = catalog if catalog != null else {}
 	_rebuild_all()
 	_switch_tab(tab_name)
 	visible = true
+
+
+func refresh_if_open(state: Dictionary, catalog: Dictionary) -> void:
+	if not visible:
+		return
+	_state = state if state != null else {}
+	_catalog = catalog if catalog != null else {}
+	_rebuild_all()
+
+
+static func _as_dict(v: Variant) -> Dictionary:
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+
+static func _as_array(v: Variant) -> Array:
+	return v if typeof(v) == TYPE_ARRAY else []
 
 
 func _switch_tab(tab_name: String) -> void:
@@ -199,15 +215,20 @@ func _rebuild_all() -> void:
 func _rebuild_inventory() -> void:
 	for c in _inv_grid.get_children():
 		c.queue_free()
-	var inv: Array = _state.get("inventory", [])
-	var items_cat: Dictionary = _catalog.get("items", {})
+	var inv: Array = _as_array(_state.get("inventory"))
+	var items_cat: Dictionary = _as_dict(_catalog.get("items"))
+	if not _selected_item_id.is_empty() and not inv.has(_selected_item_id):
+		_selected_item_id = ""
+		_inv_detail_title.text = "select an item"
+		_inv_detail_desc.text = ""
+		_btn_use_item.visible = false
 	for idx in range(16):
 		var slot := Button.new()
 		slot.custom_minimum_size = Vector2(150, 150)
 		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if idx < inv.size():
 			var iid: String = str(inv[idx])
-			var meta: Dictionary = items_cat.get(iid, {})
+			var meta: Dictionary = _as_dict(items_cat.get(iid))
 			var rarity: String = str(meta.get("rarity", "common"))
 			var ico := TextureRect.new()
 			ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -233,9 +254,9 @@ func _rebuild_inventory() -> void:
 func _rebuild_party_and_factions() -> void:
 	for c in _party_box.get_children():
 		c.queue_free()
-	var party: Array = _state.get("party", [])
-	var aff: Dictionary = _state.get("affinity", {})
-	var chars_cat: Dictionary = _catalog.get("characters", {})
+	var party: Array = _as_array(_state.get("party"))
+	var aff: Dictionary = _as_dict(_state.get("affinity"))
+	var chars_cat: Dictionary = _as_dict(_catalog.get("characters"))
 	if party.is_empty():
 		_add_lbl(_party_box, "No companions recruited yet. Speak to Morgana at the Hearth Tavern.", Vector2.ZERO, 24, Color(0.75, 0.72, 0.68))
 	for cid_raw in party:
@@ -254,7 +275,7 @@ func _rebuild_party_and_factions() -> void:
 		row.add_child(pt)
 
 		var fallback_names := {"feathered_armor": "morgana", "alchemist_boss": "doctor voss", "shadow_duelist": "cassian", "gnome_tinkerer": "doctor fletch", "emerald_sorceress": "empress python", "elder_arcanist": "master tori", "pale_inquisitor": "sister isolde", "eclipse_light": "solenne", "eclipse_shadow": "nyxara", "eye_tyrant": "vorgath", "spore_empress": "empress vaelora"}
-		var cname: String = str(chars_cat.get(cid, {}).get("name", fallback_names.get(cid, cid.replace("_", " ")))).to_lower()
+		var cname: String = str(_as_dict(chars_cat.get(cid)).get("name", fallback_names.get(cid, cid.replace("_", " ")))).to_lower()
 		_add_lbl(row, cname, Vector2(174, 24), 28, Color(0.96, 0.88, 0.74))
 		_add_lbl(row, "affinity: %d" % score, Vector2(174, 64), 22, Color(0.75, 0.86, 0.78))
 
@@ -269,7 +290,7 @@ func _rebuild_party_and_factions() -> void:
 
 	for c in _faction_box.get_children():
 		c.queue_free()
-	var factions: Dictionary = _state.get("factions", {})
+	var factions: Dictionary = _as_dict(_state.get("factions"))
 	for f in FACTIONS:
 		var fid: String = str(f["id"])
 		var val: int = int(factions.get(fid, 0))
@@ -293,11 +314,13 @@ func _rebuild_party_and_factions() -> void:
 func _rebuild_quests() -> void:
 	for c in _quest_box.get_children():
 		c.queue_free()
-	var quests: Array = _state.get("quests", [])
+	var quests: Array = _as_array(_state.get("quests"))
 	if quests.is_empty():
 		_add_lbl(_quest_box, "No quests recorded yet.", Vector2.ZERO, 26, Color(0.76, 0.72, 0.66))
 		return
 	for q_raw in quests:
+		if typeof(q_raw) != TYPE_DICTIONARY:
+			continue
 		var q: Dictionary = q_raw
 		var done: bool = str(q.get("status", "active")) == "done"
 		var row := Panel.new()
@@ -313,17 +336,21 @@ func _rebuild_quests() -> void:
 		row.add_child(ico)
 
 		_add_lbl(row, str(q.get("title", "Quest")), Vector2(96, 16), 26, Color(0.55, 0.92, 0.62) if done else Color(0.96, 0.80, 0.44))
-		_add_lbl(row, str(q.get("desc", "")), Vector2(96, 52), 21, Color(0.88, 0.85, 0.78))
+		var dlbl := _add_lbl(row, str(q.get("desc", "")), Vector2(96, 52), 21, Color(0.88, 0.85, 0.78))
+		dlbl.size = Vector2(1220, 36)
+		dlbl.clip_text = true
 
 
 func _rebuild_log() -> void:
 	for c in _log_box.get_children():
 		c.queue_free()
-	var hist: Array = _state.get("history", [])
+	var hist: Array = _as_array(_state.get("history"))
 	if hist.is_empty():
 		_add_lbl(_log_box, "Your chronicle has only just begun.", Vector2.ZERO, 24, Color(0.75, 0.72, 0.68))
 		return
 	for h_raw in hist:
+		if typeof(h_raw) != TYPE_DICTIONARY:
+			continue
 		var h: Dictionary = h_raw
 		var lbl := Label.new()
 		lbl.text = ("%s: %s" % [str(h.get("speaker", "narrator")), str(h.get("text", ""))]).to_lower()

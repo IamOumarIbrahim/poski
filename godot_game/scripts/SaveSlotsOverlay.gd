@@ -90,6 +90,8 @@ func populate_saves(saves: Array) -> void:
 	_empty_lbl.visible = saves.is_empty()
 
 	for s in saves:
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
 		var item: Dictionary = s
 		var sid: String = str(item.get("save_id", ""))
 		var cid: String = str(item.get("class_id", "oathspeaker"))

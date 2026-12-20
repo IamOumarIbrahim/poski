@@ -156,7 +156,8 @@ func _build_ui() -> void:
 
 func open_with_state(state: Dictionary) -> void:
 	_current_district = str(state.get("current_district", "hearth_tavern"))
-	var flags: Dictionary = state.get("flags", {})
+	var flags_raw = state.get("flags")
+	var flags: Dictionary = flags_raw if typeof(flags_raw) == TYPE_DICTIONARY else {}
 	_has_campaign_ckpt = not str(flags.get("campaign_checkpoint", "")).is_empty()
 	_btn_resume_camp.visible = _has_campaign_ckpt
 

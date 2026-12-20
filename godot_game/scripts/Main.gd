@@ -45,11 +45,12 @@ const LORE_GLOSSARY := {
 	"ARCANE ACADEMY": "Master Tori's tower of sigil-scholars, fractured since Empress Python and Dr. Fletch's rivalry turned lethal.",
 	"EMPRESS CAMILLE": "Sovereign of the Crimson Court who seeks to crown the Lake of Sorrows under a permanent Blood Eclipse.",
 	"DR. VOSS": "Brilliant and ruthless plague-alchemist whose lightning coils can either cure or weaponize the Hollowing.",
+	"DOCTOR VOSS": "Brilliant and ruthless plague-alchemist whose lightning coils can either cure or weaponize the Hollowing.",
 	"JINN": "The Oathbreaker - once a guardian of the Cornfield, bound by a broken vow to Fiddlestik.",
 }
 
 const SKILL_TO_ABILITY := {
-	"persuasion": "CHA", "deception": "CHA", "intimidation": "CHA",
+	"persuasion": "CHA", "deception": "CHA", "intimidation": "STR",
 	"arcana": "INT", "investigation": "INT",
 	"insight": "WIS", "perception": "WIS", "survival": "WIS",
 	"stealth": "DEX", "sleight_of_hand": "DEX",
@@ -130,6 +131,7 @@ var _reveal_speed: float = 40.0
 var _last_speaker_id: String = ""
 var _last_expression: String = ""
 var _portrait_tween: Tween
+var _interject_tween: Tween
 
 var current_screen: String = "title"
 
@@ -288,27 +290,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kev := event as InputEventKey
-		if kev.keycode == KEY_SPACE:
-			if not _reveal_done:
-				_reveal_done = true
-				dlg_text_rtl.text = _format_highlighted_text(_full_text, _keywords)
-				dlg_continue_icon.visible = true
-		elif kev.keycode == KEY_R:
-			VoiceClient.replay_last()
-		elif kev.keycode == KEY_M:
-			if map_overlay.visible:
-				map_overlay.visible = false
-			else:
-				map_overlay.open_with_state(GameClient.current_state)
-		elif kev.keycode == KEY_I:
-			rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)
-		elif kev.keycode == KEY_P:
-			rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)
-		elif kev.keycode == KEY_J:
-			rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)
-		elif kev.keycode == KEY_L:
-			rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)
-		elif kev.keycode == KEY_ESCAPE:
+		if kev.keycode == KEY_ESCAPE:
 			if dlg_lore_popup.visible:
 				dlg_lore_popup.visible = false
 			elif map_overlay.visible:
@@ -317,6 +299,41 @@ func _unhandled_input(event: InputEvent) -> void:
 				rpg_modals.visible = false
 			else:
 				settings_overlay.visible = not settings_overlay.visible
+			return
+		if settings_overlay.visible:
+			return
+		if kev.keycode == KEY_M:
+			if map_overlay.visible:
+				map_overlay.visible = false
+			else:
+				rpg_modals.visible = false
+				map_overlay.open_with_state(GameClient.current_state)
+			return
+		if kev.keycode == KEY_I:
+			map_overlay.visible = false
+			rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)
+			return
+		if kev.keycode == KEY_P:
+			map_overlay.visible = false
+			rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)
+			return
+		if kev.keycode == KEY_J:
+			map_overlay.visible = false
+			rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)
+			return
+		if kev.keycode == KEY_L:
+			map_overlay.visible = false
+			rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)
+			return
+		if map_overlay.visible or rpg_modals.visible:
+			return
+		if kev.keycode == KEY_SPACE:
+			if not _reveal_done:
+				_reveal_done = true
+				dlg_text_rtl.text = _format_highlighted_text(_full_text, _keywords)
+				dlg_continue_icon.visible = true
+		elif kev.keycode == KEY_R:
+			VoiceClient.replay_last()
 		elif kev.keycode >= KEY_1 and kev.keycode <= KEY_4:
 			var idx: int = int(kev.keycode) - int(KEY_1)
 			if idx < dlg_choices_grid.get_child_count():
@@ -646,7 +663,7 @@ func _build_dialogue_screen() -> void:
 
 	var day_chip := HBoxContainer.new()
 	day_chip.add_theme_constant_override("separation", 6)
-	day_chip.tooltip_text = "Current Day"
+	day_chip.tooltip_text = "current day"
 	hud_left.add_child(day_chip)
 	dlg_hud_day_ico = TextureRect.new()
 	dlg_hud_day_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -728,31 +745,33 @@ func _build_dialogue_screen() -> void:
 
 	# Companion Interjection Side Card (Disco Elysium style)
 	dlg_interject_card = Panel.new()
-	dlg_interject_card.position = Vector2(36, 220)
-	dlg_interject_card.size = Vector2(360, 160)
+	dlg_interject_card.position = Vector2(36, 212)
+	dlg_interject_card.size = Vector2(400, 176)
 	dlg_interject_card.visible = false
 	screen_dialogue.add_child(dlg_interject_card)
 
 	dlg_interject_portrait = TextureRect.new()
-	dlg_interject_portrait.position = Vector2(14, 24)
-	dlg_interject_portrait.size = Vector2(104, 104)
+	dlg_interject_portrait.position = Vector2(14, 32)
+	dlg_interject_portrait.size = Vector2(108, 108)
 	dlg_interject_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dlg_interject_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dlg_interject_card.add_child(dlg_interject_portrait)
 
 	dlg_interject_lbl = Label.new()
-	dlg_interject_lbl.position = Vector2(130, 16)
-	dlg_interject_lbl.size = Vector2(216, 128)
+	dlg_interject_lbl.position = Vector2(134, 16)
+	dlg_interject_lbl.size = Vector2(252, 144)
+	dlg_interject_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	dlg_interject_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlg_interject_lbl.clip_text = true
 	dlg_interject_lbl.add_theme_font_override("font", font_alagard)
 	dlg_interject_lbl.add_theme_font_size_override("font_size", 20)
 	dlg_interject_lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.74))
 	dlg_interject_card.add_child(dlg_interject_lbl)
 
-	# Roll result summary banner
+	# Roll result summary banner (clear gap above parchment dialogue box at y=520)
 	dlg_roll_lbl = Label.new()
-	dlg_roll_lbl.position = Vector2(460, 488)
-	dlg_roll_lbl.size = Vector2(1000, 32)
+	dlg_roll_lbl.position = Vector2(460, 486)
+	dlg_roll_lbl.size = Vector2(1000, 30)
 	dlg_roll_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dlg_roll_lbl.add_theme_font_override("font", font_alagard)
 	dlg_roll_lbl.add_theme_font_size_override("font_size", 24)
@@ -887,6 +906,18 @@ func show_screen(screen_name: String) -> void:
 		screen_creator.visible = (screen_name == "creator")
 	if screen_saves != null:
 		screen_saves.visible = (screen_name == "saves")
+	if cutscene_overlay != null:
+		if screen_name != "cutscene" and cutscene_overlay.visible:
+			cutscene_overlay.visible = false
+		elif screen_name == "cutscene":
+			cutscene_overlay.visible = true
+	if screen_name != "dialogue":
+		if map_overlay != null:
+			map_overlay.visible = false
+		if rpg_modals != null:
+			rpg_modals.visible = false
+		if dice_overlay != null:
+			dice_overlay.visible = false
 
 
 func _on_creator_chronicle(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
@@ -900,12 +931,14 @@ func _on_creator_chronicle(player_name: String, dragon_name: String, class_id: S
 
 func _on_prologue_cutscene_done() -> void:
 	if _pending_chronicle_args.size() == 5:
+		var args: Array = _pending_chronicle_args
+		_pending_chronicle_args = []
 		_start_with_loading(
-			str(_pending_chronicle_args[0]),
-			str(_pending_chronicle_args[1]),
-			str(_pending_chronicle_args[2]),
-			str(_pending_chronicle_args[3]),
-			_pending_chronicle_args[4]
+			str(args[0]),
+			str(args[1]),
+			str(args[2]),
+			str(args[3]),
+			args[4]
 		)
 
 
@@ -963,7 +996,7 @@ func _shake_dialogue(intensity: float, duration: float) -> void:
 
 
 func _animate_portrait(spk_id: String, expr: String) -> void:
-	var base_pos := Vector2(680, 128)
+	var base_pos := Vector2(680, 132)
 	if _portrait_tween != null and _portrait_tween.is_running():
 		_portrait_tween.kill()
 	dlg_portrait.scale = Vector2.ONE
@@ -998,14 +1031,22 @@ func _flash_portrait(col: Color, duration: float = 0.22) -> void:
 	)
 
 
+static func _as_dict(v: Variant) -> Dictionary:
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+
+static func _as_array(v: Variant) -> Array:
+	return v if typeof(v) == TYPE_ARRAY else []
+
+
 func _on_state_updated(state: Dictionary) -> void:
-	var node: Dictionary = state.get("current_node", {})
+	var node: Dictionary = _as_dict(state.get("current_node"))
 	if node.is_empty():
 		return
 	show_screen("dialogue")
 	dlg_lore_popup.visible = false
 
-	var player: Dictionary = state.get("player", {})
+	var player: Dictionary = _as_dict(state.get("player"))
 	_emit_delta_toasts(state)
 	dlg_hud_name_lbl.text = str(player.get("name", "kaelia")).to_lower()
 	dlg_hud_lv_lbl.text = str(int(player.get("level", 1)))
@@ -1023,13 +1064,12 @@ func _on_state_updated(state: Dictionary) -> void:
 	AudioManager.play_music(str(node.get("music_state", "03_tavern_camp")), 1.2)
 
 	# Boss Dialogue Duel Resolve Bar
-	var boss_duel = node.get("boss_duel")
-	if typeof(boss_duel) == TYPE_DICTIONARY and not (boss_duel as Dictionary).is_empty():
-		var bd: Dictionary = boss_duel
-		var cur_r: float = float(bd.get("resolve", 3))
-		var max_r: float = maxf(1.0, float(bd.get("resolve_max", 4)))
+	var boss_duel: Dictionary = _as_dict(node.get("boss_duel"))
+	if not boss_duel.is_empty():
+		var cur_r: float = float(boss_duel.get("resolve", 3))
+		var max_r: float = maxf(1.0, float(boss_duel.get("resolve_max", 4)))
 		dlg_boss_bar.visible = true
-		dlg_boss_name_lbl.text = "%s - resolve %d/%d" % [str(bd.get("boss_name", "boss")).to_lower(), int(cur_r), int(max_r)]
+		dlg_boss_name_lbl.text = "%s - resolve %d/%d" % [str(boss_duel.get("boss_name", "boss")).to_lower(), int(cur_r), int(max_r)]
 		dlg_boss_fill_clip.size.x = 552.0 * clampf(cur_r / max_r, 0.0, 1.0)
 		dlg_atmo_mat.set_shader_parameter("tension", 0.65)
 	else:
@@ -1039,8 +1079,12 @@ func _on_state_updated(state: Dictionary) -> void:
 	# Living Portrait + Particle Theme + Choreography
 	var spk_id: String = str(node.get("speaker_id", "feathered_armor"))
 	var expr: String = str(node.get("expression", "calm"))
-	dlg_portrait.texture = _load_tex("res://assets/portraits/%s/framed/%s.png" % [spk_id, expr])
-	var char_meta: Dictionary = GameClient.catalog.get("characters", {}).get(spk_id, {})
+	var portrait_tex: Texture2D = _load_tex("res://assets/portraits/%s/framed/%s.png" % [spk_id, expr])
+	if portrait_tex == null:
+		portrait_tex = _load_tex("res://assets/portraits/%s/framed/calm.png" % spk_id)
+	dlg_portrait.texture = portrait_tex
+	var chars_cat: Dictionary = _as_dict(GameClient.catalog.get("characters"))
+	var char_meta: Dictionary = _as_dict(chars_cat.get(spk_id))
 	var p_theme: String = str(char_meta.get("particle", "amber"))
 	var p_col: Color = PARTICLE_THEMES.get(p_theme, PARTICLE_THEMES["amber"])
 	dlg_portrait_mat.set_shader_parameter("particle_color", p_col)
@@ -1048,24 +1092,30 @@ func _on_state_updated(state: Dictionary) -> void:
 	_animate_portrait(spk_id, expr)
 
 	# Companion Interjection Side Card
-	var interj = node.get("companion_interjection")
-	if typeof(interj) == TYPE_DICTIONARY and not (interj as Dictionary).is_empty():
-		var ij: Dictionary = interj
+	if _interject_tween != null:
+		_interject_tween.kill()
+		_interject_tween = null
+	var ij: Dictionary = _as_dict(node.get("companion_interjection"))
+	if not ij.is_empty():
 		var c_id: String = str(ij.get("character_id", "mc_default"))
-		dlg_interject_portrait.texture = _load_tex("res://assets/portraits/%s/framed/calm.png" % c_id)
-		dlg_interject_lbl.text = ("%s:\n\"%s\"" % [str(ij.get("name", "ally")), str(ij.get("line", ""))]).to_lower()
+		var ij_name: String = str(ij.get("name", ij.get("speaker", "ally")))
+		var ij_line: String = str(ij.get("line", ij.get("text", "")))
+		var ij_tex: Texture2D = _load_tex("res://assets/portraits/%s/framed/calm.png" % c_id)
+		if ij_tex == null:
+			ij_tex = _load_tex("res://assets/portraits/mc_default/framed/calm.png")
+		dlg_interject_portrait.texture = ij_tex
+		dlg_interject_lbl.text = ("%s:\n\"%s\"" % [ij_name, ij_line]).to_lower()
 		dlg_interject_card.visible = true
-		dlg_interject_card.position.x = -360.0
-		var itw := create_tween()
-		itw.tween_interval(0.30)
-		itw.tween_property(dlg_interject_card, "position:x", 36.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		dlg_interject_card.position.x = -400.0
+		_interject_tween = create_tween()
+		_interject_tween.tween_interval(0.30)
+		_interject_tween.tween_property(dlg_interject_card, "position:x", 36.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
 		dlg_interject_card.visible = false
 
 	# 3-Phase d20 Roll Drama Overlay
-	var last_roll = state.get("last_roll")
-	if typeof(last_roll) == TYPE_DICTIONARY and not (last_roll as Dictionary).is_empty():
-		var lr: Dictionary = last_roll
+	var lr: Dictionary = _as_dict(state.get("last_roll"))
+	if not lr.is_empty():
 		var tag: String = "nat 20! breakthrough" if lr.get("nat20", false) else ("nat 1! complication" if lr.get("nat1", false) else ("success" if lr.get("success", false) else "complication"))
 		dlg_roll_lbl.text = "[%s] rolled %d (total %d vs dc %d) - %s" % [
 			str(lr.get("skill", "")).to_lower(),
@@ -1082,7 +1132,7 @@ func _on_state_updated(state: Dictionary) -> void:
 	var raw_speech: String = str(node.get("text", ""))
 	dlg_speaker_lbl.text = str(node.get("speaker_name", "morgana")).to_lower()
 	_full_text = raw_speech.to_lower()
-	_keywords = node.get("keywords", [])
+	_keywords = _as_array(node.get("keywords"))
 	_reveal_progress = 0.0
 	_reveal_pause = 0.0
 	_last_shown = 0
@@ -1095,8 +1145,10 @@ func _on_state_updated(state: Dictionary) -> void:
 		child.queue_free()
 
 	var save_id: String = str(state.get("save_id", ""))
-	var choices: Array = node.get("choices", [])
+	var choices: Array = _as_array(node.get("choices"))
 	for i in range(choices.size()):
+		if typeof(choices[i]) != TYPE_DICTIONARY:
+			continue
 		var ch: Dictionary = choices[i]
 		var btn := _make_choice_card(i + 1, ch, player)
 		btn.modulate.a = 0.0
@@ -1110,6 +1162,9 @@ func _on_state_updated(state: Dictionary) -> void:
 			GameClient.make_choice(save_id, cid)
 		)
 		dlg_choices_grid.add_child(btn)
+
+	if rpg_modals != null and rpg_modals.visible:
+		rpg_modals.refresh_if_open(state, GameClient.catalog)
 
 
 func _make_choice_card(num: int, ch: Dictionary, player: Dictionary) -> Button:
@@ -1195,7 +1250,7 @@ func _make_hud_text(txt: String, col: Color, sz: int) -> Label:
 func _add_hud_stat_chip(parent: HBoxContainer, icon_path: String, init_val: String, col: Color, tip: String) -> Label:
 	var chip := HBoxContainer.new()
 	chip.add_theme_constant_override("separation", 6)
-	chip.tooltip_text = tip
+	chip.tooltip_text = tip.to_lower()
 	parent.add_child(chip)
 	var ico := TextureRect.new()
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1244,14 +1299,14 @@ func _play_gothic_wipe(mid_action: Callable) -> void:
 
 
 func _emit_delta_toasts(state: Dictionary) -> void:
-	var player: Dictionary = state.get("player", {})
+	var player: Dictionary = _as_dict(state.get("player"))
 	var cur_gold: int = int(player.get("gold", 0))
 	if _prev_gold >= 0 and cur_gold != _prev_gold:
 		var dg: int = cur_gold - _prev_gold
 		_spawn_toast("%+d Gold" % dg, Color(1.0, 0.86, 0.36) if dg > 0 else Color(0.95, 0.42, 0.42))
 	_prev_gold = cur_gold
 
-	var aff: Dictionary = state.get("affinity", {})
+	var aff: Dictionary = _as_dict(state.get("affinity"))
 	for k in aff.keys():
 		var nv: int = int(aff[k])
 		var ov: int = int(_prev_affinity.get(k, nv))
@@ -1260,7 +1315,7 @@ func _emit_delta_toasts(state: Dictionary) -> void:
 			_spawn_toast("%+d %s Affinity" % [d, str(k).capitalize()], Color(0.45, 0.96, 0.60) if d > 0 else Color(0.95, 0.34, 0.34))
 	_prev_affinity = aff.duplicate()
 
-	var fac: Dictionary = state.get("factions", {})
+	var fac: Dictionary = _as_dict(state.get("factions"))
 	for k in fac.keys():
 		var nv: int = int(fac[k])
 		var ov: int = int(_prev_factions.get(k, nv))

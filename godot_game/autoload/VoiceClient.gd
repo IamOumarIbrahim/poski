@@ -85,11 +85,14 @@ func stop() -> void:
 
 
 func _on_voice_received(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if _active_seq != _req_seq:
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200 or body.size() < 64:
 		AudioManager.duck_music(false)
 		return
 	var wav := AudioManager.parse_wav_bytes(body)
 	if wav == null:
+		AudioManager.duck_music(false)
 		return
 	AudioManager.duck_music(true)
 	_player.stream = wav
