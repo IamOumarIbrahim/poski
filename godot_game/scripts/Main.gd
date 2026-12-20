@@ -257,6 +257,11 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kev_global := event as InputEventKey
+		if kev_global.keycode == KEY_ESCAPE and current_screen == "title":
+			settings_overlay.visible = not settings_overlay.visible
+			return
 	if current_screen != "dialogue":
 		return
 	if dlg_custom_input != null and dlg_custom_input.has_focus():
@@ -427,9 +432,9 @@ func _build_title_screen() -> void:
 	screen_title.add_child(title_atmo)
 
 	var vbox := VBoxContainer.new()
-	vbox.position = Vector2(750, 560)
-	vbox.size = Vector2(420, 380)
-	vbox.add_theme_constant_override("separation", 18)
+	vbox.position = Vector2(750, 520)
+	vbox.size = Vector2(420, 460)
+	vbox.add_theme_constant_override("separation", 16)
 	screen_title.add_child(vbox)
 
 	var btn_new := _make_pixel_button("NEW CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 30)
@@ -446,6 +451,10 @@ func _build_title_screen() -> void:
 	var btn_inf := _make_pixel_button("INFINITE SANDBOX", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
 	btn_inf.pressed.connect(func() -> void: _start_with_loading("Kaelia", "Cinder", "oathspeaker", "infinite", {}))
 	vbox.add_child(btn_inf)
+
+	var btn_settings := _make_pixel_button("SETTINGS", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
+	btn_settings.pressed.connect(func() -> void: settings_overlay.visible = true)
+	vbox.add_child(btn_settings)
 
 	var btn_quit := _make_pixel_button("QUIT", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
 	btn_quit.pressed.connect(func() -> void: get_tree().quit())
