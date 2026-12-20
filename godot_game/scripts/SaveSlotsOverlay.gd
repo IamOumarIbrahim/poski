@@ -84,40 +84,72 @@ func populate_saves(saves: Array) -> void:
 	for s in saves:
 		var item: Dictionary = s
 		var sid: String = str(item.get("save_id", ""))
+		var cid: String = str(item.get("class_id", "oathspeaker"))
 		var row := Panel.new()
-		row.custom_minimum_size = Vector2(1260, 112)
+		row.custom_minimum_size = Vector2(1260, 118)
 		_list_box.add_child(row)
 
-		var info := Label.new()
-		info.text = "%s  |  Lv.%d %s  |  Day %d  |  %s  |  Mode: %s" % [
-			str(item.get("player_name", item.get("name", "Kaelia"))),
-			int(item.get("level", 1)),
-			str(item.get("class_id", "oathspeaker")).capitalize(),
-			int(item.get("day", 1)),
-			str(item.get("district", "Arcane Academy")).replace("_", " ").capitalize(),
-			str(item.get("mode", "campaign")).to_upper(),
-		]
-		info.position = Vector2(28, 34)
-		info.size = Vector2(820, 44)
-		info.add_theme_font_override("font", _font)
-		info.add_theme_font_size_override("font_size", 26)
-		info.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
-		row.add_child(info)
+		var crest := TextureRect.new()
+		crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		crest.texture = _tex("res://assets/ui/rpg_systems/classes_stats/class_%s.png" % cid)
+		crest.position = Vector2(20, 23)
+		crest.size = Vector2(72, 72)
+		row.add_child(crest)
 
-		var btn_load := _make_btn("RESUME", Vector2(870, 24), Vector2(180, 64), 22)
+		var name_lbl := Label.new()
+		name_lbl.text = "%s  -  %s" % [str(item.get("player_name", item.get("name", "Kaelia"))), cid.capitalize()]
+		name_lbl.position = Vector2(112, 18)
+		name_lbl.size = Vector2(720, 38)
+		name_lbl.add_theme_font_override("font", _font)
+		name_lbl.add_theme_font_size_override("font_size", 30)
+		name_lbl.add_theme_color_override("font_color", Color(0.96, 0.84, 0.50))
+		row.add_child(name_lbl)
+
+		var meta_row := HBoxContainer.new()
+		meta_row.position = Vector2(112, 64)
+		meta_row.size = Vector2(730, 36)
+		meta_row.add_theme_constant_override("separation", 20)
+		row.add_child(meta_row)
+
+		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_xp_star.png", str(int(item.get("level", 1))), Color(0.65, 0.86, 1.0))
+		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_day_sun.png", str(int(item.get("day", 1))), Color(0.95, 0.88, 0.72))
+		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/pin_location.png", str(item.get("district", "hearth_tavern")).replace("_", " ").capitalize(), Color(0.90, 0.86, 0.78))
+		_add_chip(meta_row, "res://assets/ui/icons_extra/utility/icon_quest_new.png", str(item.get("mode", "campaign")).to_upper(), Color(0.60, 0.94, 0.68))
+
+		var btn_load := _make_btn("RESUME", Vector2(870, 27), Vector2(180, 64), 22)
 		btn_load.pressed.connect(func() -> void:
 			AudioManager.play_sfx("page", 0.05)
 			load_requested.emit(sid)
 		)
 		row.add_child(btn_load)
 
-		var btn_del := _make_btn("DELETE", Vector2(1066, 24), Vector2(160, 64), 22)
+		var btn_del := _make_btn("DELETE", Vector2(1066, 27), Vector2(160, 64), 22)
 		btn_del.modulate = Color(1.0, 0.72, 0.72, 1.0)
 		btn_del.pressed.connect(func() -> void:
 			AudioManager.play_sfx("nat1", 0.06)
 			delete_requested.emit(sid)
 		)
 		row.add_child(btn_del)
+
+
+func _add_chip(parent: HBoxContainer, icon_path: String, txt: String, col: Color) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	parent.add_child(hb)
+	var ico := TextureRect.new()
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.texture = _tex(icon_path)
+	ico.custom_minimum_size = Vector2(28, 28)
+	hb.add_child(ico)
+	var l := Label.new()
+	l.text = txt
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", _font)
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", col)
+	hb.add_child(l)
 
 
 func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> TextureButton:

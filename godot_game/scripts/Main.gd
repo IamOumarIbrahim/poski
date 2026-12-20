@@ -1063,19 +1063,7 @@ func _on_state_updated(state: Dictionary) -> void:
 	var choices: Array = node.get("choices", [])
 	for i in range(choices.size()):
 		var ch: Dictionary = choices[i]
-		var label: String = "[%d] %s" % [i + 1, str(ch.get("text", ""))]
-		if ch.get("skill") != null and ch.get("dc") != null:
-			var sk: String = str(ch["skill"])
-			var dc_v: int = int(ch["dc"])
-			var odds: int = compute_skill_odds_pct(player, sk, dc_v)
-			label += "  [%s DC %d - %d%%]" % [sk.to_upper(), dc_v, odds]
-		var btn := _make_pixel_button(
-			label,
-			"res://assets/ui/buttons/btn_dark_xl_wide_600x72.png",
-			"res://assets/ui/buttons/btn_light_gold_xl_wide_600x72.png",
-			Vector2(588, 76),
-			18
-		)
+		var btn := _make_choice_card(i + 1, ch, player)
 		btn.modulate.a = 0.0
 		var ctw := btn.create_tween()
 		ctw.tween_interval(float(i) * 0.045)
@@ -1087,6 +1075,81 @@ func _on_state_updated(state: Dictionary) -> void:
 			GameClient.make_choice(save_id, cid)
 		)
 		dlg_choices_grid.add_child(btn)
+
+
+func _make_choice_card(num: int, ch: Dictionary, player: Dictionary) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(588, 78)
+	btn.pivot_offset = Vector2(294, 39)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	var hb := HBoxContainer.new()
+	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.offset_left = 14
+	hb.offset_right = -14
+	hb.offset_top = 6
+	hb.offset_bottom = -6
+	hb.add_theme_constant_override("separation", 12)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(hb)
+
+	# Keycap number
+	var k_lbl := _make_hud_text("[%d]" % num, Color(0.96, 0.80, 0.44), 22)
+	k_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(k_lbl)
+
+	# Real Hi-Bit 64px Skill or Dialogue Icon
+	var has_skill: bool = (ch.get("skill") != null and ch.get("dc") != null)
+	var ico_path: String = "res://assets/ui/icons_extra/utility/icon_dialogue_log.png"
+	if has_skill:
+		var sk_key: String = str(ch["skill"]).to_lower()
+		var try_path: String = "res://assets/ui/icons_extra/skills/skill_%s.png" % sk_key
+		if _load_tex(try_path) != null:
+			ico_path = try_path
+		else:
+			ico_path = "res://assets/ui/rpg_systems/d20_duel/d20_normal.png"
+
+	var ico := TextureRect.new()
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.texture = _load_tex(ico_path)
+	ico.custom_minimum_size = Vector2(46, 46)
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(ico)
+
+	# Clean, larger 23pt choice text (no bracket clutter!)
+	var txt_lbl := Label.new()
+	txt_lbl.text = str(ch.get("text", ""))
+	txt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	txt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	txt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	txt_lbl.add_theme_font_override("font", font_alagard)
+	txt_lbl.add_theme_font_size_override("font_size", 23)
+	txt_lbl.add_theme_color_override("font_color", Color(0.95, 0.90, 0.80))
+	txt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(txt_lbl)
+
+	# Visual Odds Indicator Badge for Skill Checks
+	if has_skill:
+		var sk: String = str(ch["skill"])
+		var dc_v: int = int(ch["dc"])
+		var odds: int = compute_skill_odds_pct(player, sk, dc_v)
+		btn.tooltip_text = "%s Check (DC %d - %d%% chance)" % [sk.capitalize(), dc_v, odds]
+		var odds_col: Color = Color(0.45, 0.95, 0.58) if odds >= 70 else (Color(1.0, 0.84, 0.36) if odds >= 45 else Color(0.96, 0.42, 0.40))
+		var odds_lbl := _make_hud_text("%d%%" % odds, odds_col, 24)
+		odds_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(odds_lbl)
+
+	btn.mouse_entered.connect(func() -> void:
+		AudioManager.play_sfx("hover", 0.06)
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(1.02, 1.02), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	)
+	btn.mouse_exited.connect(func() -> void:
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.09)
+	)
+	return btn
 
 
 func _make_hud_text(txt: String, col: Color, sz: int) -> Label:
