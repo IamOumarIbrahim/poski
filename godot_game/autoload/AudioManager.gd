@@ -18,7 +18,7 @@ const SFX_PATHS := {
 	"page":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/cloth.wav",
 	"coin":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/coin.wav",
 	"dice":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/wood-small.wav",
-	"nat20":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/spell/spell.wav",
+	"nat20":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/battle/spell.wav",
 	"nat1":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/battle/swing.wav",
 	"potion":   "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/bottle.wav",
 }

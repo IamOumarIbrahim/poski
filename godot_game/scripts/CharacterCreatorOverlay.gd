@@ -64,13 +64,13 @@ func _tex(path: String) -> Texture2D:
 
 
 func _build_ui() -> void:
-	# Backdrop
+	# Backdrop (dedicated Dark Gothic Pixel Art Class Select sanctum)
 	var bg := TextureRect.new()
-	bg.texture = _tex("res://assets/backgrounds/1080p/05_academy_library.png")
+	bg.texture = _tex("res://assets/key_art/mc_class_select_backdrop.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.modulate = Color(0.45, 0.42, 0.48, 1.0)
+	bg.modulate = Color(0.85, 0.85, 0.88, 1.0)
 	add_child(bg)
 
 	var shade := ColorRect.new()

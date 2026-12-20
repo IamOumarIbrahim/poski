@@ -12,6 +12,7 @@ var _font: Font
 var _tex_loader: Callable
 var _card: Panel
 var _die_tex: TextureRect
+var _vfx_rect: TextureRect
 var _die_num_lbl: Label
 var _skill_lbl: Label
 var _math_lbl: Label
@@ -64,6 +65,15 @@ func _build_ui() -> void:
 	_die_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_die_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_card.add_child(_die_tex)
+
+	_vfx_rect = TextureRect.new()
+	_vfx_rect.position = Vector2(122, 2)
+	_vfx_rect.size = Vector2(256, 256)
+	_vfx_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vfx_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_vfx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vfx_rect.visible = false
+	_card.add_child(_vfx_rect)
 
 	_die_num_lbl = Label.new()
 	_die_num_lbl.position = Vector2(182, 106)
@@ -119,13 +129,13 @@ func play_roll(roll_data: Dictionary) -> void:
 	_tw = create_tween()
 	_tw.tween_property(_card, "scale", Vector2(1.0, 1.0), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-	# Phase 1: Rapid tumble ticks
+	# Phase 1: True 8-frame 3D pixel-art d20 tumble strip
+	_play_strip_on_rect(_die_tex, "res://assets/vfx/d20_gothic_tumble_strip.png", 8, 16.0, 1, false)
 	for step in range(6):
 		_tw.tween_callback(func() -> void:
 			_die_num_lbl.text = str(randi_range(1, 20))
-			_die_tex.rotation_degrees = randf_range(-24.0, 24.0)
 		)
-		_tw.tween_interval(0.055)
+		_tw.tween_interval(0.08)
 
 	# Phase 2: Impact + Hitstop + Face Swap
 	_tw.tween_callback(func() -> void:
@@ -136,6 +146,7 @@ func play_roll(roll_data: Dictionary) -> void:
 
 		if nat20:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat20.png")
+			_play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat20_gold_burst_strip.png", 8, 14.0, 1, true)
 			_banner_lbl.text = "NAT 20 - CRITICAL BREAKTHROUGH!"
 			_banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
 			_flash_rect.color = Color(1.0, 0.85, 0.30, 0.28)
@@ -143,17 +154,20 @@ func play_roll(roll_data: Dictionary) -> void:
 			shake_requested.emit(10.0, 0.28)
 		elif nat1:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat1.png")
+			_play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat1_crimson_shatter_strip.png", 8, 14.0, 1, true)
 			_banner_lbl.text = "NAT 1 - GRAVE COMPLICATION!"
 			_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.30, 0.30))
 			_flash_rect.color = Color(0.85, 0.12, 0.15, 0.30)
 			AudioManager.play_sfx("nat1", 0.04)
 			shake_requested.emit(12.0, 0.32)
 		elif success:
+			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
 			_banner_lbl.text = "SUCCESS"
 			_banner_lbl.add_theme_color_override("font_color", Color(0.50, 0.95, 0.62))
 			AudioManager.play_sfx("nat20", 0.06)
 			shake_requested.emit(4.0, 0.14)
 		else:
+			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
 			_banner_lbl.text = "FAIL-FORWARD COMPLICATION"
 			_banner_lbl.add_theme_color_override("font_color", Color(0.96, 0.56, 0.36))
 			AudioManager.play_sfx("nat1", 0.06)
@@ -165,3 +179,27 @@ func play_roll(roll_data: Dictionary) -> void:
 	_tw.tween_callback(func() -> void:
 		visible = false
 	)
+
+
+func _play_strip_on_rect(rect: TextureRect, strip_path: String, hframes: int = 8, fps: float = 14.0, loop_count: int = 1, hide_on_done: bool = true) -> void:
+	var base_tex: Texture2D = _tex(strip_path)
+	if base_tex == null:
+		return
+	var fw: int = int(base_tex.get_width() / hframes)
+	var fh: int = base_tex.get_height()
+	var atlas := AtlasTexture.new()
+	atlas.atlas = base_tex
+	atlas.region = Rect2(0, 0, fw, fh)
+	rect.texture = atlas
+	rect.visible = true
+	var total_frames: int = hframes * maxi(1, loop_count)
+	var duration: float = float(total_frames) / maxf(1.0, fps)
+	var stw := create_tween()
+	stw.tween_method(
+		func(step: float) -> void:
+			var idx: int = mini(int(floor(step)), total_frames - 1) % hframes
+			atlas.region = Rect2(idx * fw, 0, fw, fh),
+		0.0, float(total_frames), duration
+	)
+	if hide_on_done:
+		stw.tween_callback(func() -> void: rect.visible = false)

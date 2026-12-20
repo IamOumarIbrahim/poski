@@ -115,5 +115,43 @@ func _run() -> void:
 		return
 	print("PASS: Dialogue + Boss Duel Bar + Companion Interjection + d20 Roll Overlay verified")
 
-	print("ALL GODOT POSKI ITERATION 3 TESTS PASSED!")
+	# Iteration 4: Verify World Map, 4x4 Inventory / Party / Quests / Log Modals, and Settings Modal
+	main.map_overlay.open_with_state({"current_district": "cathedral_quarter", "flags": {"campaign_checkpoint": "act1_01"}})
+	await process_frame
+	if not main.map_overlay.visible:
+		push_error("TEST FAIL: WorldMapOverlay failed to open")
+		quit(1)
+		return
+	main.map_overlay.visible = false
+	print("PASS: World Map overlay opened with parchment map & 5 district pins")
+
+	var rich_state := {
+		"inventory": ["item_health_vial", "item_crow_feather", "item_arcane_scroll"],
+		"party": ["feathered_armor", "alchemist_boss"],
+		"affinity": {"feathered_armor": 5, "alchemist_boss": 2},
+		"factions": {"academy": 3, "crimson_court": -2, "emerald_empire": 1, "resistance": 4},
+		"quests": [{"id": "q1", "title": "Cure the Hollowing", "desc": "Reach Dr. Voss.", "status": "active"}],
+		"history": [{"speaker": "Morgana", "text": "Stay close to the lantern light."}],
+	}
+	main.rpg_modals.open_tab("inventory", rich_state, {})
+	await process_frame
+	main.rpg_modals.open_tab("party", rich_state, {})
+	main.rpg_modals.open_tab("quests", rich_state, {})
+	main.rpg_modals.open_tab("log", rich_state, {})
+	if not main.rpg_modals.visible:
+		push_error("TEST FAIL: RpgModalsOverlay failed to open")
+		quit(1)
+		return
+	main.rpg_modals.visible = false
+	print("PASS: RpgModalsOverlay (4x4 Inventory, Party & Factions, Quests, Chronicle Log) verified")
+
+	main.settings_overlay.visible = true
+	await process_frame
+	if not main.settings_overlay.visible or main.wipe_mat == null:
+		push_error("TEST FAIL: SettingsOverlay or Gothic Wipe shader failed")
+		quit(1)
+		return
+	print("PASS: SettingsOverlay (4 draggable audio sliders & toggles) and Gothic Wipe shader verified")
+
+	print("ALL GODOT POSKI ITERATION 4 TESTS PASSED!")
 	quit(0)

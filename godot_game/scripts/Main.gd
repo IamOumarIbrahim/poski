@@ -13,6 +13,10 @@ const CharacterCreatorOverlay := preload("res://scripts/CharacterCreatorOverlay.
 const SaveSlotsOverlay := preload("res://scripts/SaveSlotsOverlay.gd")
 const DiceRollOverlay := preload("res://scripts/DiceRollOverlay.gd")
 const RuneShimmerEffect := preload("res://scripts/RuneShimmerEffect.gd")
+const WorldMapOverlay := preload("res://scripts/WorldMapOverlay.gd")
+const RpgModalsOverlay := preload("res://scripts/RpgModalsOverlay.gd")
+const SettingsOverlay := preload("res://scripts/SettingsOverlay.gd")
+const WIPE_SHADER_PATH := "res://shaders/gothic_wipe.gdshader"
 
 const PARTICLE_THEMES := {
 	"amber":   Color(1.0, 0.75, 0.30),
@@ -26,7 +30,9 @@ const LOADING_SCREENS := [
 	{"file": "res://assets/poski_loading_screen.png",   "tip": "Tavern folk swear Dr. Voss's spire screams at midnight - yet no body has left her street in a year."},
 	{"file": "res://assets/poski_loading_screen_2.png", "tip": "Jinn still wears a torn scrap of his old green scarecrow tunic."},
 	{"file": "res://assets/poski_loading_screen_3.png", "tip": "Empress Python and Dr. Fletch were once Master Tori's top rival students."},
-	{"file": "res://assets/poski_loading_screen_4.png", "tip": "Recruited allies grant Advantage during Empress Camille's final showdown."},
+	{"file": "res://assets/poski_loading_screen_4.png",       "tip": "Recruited allies grant Advantage during Empress Camille's final showdown."},
+	{"file": "res://assets/key_art/prologue_hearth_council.png", "tip": "Every night in Ashenspire brings a new twist across the five districts."},
+	{"file": "res://assets/key_art/eclipse_awakening.png",       "tip": "Beneath the black mirror of the Lake of Sorrows, forgotten oaths wait to wake."},
 ]
 
 const LORE_GLOSSARY := {
@@ -61,6 +67,15 @@ var screen_dialogue: Control
 var screen_creator: CharacterCreatorOverlay
 var screen_saves: SaveSlotsOverlay
 var dice_overlay: DiceRollOverlay
+var map_overlay: WorldMapOverlay
+var rpg_modals: RpgModalsOverlay
+var settings_overlay: SettingsOverlay
+var wipe_rect: ColorRect
+var wipe_mat: ShaderMaterial
+var _toast_box: VBoxContainer
+var _prev_affinity: Dictionary = {}
+var _prev_factions: Dictionary = {}
+var _prev_gold: int = -1
 
 # Loading UI
 var loading_bg: TextureRect
@@ -134,6 +149,49 @@ func _ready() -> void:
 	dice_overlay.setup(font_alagard, Callable(self, "_load_tex"))
 	dice_overlay.shake_requested.connect(_shake_dialogue)
 	add_child(dice_overlay)
+
+	map_overlay = WorldMapOverlay.new()
+	map_overlay.setup(font_alagard, Callable(self, "_load_tex"))
+	map_overlay.travel_requested.connect(func(did: String, mode_override: String) -> void:
+		var sid: String = str(GameClient.current_state.get("save_id", ""))
+		if not sid.is_empty():
+			_play_gothic_wipe(func() -> void: GameClient.travel(sid, did, mode_override))
+	)
+	add_child(map_overlay)
+
+	rpg_modals = RpgModalsOverlay.new()
+	rpg_modals.setup(font_alagard, Callable(self, "_load_tex"))
+	rpg_modals.use_item_requested.connect(func(iid: String) -> void:
+		var sid: String = str(GameClient.current_state.get("save_id", ""))
+		if not sid.is_empty():
+			GameClient.use_item(sid, iid)
+	)
+	add_child(rpg_modals)
+
+	settings_overlay = SettingsOverlay.new()
+	settings_overlay.setup(font_alagard, Callable(self, "_load_tex"))
+	settings_overlay.living_portraits_toggled.connect(func(on: bool) -> void:
+		dlg_portrait_mat.set_shader_parameter("enabled", on)
+	)
+	add_child(settings_overlay)
+
+	# Staggered Floating Affinity / Faction / Gold Toasts
+	_toast_box = VBoxContainer.new()
+	_toast_box.position = Vector2(1500, 84)
+	_toast_box.size = Vector2(390, 320)
+	_toast_box.add_theme_constant_override("separation", 10)
+	_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_toast_box)
+
+	# Bayer-Dithered Ink-Bleed Scene Transition Wipe
+	wipe_rect = ColorRect.new()
+	wipe_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wipe_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wipe_mat = ShaderMaterial.new()
+	wipe_mat.shader = load(WIPE_SHADER_PATH)
+	wipe_mat.set_shader_parameter("progress", 0.0)
+	wipe_rect.material = wipe_mat
+	add_child(wipe_rect)
 
 	GameClient.state_updated.connect(_on_state_updated)
 	GameClient.saves_loaded.connect(func(saves: Array) -> void: screen_saves.populate_saves(saves))
@@ -212,8 +270,28 @@ func _unhandled_input(event: InputEvent) -> void:
 				dlg_continue_icon.visible = true
 		elif kev.keycode == KEY_R:
 			VoiceClient.replay_last()
+		elif kev.keycode == KEY_M:
+			if map_overlay.visible:
+				map_overlay.visible = false
+			else:
+				map_overlay.open_with_state(GameClient.current_state)
+		elif kev.keycode == KEY_I:
+			rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)
+		elif kev.keycode == KEY_P:
+			rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)
+		elif kev.keycode == KEY_J:
+			rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)
+		elif kev.keycode == KEY_L:
+			rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)
 		elif kev.keycode == KEY_ESCAPE:
-			dlg_lore_popup.visible = false
+			if dlg_lore_popup.visible:
+				dlg_lore_popup.visible = false
+			elif map_overlay.visible:
+				map_overlay.visible = false
+			elif rpg_modals.visible:
+				rpg_modals.visible = false
+			else:
+				settings_overlay.visible = not settings_overlay.visible
 		elif kev.keycode >= KEY_1 and kev.keycode <= KEY_4:
 			var idx: int = int(kev.keycode) - int(KEY_1)
 			if idx < dlg_choices_grid.get_child_count():
@@ -460,13 +538,38 @@ func _build_dialogue_screen() -> void:
 	dlg_hud_lbl.add_theme_color_override("font_color", Color(0.91, 0.76, 0.45))
 	screen_dialogue.add_child(dlg_hud_lbl)
 
-	var btn_replay := _make_pixel_button("[R] VOICE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(150, 44), 20)
-	btn_replay.position = Vector2(1584, 9)
+	var btn_map := _make_pixel_button("[M] MAP", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(114, 44), 18)
+	btn_map.position = Vector2(1070, 9)
+	btn_map.pressed.connect(func() -> void: map_overlay.open_with_state(GameClient.current_state))
+	screen_dialogue.add_child(btn_map)
+
+	var btn_bag := _make_pixel_button("[I] BAG", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(110, 44), 18)
+	btn_bag.position = Vector2(1192, 9)
+	btn_bag.pressed.connect(func() -> void: rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog))
+	screen_dialogue.add_child(btn_bag)
+
+	var btn_party := _make_pixel_button("[P] PARTY", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(124, 44), 18)
+	btn_party.position = Vector2(1310, 9)
+	btn_party.pressed.connect(func() -> void: rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog))
+	screen_dialogue.add_child(btn_party)
+
+	var btn_quests := _make_pixel_button("[J] QUEST", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(124, 44), 18)
+	btn_quests.position = Vector2(1442, 9)
+	btn_quests.pressed.connect(func() -> void: rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog))
+	screen_dialogue.add_child(btn_quests)
+
+	var btn_replay := _make_pixel_button("[R] VOICE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(114, 44), 18)
+	btn_replay.position = Vector2(1574, 9)
 	btn_replay.pressed.connect(func() -> void: VoiceClient.replay_last())
 	screen_dialogue.add_child(btn_replay)
 
-	var btn_menu := _make_pixel_button("TITLE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(140, 44), 22)
-	btn_menu.position = Vector2(1748, 9)
+	var btn_cfg := _make_pixel_button("OPT", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(88, 44), 18)
+	btn_cfg.position = Vector2(1696, 9)
+	btn_cfg.pressed.connect(func() -> void: settings_overlay.visible = not settings_overlay.visible)
+	screen_dialogue.add_child(btn_cfg)
+
+	var btn_menu := _make_pixel_button("TITLE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(110, 44), 18)
+	btn_menu.position = Vector2(1792, 9)
 	btn_menu.pressed.connect(func() -> void:
 		VoiceClient.stop()
 		show_screen("title")
@@ -772,10 +875,10 @@ func _on_state_updated(state: Dictionary) -> void:
 	dlg_lore_popup.visible = false
 
 	var player: Dictionary = state.get("player", {})
-	dlg_hud_lbl.text = "%s (Lv.%d %s)  |  HP %d/%d  |  Resolve %d/%d  |  Gold %d  |  Day %d" % [
+	_emit_delta_toasts(state)
+	dlg_hud_lbl.text = "%s Lv.%d | HP %d/%d | Res %d/%d | %dg | Day %d" % [
 		str(player.get("name", "Kaelia")),
 		int(player.get("level", 1)),
-		str(player.get("class_id", "oathspeaker")).capitalize(),
 		int(player.get("hp", 24)), int(player.get("hp_max", 24)),
 		int(player.get("resolve", 30)), int(player.get("resolve_max", 30)),
 		int(player.get("gold", 0)),
@@ -890,3 +993,58 @@ func _on_state_updated(state: Dictionary) -> void:
 
 func _on_request_failed(msg: String) -> void:
 	dlg_roll_lbl.text = "Sidecar offline: " + msg + " (start backend via ./play.sh)"
+
+
+func _play_gothic_wipe(mid_action: Callable) -> void:
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void: wipe_mat.set_shader_parameter("progress", v), 0.0, 1.0, 0.28)
+	tw.tween_callback(mid_action)
+	tw.tween_method(func(v: float) -> void: wipe_mat.set_shader_parameter("progress", v), 1.0, 0.0, 0.32)
+
+
+func _emit_delta_toasts(state: Dictionary) -> void:
+	var player: Dictionary = state.get("player", {})
+	var cur_gold: int = int(player.get("gold", 0))
+	if _prev_gold >= 0 and cur_gold != _prev_gold:
+		var dg: int = cur_gold - _prev_gold
+		_spawn_toast("%+d Gold" % dg, Color(1.0, 0.86, 0.36) if dg > 0 else Color(0.95, 0.42, 0.42))
+	_prev_gold = cur_gold
+
+	var aff: Dictionary = state.get("affinity", {})
+	for k in aff.keys():
+		var nv: int = int(aff[k])
+		var ov: int = int(_prev_affinity.get(k, nv))
+		if nv != ov:
+			var d: int = nv - ov
+			_spawn_toast("%+d %s Affinity" % [d, str(k).capitalize()], Color(0.45, 0.96, 0.60) if d > 0 else Color(0.95, 0.34, 0.34))
+	_prev_affinity = aff.duplicate()
+
+	var fac: Dictionary = state.get("factions", {})
+	for k in fac.keys():
+		var nv: int = int(fac[k])
+		var ov: int = int(_prev_factions.get(k, nv))
+		if nv != ov:
+			var d: int = nv - ov
+			_spawn_toast("%+d %s" % [d, str(k).replace("_", " ").capitalize()], Color(0.55, 0.88, 1.0) if d > 0 else Color(0.95, 0.34, 0.34))
+	_prev_factions = fac.duplicate()
+
+
+func _spawn_toast(msg: String, col: Color) -> void:
+	var pill := Panel.new()
+	pill.custom_minimum_size = Vector2(360, 44)
+	pill.modulate.a = 0.0
+	var lbl := Label.new()
+	lbl.text = msg
+	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_override("font", font_alagard)
+	lbl.add_theme_font_size_override("font_size", 22)
+	lbl.add_theme_color_override("font_color", col)
+	pill.add_child(lbl)
+	_toast_box.add_child(pill)
+	var tw := pill.create_tween()
+	tw.tween_property(pill, "modulate:a", 1.0, 0.18)
+	tw.tween_interval(1.4)
+	tw.tween_property(pill, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(pill.queue_free)
