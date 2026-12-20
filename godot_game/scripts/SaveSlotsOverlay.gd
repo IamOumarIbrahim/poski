@@ -60,7 +60,7 @@ func _build_ui() -> void:
 	scroll.add_child(_list_box)
 
 	_empty_lbl = Label.new()
-	_empty_lbl.text = "No saved chronicles found yet. Forge a new legend!"
+	_empty_lbl.text = "no saved chronicles found yet. forge a new legend!"
 	_empty_lbl.position = Vector2(310, 420)
 	_empty_lbl.size = Vector2(1300, 60)
 	_empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -106,7 +106,7 @@ func populate_saves(saves: Array) -> void:
 		row.add_child(crest)
 
 		var name_lbl := Label.new()
-		name_lbl.text = "%s  -  %s" % [str(item.get("player_name", item.get("name", "Kaelia"))), cid.capitalize()]
+		name_lbl.text = ("%s  -  %s" % [str(item.get("player_name", item.get("name", "kaelia"))), cid]).to_lower()
 		name_lbl.position = Vector2(112, 18)
 		name_lbl.size = Vector2(720, 38)
 		name_lbl.add_theme_font_override("font", _font)
@@ -152,7 +152,7 @@ func _add_chip(parent: HBoxContainer, icon_path: String, txt: String, col: Color
 	ico.custom_minimum_size = Vector2(28, 28)
 	hb.add_child(ico)
 	var l := Label.new()
-	l.text = txt
+	l.text = txt.to_lower()
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", 22)
@@ -171,7 +171,7 @@ func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> T
 	btn.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var lbl := Label.new()
-	lbl.text = label_text
+	lbl.text = label_text.to_lower()
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

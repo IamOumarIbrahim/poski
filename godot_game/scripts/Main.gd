@@ -332,9 +332,9 @@ static func format_rune_decode(full_text: String, revealed_count: int) -> String
 
 
 func _format_highlighted_text(raw: String, keywords: Array) -> String:
-	var res: String = raw
+	var res: String = raw.to_lower()
 	for kw in keywords:
-		var s: String = str(kw)
+		var s: String = str(kw).to_lower()
 		if not s.is_empty() and res.find(s) != -1:
 			res = res.replace(s, "[url=%s][rune][b]%s[/b][/rune][/url]" % [s, s])
 	return res
@@ -444,7 +444,7 @@ func _make_pixel_button(label_text: String, normal_tex_path: String, hover_tex_p
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	var lbl := Label.new()
-	lbl.text = label_text
+	lbl.text = label_text.to_lower()
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -904,7 +904,7 @@ func _start_with_loading(player_name: String, dragon_name: String, class_id: Str
 func _show_loading_then(on_done: Callable) -> void:
 	var pick: Dictionary = LOADING_SCREENS[randi() % LOADING_SCREENS.size()]
 	loading_bg.texture = _load_tex(str(pick["file"]))
-	loading_tip_lbl.text = str(pick["tip"])
+	loading_tip_lbl.text = str(pick["tip"]).to_lower()
 	loading_fill_clip.size.x = 0.0
 	show_screen("loading")
 	AudioManager.play_music("02_loading_screen", 0.8)
@@ -930,8 +930,8 @@ func _submit_custom_action() -> void:
 func _on_lore_keyword_clicked(meta: Variant) -> void:
 	var key: String = str(meta).to_upper()
 	AudioManager.play_sfx("page", 0.06)
-	dlg_lore_title.text = key
-	dlg_lore_body.text = str(LORE_GLOSSARY.get(key, "A whispered name in the chronicles of Ashenspire."))
+	dlg_lore_title.text = key.to_lower()
+	dlg_lore_body.text = str(LORE_GLOSSARY.get(key, "a whispered name in the chronicles of ashenspire.")).to_lower()
 	dlg_lore_popup.visible = true
 
 
@@ -993,7 +993,7 @@ func _on_state_updated(state: Dictionary) -> void:
 
 	var player: Dictionary = state.get("player", {})
 	_emit_delta_toasts(state)
-	dlg_hud_name_lbl.text = str(player.get("name", "Kaelia"))
+	dlg_hud_name_lbl.text = str(player.get("name", "kaelia")).to_lower()
 	dlg_hud_lv_lbl.text = str(int(player.get("level", 1)))
 	dlg_hud_hp_lbl.text = "%d/%d" % [int(player.get("hp", 24)), int(player.get("hp_max", 24))]
 	dlg_hud_res_lbl.text = "%d/%d" % [int(player.get("resolve", 30)), int(player.get("resolve_max", 30))]
@@ -1039,7 +1039,7 @@ func _on_state_updated(state: Dictionary) -> void:
 		var ij: Dictionary = interj
 		var c_id: String = str(ij.get("character_id", "mc_default"))
 		dlg_interject_portrait.texture = _load_tex("res://assets/portraits/%s/framed/calm.png" % c_id)
-		dlg_interject_lbl.text = "%s:\n\"%s\"" % [str(ij.get("name", "Ally")), str(ij.get("line", ""))]
+		dlg_interject_lbl.text = ("%s:\n\"%s\"" % [str(ij.get("name", "ally")), str(ij.get("line", ""))]).to_lower()
 		dlg_interject_card.visible = true
 		dlg_interject_card.position.x = -360.0
 		var itw := create_tween()
@@ -1052,9 +1052,9 @@ func _on_state_updated(state: Dictionary) -> void:
 	var last_roll = state.get("last_roll")
 	if typeof(last_roll) == TYPE_DICTIONARY and not (last_roll as Dictionary).is_empty():
 		var lr: Dictionary = last_roll
-		var tag: String = "NAT 20! BREAKTHROUGH" if lr.get("nat20", false) else ("NAT 1! COMPLICATION" if lr.get("nat1", false) else ("SUCCESS" if lr.get("success", false) else "COMPLICATION"))
-		dlg_roll_lbl.text = "[%s] Rolled %d (Total %d vs DC %d) - %s" % [
-			str(lr.get("skill", "")).to_upper(),
+		var tag: String = "nat 20! breakthrough" if lr.get("nat20", false) else ("nat 1! complication" if lr.get("nat1", false) else ("success" if lr.get("success", false) else "complication"))
+		dlg_roll_lbl.text = "[%s] rolled %d (total %d vs dc %d) - %s" % [
+			str(lr.get("skill", "")).to_lower(),
 			int(lr.get("chosen_roll", 10)),
 			int(lr.get("total", 10)),
 			int(lr.get("dc", 12)),
@@ -1065,15 +1065,16 @@ func _on_state_updated(state: Dictionary) -> void:
 		dlg_roll_lbl.text = ""
 
 	# Speaker + Punctuation-Aware Rune Decode Reveal + Live Unique Character Voice!
-	dlg_speaker_lbl.text = str(node.get("speaker_name", "Morgana"))
-	_full_text = str(node.get("text", ""))
+	var raw_speech: String = str(node.get("text", ""))
+	dlg_speaker_lbl.text = str(node.get("speaker_name", "morgana")).to_lower()
+	_full_text = raw_speech.to_lower()
 	_keywords = node.get("keywords", [])
 	_reveal_progress = 0.0
 	_reveal_pause = 0.0
 	_last_shown = 0
 	_reveal_done = false
 	dlg_continue_icon.visible = false
-	VoiceClient.speak(spk_id, _full_text, expr)
+	VoiceClient.speak(spk_id, raw_speech, expr)
 
 	# Rebuild Choices with Staggered Entrance & Pre-Click Exact % Odds
 	for child in dlg_choices_grid.get_children():
@@ -1137,9 +1138,9 @@ func _make_choice_card(num: int, ch: Dictionary, player: Dictionary) -> Button:
 	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(ico)
 
-	# Clean, larger 23pt choice text (no bracket clutter!)
+	# Clean, larger 23pt choice text (100% lowercase!)
 	var txt_lbl := Label.new()
-	txt_lbl.text = str(ch.get("text", ""))
+	txt_lbl.text = str(ch.get("text", "")).to_lower()
 	txt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	txt_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	txt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1154,7 +1155,7 @@ func _make_choice_card(num: int, ch: Dictionary, player: Dictionary) -> Button:
 		var sk: String = str(ch["skill"])
 		var dc_v: int = int(ch["dc"])
 		var odds: int = compute_skill_odds_pct(player, sk, dc_v)
-		btn.tooltip_text = "%s Check (DC %d - %d%% chance)" % [sk.capitalize(), dc_v, odds]
+		btn.tooltip_text = "%s check (dc %d - %d%% chance)" % [sk.to_lower(), dc_v, odds]
 		var odds_col: Color = Color(0.45, 0.95, 0.58) if odds >= 70 else (Color(1.0, 0.84, 0.36) if odds >= 45 else Color(0.96, 0.42, 0.40))
 		var odds_lbl := _make_hud_text("%d%%" % odds, odds_col, 24)
 		odds_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1174,7 +1175,7 @@ func _make_choice_card(num: int, ch: Dictionary, player: Dictionary) -> Button:
 
 func _make_hud_text(txt: String, col: Color, sz: int) -> Label:
 	var l := Label.new()
-	l.text = txt
+	l.text = txt.to_lower()
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_override("font", font_alagard)
 	l.add_theme_font_size_override("font_size", sz)
@@ -1228,7 +1229,7 @@ func _make_hud_icon_btn(icon_path: String, key_hint: String, tip: String, on_cli
 
 
 func _on_request_failed(msg: String) -> void:
-	dlg_roll_lbl.text = "Sidecar offline: " + msg + " (start backend via ./play.sh)"
+	dlg_roll_lbl.text = ("sidecar offline: " + msg + " (start backend via ./play.sh)").to_lower()
 
 
 func _play_gothic_wipe(mid_action: Callable) -> void:
@@ -1270,7 +1271,7 @@ func _spawn_toast(msg: String, col: Color) -> void:
 	pill.custom_minimum_size = Vector2(360, 44)
 	pill.modulate.a = 0.0
 	var lbl := Label.new()
-	lbl.text = msg
+	lbl.text = msg.to_lower()
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

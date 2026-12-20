@@ -177,7 +177,7 @@ func _build_ui() -> void:
 		hbox.add_child(icon)
 
 		var lbl := Label.new()
-		lbl.text = str(c["name"])
+		lbl.text = str(c["name"]).to_lower()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_override("font", _font)
@@ -384,7 +384,7 @@ func _select_class(cid: String) -> void:
 		b.modulate = Color(1.18, 1.05, 0.78, 1.0) if k == cid else Color(0.75, 0.75, 0.80, 1.0)
 	for c in CLASSES:
 		if str(c["id"]) == cid:
-			_class_desc_lbl.text = str(c["name"]).to_lower() + " - " + str(c["desc"]).to_lower()
+			_class_desc_lbl.text = str(c["name"]).to_lower().to_lower() + " - " + str(c["desc"]).to_lower()
 			break
 
 
@@ -412,7 +412,7 @@ func _refresh_stats_ui() -> void:
 
 func _add_label(parent: Node, text_val: String, pos: Vector2, sz: int, col: Color) -> Label:
 	var l := Label.new()
-	l.text = text_val
+	l.text = text_val.to_lower()
 	l.position = pos
 	l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", sz)
@@ -442,7 +442,7 @@ func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> T
 	btn.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var lbl := Label.new()
-	lbl.text = label_text
+	lbl.text = label_text.to_lower()
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

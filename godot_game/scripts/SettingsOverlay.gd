@@ -182,7 +182,7 @@ func _add_gothic_slider(parent: Control, label_txt: String, bus_name: String, in
 
 func _add_lbl(parent: Node, t: String, pos: Vector2, sz: int, col: Color) -> Label:
 	var l := Label.new()
-	l.text = t
+	l.text = t.to_lower()
 	l.position = pos
 	l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", sz)

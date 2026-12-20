@@ -326,7 +326,7 @@ func _rebuild_log() -> void:
 	for h_raw in hist:
 		var h: Dictionary = h_raw
 		var lbl := Label.new()
-		lbl.text = "%s: %s" % [str(h.get("speaker", "Narrator")), str(h.get("text", ""))]
+		lbl.text = ("%s: %s" % [str(h.get("speaker", "narrator")), str(h.get("text", ""))]).to_lower()
 		lbl.custom_minimum_size = Vector2(1320, 0)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_font_override("font", _font)
@@ -337,7 +337,7 @@ func _rebuild_log() -> void:
 
 func _add_lbl(parent: Node, t: String, pos: Vector2, sz: int, col: Color) -> Label:
 	var l := Label.new()
-	l.text = t
+	l.text = t.to_lower()
 	l.position = pos
 	l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", sz)
@@ -357,7 +357,7 @@ func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> T
 	btn.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var lbl := Label.new()
-	lbl.text = label_text
+	lbl.text = label_text.to_lower()
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

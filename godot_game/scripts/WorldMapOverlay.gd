@@ -83,7 +83,7 @@ func _build_ui() -> void:
 		btn.mouse_entered.connect(func() -> void:
 			AudioManager.play_sfx("hover", 0.06)
 			_info_title.text = dname.to_lower()
-			_info_desc.text = ddesc
+			_info_desc.text = ddesc.to_lower()
 			var tw := btn.create_tween()
 			tw.tween_property(btn, "scale", Vector2(1.18, 1.18), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		)
@@ -100,7 +100,7 @@ func _build_ui() -> void:
 		_pin_btns[did] = btn
 
 		var lbl := Label.new()
-		lbl.text = dname
+		lbl.text = dname.to_lower()
 		lbl.position = Vector2(-56, 86)
 		lbl.size = Vector2(200, 32)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -127,7 +127,7 @@ func _build_ui() -> void:
 	info_panel.add_child(_info_title)
 
 	_info_desc = Label.new()
-	_info_desc.text = "Click any district pin on the parchment map to trigger a procedural storylet or AI DM encounter."
+	_info_desc.text = "click any district pin on the parchment map to travel."
 	_info_desc.position = Vector2(24, 54)
 	_info_desc.size = Vector2(1152, 60)
 	_info_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -181,7 +181,7 @@ func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> T
 	btn.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var lbl := Label.new()
-	lbl.text = label_text
+	lbl.text = label_text.to_lower()
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

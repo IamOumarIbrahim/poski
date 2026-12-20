@@ -120,8 +120,8 @@ func play_roll(roll_data: Dictionary) -> void:
 	_card.scale = Vector2(0.85, 0.85)
 	_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
 	_die_tex.rotation_degrees = 0.0
-	_skill_lbl.text = "%s CHECK  (DC %d)" % [skill_name, dc_val]
-	_math_lbl.text = "ROLLING..."
+	_skill_lbl.text = "%s check  (dc %d)" % [skill_name.to_lower(), dc_val]
+	_math_lbl.text = "rolling..."
 	_banner_lbl.text = ""
 
 	AudioManager.play_sfx("dice", 0.08)
@@ -142,12 +142,12 @@ func play_roll(roll_data: Dictionary) -> void:
 		_die_tex.rotation_degrees = 0.0
 		_die_num_lbl.text = str(raw_die)
 		var sign_s: String = ("+%d" % modifier) if modifier >= 0 else str(modifier)
-		_math_lbl.text = "%d %s = %d  vs  DC %d" % [raw_die, sign_s, total, dc_val]
+		_math_lbl.text = "%d %s = %d  vs  dc %d" % [raw_die, sign_s, total, dc_val]
 
 		if nat20:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat20.png")
 			_play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat20_gold_burst_strip.png", 8, 14.0, 1, true)
-			_banner_lbl.text = "NAT 20 - CRITICAL BREAKTHROUGH!"
+			_banner_lbl.text = "nat 20 - critical breakthrough!"
 			_banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
 			_flash_rect.color = Color(1.0, 0.85, 0.30, 0.28)
 			AudioManager.play_sfx("nat20", 0.02)
@@ -155,20 +155,20 @@ func play_roll(roll_data: Dictionary) -> void:
 		elif nat1:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat1.png")
 			_play_strip_on_rect(_vfx_rect, "res://assets/vfx/nat1_crimson_shatter_strip.png", 8, 14.0, 1, true)
-			_banner_lbl.text = "NAT 1 - GRAVE COMPLICATION!"
+			_banner_lbl.text = "nat 1 - grave complication!"
 			_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.30, 0.30))
 			_flash_rect.color = Color(0.85, 0.12, 0.15, 0.30)
 			AudioManager.play_sfx("nat1", 0.04)
 			shake_requested.emit(12.0, 0.32)
 		elif success:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
-			_banner_lbl.text = "SUCCESS"
+			_banner_lbl.text = "success"
 			_banner_lbl.add_theme_color_override("font_color", Color(0.50, 0.95, 0.62))
 			AudioManager.play_sfx("nat20", 0.06)
 			shake_requested.emit(4.0, 0.14)
 		else:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
-			_banner_lbl.text = "FAIL-FORWARD COMPLICATION"
+			_banner_lbl.text = "fail-forward complication"
 			_banner_lbl.add_theme_color_override("font_color", Color(0.96, 0.56, 0.36))
 			AudioManager.play_sfx("nat1", 0.06)
 			shake_requested.emit(6.0, 0.18)
