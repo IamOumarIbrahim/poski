@@ -60,21 +60,7 @@ void fragment() {
 		float vig = 1.0 - clamp(dist_c - 0.38, 0.0, 1.0) * (0.24 + 0.12 * pulse);
 		col.rgb *= vig;
 
-		// 4. 2x2 Ordered Bayer Dither Shimmer on dark shadows & metallic highlights
-		vec2 px = floor(uv / TEXTURE_PIXEL_SIZE);
-		int bx = int(mod(px.x, 2.0));
-		int by = int(mod(px.y, 2.0));
-		float bayer = (bx == 0 && by == 0) ? 0.0 : ((bx == 1 && by == 0) ? 0.5 : ((bx == 0 && by == 1) ? 0.75 : 0.25));
-		float phase = mod(floor(t * 5.0), 4.0) * 0.25;
-		if (abs(bayer - phase) < 0.15) {
-			if (luma < 0.20) {
-				col.rgb = clamp(col.rgb + vec3(0.038), 0.0, 1.0);
-			} else if (luma > 0.54 && abs(col.r - col.b) < 0.12) {
-				col.rgb = clamp(col.rgb + vec3(0.065), 0.0, 1.0);
-			}
-		}
-
-		// 5. Dynamic Rim Light (subtle themed edge highlight along silhouette when speaking/lit)
+		// 4. Dynamic Rim Light (subtle themed edge highlight along silhouette when speaking/lit)
 		float edge_l = smoothstep(0.08, 0.24, luma) * (1.0 - smoothstep(0.55, 0.85, luma));
 		float rim_dir = smoothstep(0.65, 0.15, inner_uv.x) * smoothstep(0.85, 0.15, inner_uv.y);
 		float rim_power = (0.10 + voice_amp * 0.18) * edge_l * rim_dir;
