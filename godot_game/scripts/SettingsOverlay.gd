@@ -127,7 +127,7 @@ func _build_ui() -> void:
 		close_requested.emit()
 	)
 	var clbl := Label.new()
-	clbl.text = "close [esc]"
+	clbl.text = "close"
 	clbl.set_anchors_preset(Control.PRESET_FULL_RECT)
 	clbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	clbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

@@ -363,27 +363,27 @@ func _apply_gothic_theme() -> void:
 	var th := Theme.new()
 	th.default_font = font_alagard
 
-	# Obsidian & Antique-Gold Panel StyleBox with deep grounding contact shadow
+	# Sharp semi-transparent pixel-art drop shadow on Panels & Buttons (zero blurry halo!)
 	var panel_sb := StyleBoxFlat.new()
 	panel_sb.bg_color = Color(0.067, 0.075, 0.106, 0.95)
 	panel_sb.border_color = Color(0.71, 0.55, 0.27, 0.95)
 	panel_sb.set_border_width_all(2)
-	panel_sb.set_corner_radius_all(3)
-	panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.82)
-	panel_sb.shadow_size = 18
-	panel_sb.shadow_offset = Vector2(0, 8)
+	panel_sb.set_corner_radius_all(2)
+	panel_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
+	panel_sb.shadow_size = 0
+	panel_sb.shadow_offset = Vector2(7, 7)
 	th.set_stylebox("panel", "Panel", panel_sb)
 
-	# Class Cards / Choice Buttons with grounded drop shadow
+	# Class Cards / Choice Buttons with crisp hard-edged 6px drop shadow
 	var btn_norm := StyleBoxFlat.new()
 	btn_norm.bg_color = Color(0.08, 0.09, 0.13, 0.96)
 	btn_norm.border_color = Color(0.58, 0.44, 0.22, 0.92)
 	btn_norm.set_border_width_all(2)
-	btn_norm.set_corner_radius_all(3)
+	btn_norm.set_corner_radius_all(2)
 	btn_norm.set_content_margin_all(12)
-	btn_norm.shadow_color = Color(0.0, 0.0, 0.0, 0.78)
-	btn_norm.shadow_size = 14
-	btn_norm.shadow_offset = Vector2(0, 6)
+	btn_norm.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
+	btn_norm.shadow_size = 0
+	btn_norm.shadow_offset = Vector2(6, 6)
 
 	var btn_hov := btn_norm.duplicate() as StyleBoxFlat
 	btn_hov.bg_color = Color(0.14, 0.12, 0.15, 0.98)
@@ -657,14 +657,14 @@ func _build_dialogue_screen() -> void:
 	hud_right.add_theme_constant_override("separation", 10)
 	screen_dialogue.add_child(hud_right)
 
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_world_map.png", "m", "world map [m]", func() -> void: map_overlay.open_with_state(GameClient.current_state)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/controls/icons/icon_inventory.png", "i", "inventory [i]", func() -> void: rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_party_camp.png", "p", "party & factions [p]", func() -> void: rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_quest_new.png", "j", "quests [j]", func() -> void: rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_dialogue_log.png", "l", "chronicle log [l]", func() -> void: rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/skills/skill_persuasion.png", "r", "replay voice [r]", func() -> void: VoiceClient.replay_last()))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/rpg_systems/inventory_items/item_clockwork_gear.png", "esc", "settings [esc]", func() -> void: settings_overlay.visible = not settings_overlay.visible))
-	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/rpg_systems/map_factions/pin_tavern_safe.png", "title", "return to title", func() -> void:
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_world_map.png", "world map", func() -> void: map_overlay.open_with_state(GameClient.current_state)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/controls/icons/icon_inventory.png", "inventory", func() -> void: rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_party_camp.png", "party & factions", func() -> void: rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_quest_new.png", "quests", func() -> void: rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_dialogue_log.png", "chronicle log", func() -> void: rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/skills/skill_persuasion.png", "replay voice", func() -> void: VoiceClient.replay_last()))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/rpg_systems/inventory_items/item_clockwork_gear.png", "settings", func() -> void: settings_overlay.visible = not settings_overlay.visible))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/rpg_systems/map_factions/pin_tavern_safe.png", "return to title", func() -> void:
 		VoiceClient.stop()
 		show_screen("title")
 		AudioManager.play_music("01_starting_screen", 1.2)
@@ -698,16 +698,11 @@ func _build_dialogue_screen() -> void:
 	dlg_boss_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.85))
 	dlg_boss_bar.add_child(dlg_boss_name_lbl)
 
-	# Deep Contact Shadow behind Living Portrait so it grounds into the scene
-	var portrait_shadow := Panel.new()
-	portrait_shadow.position = Vector2(684, 140)
-	portrait_shadow.size = Vector2(552, 344)
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	psb.shadow_color = Color(0.0, 0.0, 0.0, 0.85)
-	psb.shadow_size = 24
-	psb.shadow_offset = Vector2(0, 12)
-	portrait_shadow.add_theme_stylebox_override("panel", psb)
+	# Sharp Semi-Transparent Drop Shadow behind Living Portrait
+	var portrait_shadow := ColorRect.new()
+	portrait_shadow.position = Vector2(690, 142)
+	portrait_shadow.size = Vector2(560, 352)
+	portrait_shadow.color = Color(0.0, 0.0, 0.0, 0.56)
 	portrait_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen_dialogue.add_child(portrait_shadow)
 
@@ -756,16 +751,11 @@ func _build_dialogue_screen() -> void:
 	dlg_roll_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
 	screen_dialogue.add_child(dlg_roll_lbl)
 
-	# Deep Contact Shadow under Parchment Dialogue Box
-	var box_shadow := Panel.new()
-	box_shadow.position = Vector2(368, 534)
-	box_shadow.size = Vector2(1184, 264)
-	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = Color(0.0, 0.0, 0.0, 0.0)
-	bsb.shadow_color = Color(0.0, 0.0, 0.0, 0.88)
-	bsb.shadow_size = 26
-	bsb.shadow_offset = Vector2(0, 14)
-	box_shadow.add_theme_stylebox_override("panel", bsb)
+	# Sharp Semi-Transparent Drop Shadow under Parchment Dialogue Box
+	var box_shadow := ColorRect.new()
+	box_shadow.position = Vector2(370, 532)
+	box_shadow.size = Vector2(1200, 276)
+	box_shadow.color = Color(0.0, 0.0, 0.0, 0.58)
 	box_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen_dialogue.add_child(box_shadow)
 
@@ -1114,12 +1104,7 @@ func _make_choice_card(num: int, ch: Dictionary, player: Dictionary) -> Button:
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(hb)
 
-	# Keycap number
-	var k_lbl := _make_hud_text("[%d]" % num, Color(0.96, 0.80, 0.44), 22)
-	k_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(k_lbl)
-
-	# Real Hi-Bit 64px Skill or Dialogue Icon
+	# Real Hi-Bit 64px Skill or Dialogue Icon (zero shortcut clutter!)
 	var has_skill: bool = (ch.get("skill") != null and ch.get("dc") != null)
 	var ico_path: String = "res://assets/ui/icons_extra/utility/icon_dialogue_log.png"
 	if has_skill:
@@ -1199,27 +1184,22 @@ func _add_hud_stat_chip(parent: HBoxContainer, icon_path: String, init_val: Stri
 	return val_lbl
 
 
-func _make_hud_icon_btn(icon_path: String, key_hint: String, tip: String, on_click: Callable) -> Button:
+func _make_hud_icon_btn(icon_path: String, tip: String, on_click: Callable) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(74, 46)
+	b.custom_minimum_size = Vector2(52, 46)
 	b.tooltip_text = tip
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var hb := HBoxContainer.new()
-	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 5)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(hb)
 	var ico := TextureRect.new()
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ico.texture = _load_tex(icon_path)
-	ico.custom_minimum_size = Vector2(34, 34)
+	ico.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ico.offset_left = 6
+	ico.offset_right = -6
+	ico.offset_top = 4
+	ico.offset_bottom = -4
 	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(ico)
-	var kl := _make_hud_text(key_hint, Color(0.95, 0.85, 0.58), 18)
-	kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(kl)
+	b.add_child(ico)
 	b.mouse_entered.connect(func() -> void: AudioManager.play_sfx("hover", 0.06))
 	b.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)

@@ -63,10 +63,10 @@ func _build_ui() -> void:
 
 	# Evenly-spaced Tab Bar (lowercase Alagard)
 	var tabs := [
-		{"id": "inventory", "label": "[i] inventory",       "x": 30},
-		{"id": "party",     "label": "[p] party & factions", "x": 330},
-		{"id": "quests",    "label": "[j] quests",           "x": 630},
-		{"id": "log",       "label": "[l] chronicle log",    "x": 930},
+		{"id": "inventory", "label": "inventory",       "x": 30},
+		{"id": "party",     "label": "party & factions", "x": 330},
+		{"id": "quests",    "label": "quests",           "x": 630},
+		{"id": "log",       "label": "chronicle log",    "x": 930},
 	]
 	for t in tabs:
 		var tid: String = str(t["id"])

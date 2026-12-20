@@ -145,7 +145,7 @@ func _build_ui() -> void:
 	)
 	add_child(_btn_resume_camp)
 
-	var btn_close := _make_btn("close [m]", Vector2(1370, 954), Vector2(360, 58), 26)
+	var btn_close := _make_btn("close", Vector2(1370, 954), Vector2(360, 58), 26)
 	btn_close.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		visible = false
