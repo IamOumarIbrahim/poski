@@ -149,7 +149,9 @@ func _ready() -> void:
 	screen_saves.setup(font_alagard, Callable(self, "_load_tex"))
 	screen_saves.back_requested.connect(func() -> void: show_screen("title"))
 	screen_saves.new_chronicle_requested.connect(func() -> void: show_screen("creator"))
-	screen_saves.load_requested.connect(func(sid: String) -> void: GameClient.load_save(sid))
+	screen_saves.load_requested.connect(func(sid: String) -> void:
+		_show_loading_then(func() -> void: GameClient.load_save(sid))
+	)
 	screen_saves.delete_requested.connect(func(sid: String) -> void: GameClient.delete_save(sid))
 	add_child(screen_saves)
 
@@ -163,7 +165,7 @@ func _ready() -> void:
 	map_overlay.travel_requested.connect(func(did: String, mode_override: String) -> void:
 		var sid: String = str(GameClient.current_state.get("save_id", ""))
 		if not sid.is_empty():
-			_play_gothic_wipe(func() -> void: GameClient.travel(sid, did, mode_override))
+			_show_loading_then(func() -> void: GameClient.travel(sid, did, mode_override))
 	)
 	add_child(map_overlay)
 
@@ -880,6 +882,12 @@ func _on_creator_chronicle(player_name: String, dragon_name: String, class_id: S
 
 
 func _start_with_loading(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
+	_show_loading_then(func() -> void:
+		GameClient.create_save(player_name, dragon_name, class_id, mode, abilities)
+	)
+
+
+func _show_loading_then(on_done: Callable) -> void:
 	var pick: Dictionary = LOADING_SCREENS[randi() % LOADING_SCREENS.size()]
 	loading_bg.texture = _load_tex(str(pick["file"]))
 	loading_tip_lbl.text = str(pick["tip"])
@@ -888,10 +896,8 @@ func _start_with_loading(player_name: String, dragon_name: String, class_id: Str
 	AudioManager.play_music("02_loading_screen", 0.8)
 
 	var tw := create_tween()
-	tw.tween_property(loading_fill_clip, "size:x", 368.0, 0.85)
-	tw.tween_callback(func() -> void:
-		GameClient.create_save(player_name, dragon_name, class_id, mode, abilities)
-	)
+	tw.tween_property(loading_fill_clip, "size:x", 368.0, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(on_done)
 
 
 func _submit_custom_action() -> void:

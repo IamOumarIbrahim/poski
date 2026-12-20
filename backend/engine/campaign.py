@@ -56,7 +56,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="prologue_kora_caught", layer="campaign", act=0, district="hearth_tavern",
             background="backgrounds/1080p/02_hearth_tavern.png", music_state="03_tavern_camp",
             speaker_id="kora", speaker_name="Kora", expression="awkwardness",
-            text="Heh... alright, alright! You caught me. I lifted this ACADEMY SEAL SCROLL from Doctor Voss's courier. Take it - it'll give you an edge when you face her on the cathedral stairs.",
+            text="Alright, alright! You caught me. I lifted this ACADEMY SEAL SCROLL from Doctor Voss's courier. Take it - it'll give you an edge when you face her on the cathedral stairs.",
             keywords=["ACADEMY SEAL SCROLL", "Doctor Voss"],
             choices=[
                 DialogueChoice(id="pk_go", text="Take the scroll and march into the Cathedral Quarter", next_node="act1_01", effects={"add_item": "item_arcane_scroll", "affinity": {"kora": 1}, "act": 1, "district": "cathedral_quarter", "quest_add": {"id": "q_voss", "title": "The Lightning Surgeon", "status": "active"}}),
@@ -123,7 +123,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="act1_voss_subdued", layer="campaign", act=1, district="cathedral_quarter",
             background="backgrounds/1080p/06_lightning_lab.png", music_state="04_gothic_exploration",
             speaker_id="alchemist_boss", speaker_name="Doctor Voss", expression="discomfort",
-            text="Tch... clumsy brutes. My notes point straight to MASTER TORI'S Arcane Academy. I'll come along to keep you from blowing yourselves up, though I'm not thrilled about it.",
+            text="Clumsy brutes. My notes point straight to MASTER TORI'S Arcane Academy. I'll come along to keep you from blowing yourselves up, though I'm not thrilled about it.",
             keywords=["MASTER TORI"],
             choices=[
                 DialogueChoice(id="a1sub_next", text="Bring Doctor Voss along and head to the Arcane Academy", next_node="act2_01", effects={"recruit": "alchemist_boss", "add_item": "item_voss_syringe", "affinity": {"alchemist_boss": -1}, "act": 2, "district": "arcane_academy", "boss_clear": True, "quest_done": "q_voss", "quest_add": {"id": "q_academy", "title": "Rivals of the Academy", "status": "active"}}),
@@ -183,7 +183,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="act3_01", layer="campaign", act=3, district="dead_cornfield",
             background="backgrounds/1080p/09_dead_cornfield.png", music_state="07_tragedy_betrayal",
             speaker_id="fiddlestik", speaker_name="Fiddlestik, the Red-Eyed", expression="sadness",
-            text="Krrk... another traveler with a warm lantern. Look closely at this splintered post. My best friend JINN left me bleeding straw in this mud when EMPRESS CAMILLE offered him black wings. He still wears a scrap of our old green coat.",
+            text="Another traveler with a warm lantern. Look closely at this splintered post. My best friend JINN left me bleeding straw in this mud when EMPRESS CAMILLE offered him black wings. He still wears a scrap of our old green coat.",
             keywords=["JINN", "EMPRESS CAMILLE"],
             choices=[
                 DialogueChoice(id="a3_charm", text="Comfort Fiddlestik and ask for a keepsake of who Jinn used to be", skill="persuasion", dc=12, next_node="act3_charm_get", fail_node="act3_rookery", effects={"affinity": {"fiddlestik": 2}, "xp": 25}),
@@ -204,7 +204,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="act3_rookery", layer="campaign", act=3, district="dead_cornfield",
             background="backgrounds/1080p/29_crow_rookery.png", music_state="06_boss_showdown",
             speaker_id="jinn", speaker_name="Jinn, the Oathbreaker", expression="aggression",
-            text="KRAAAW! Did the stitched puppet send you to weep over old straw? EMPRESS CAMILLE gave me the sky! What did loyalty ever give us but rain and rot?!",
+            text="Did the stitched puppet send you to weep over old straw? EMPRESS CAMILLE gave me the sky! What did loyalty ever give us but rain and rot?!",
             keywords=["EMPRESS CAMILLE"],
             boss_duel=BossDuelState(boss_id="jinn", boss_name="Jinn, the Oathbreaker", resolve=3, resolve_max=3, round_num=1),
             choices=[
