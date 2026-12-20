@@ -19,10 +19,10 @@ from backend.main import create_app
 
 
 def test_catalog_has_19_unique_voices_and_6_classes():
-    assert len(CHARACTERS) == 19
+    assert len(CHARACTERS) == 25
     assert len(CLASSES) == 6
     kokoro_ids = [c["voice"]["kokoro"] for c in CHARACTERS.values()]
-    assert len(set(kokoro_ids)) == 19, "Every character must have a unique Kokoro voice ID!"
+    assert len(set(kokoro_ids)) == 25, "Every character must have a unique Kokoro voice ID!"
 
 
 def test_dice_modifiers_and_advantage_rules():
@@ -124,7 +124,7 @@ def test_fastapi_endpoints_end_to_end(tmp_path: Path):
     app = create_app(db_path=tmp_path / "api.db", voice_cache_dir=tmp_path / "vcache")
     client = TestClient(app)
 
-    assert client.get("/api/health").json()["characters"] == 19
+    assert client.get("/api/health").json()["characters"] == 25
     assert len(client.get("/api/catalog").json()["classes"]) == 6
 
     created = client.post("/api/saves", json={"name": "Kaelia", "class_id": "arcanist", "mode": "campaign"}).json()

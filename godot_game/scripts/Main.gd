@@ -33,6 +33,7 @@ const LOADING_SCREENS := [
 	{"file": "res://assets/poski_loading_screen_4.png",       "tip": "Recruited allies grant Advantage during Empress Camille's final showdown."},
 	{"file": "res://assets/key_art/prologue_hearth_council.png", "tip": "Every night in Ashenspire brings a new twist across the five districts."},
 	{"file": "res://assets/key_art/eclipse_awakening.png",       "tip": "Beneath the black mirror of the Lake of Sorrows, forgotten oaths wait to wake."},
+	{"file": "res://assets/poski_loading_screen_5.png",          "tip": "In the Sunken Vault beneath the Lake, Vorgath hoards every memory the Hollowing ever stole."},
 ]
 
 const LORE_GLOSSARY := {

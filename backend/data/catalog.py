@@ -192,6 +192,37 @@ CHARACTERS: dict[str, dict] = {
         "portrait_dir": "portraits/brigette", "particle": "amber", "faction": "academy", "core": False,
         "voice": {"kokoro": "af_jessica", "speed": 0.96, "pitch": 0.95, "fx": "warm", "exaggeration": 0.55},
     },
+    # --- Expansion Cast: The Ashen Eclipse & Abyssal Patrons (6 Characters) ---
+    "eclipse_light": {
+        "id": "eclipse_light", "name": "Solenne", "title": "The Pale Radiance",
+        "portrait_dir": "portraits/eclipse_light", "particle": "amber", "faction": "academy", "core": True,
+        "voice": {"kokoro": "af_sarah", "speed": 0.90, "pitch": 1.04, "fx": "celestial_chorus", "exaggeration": 0.55},
+    },
+    "eclipse_shadow": {
+        "id": "eclipse_shadow", "name": "Nyxara", "title": "The Umbral Sovereign",
+        "portrait_dir": "portraits/eclipse_shadow", "particle": "cyan", "faction": "crimson_court", "core": True,
+        "voice": {"kokoro": "af_kore", "speed": 0.88, "pitch": 0.92, "fx": "void_whisper", "exaggeration": 0.60},
+    },
+    "pale_inquisitor": {
+        "id": "pale_inquisitor", "name": "Sister Isolde", "title": "The Pale Confessor",
+        "portrait_dir": "portraits/pale_inquisitor", "particle": "ash", "faction": "academy", "core": True,
+        "voice": {"kokoro": "af_river", "speed": 0.94, "pitch": 0.96, "fx": "cathedral_stone", "exaggeration": 0.50},
+    },
+    "eye_tyrant": {
+        "id": "eye_tyrant", "name": "Vorgath", "title": "The Abyssal Gaze",
+        "portrait_dir": "portraits/eye_tyrant", "particle": "cyan", "faction": "crimson_court", "core": True,
+        "voice": {"kokoro": "am_michael", "speed": 0.84, "pitch": 0.78, "fx": "abyssal_monolith", "exaggeration": 0.85},
+    },
+    "spore_empress": {
+        "id": "spore_empress", "name": "Empress Vaelora", "title": "The Spore-Mother",
+        "portrait_dir": "portraits/spore_empress", "particle": "emerald", "faction": "emerald_empire", "core": True,
+        "voice": {"kokoro": "af_alloy", "speed": 0.87, "pitch": 0.95, "fx": "mycelial_haze", "exaggeration": 0.65},
+    },
+    "shadow_duelist": {
+        "id": "shadow_duelist", "name": "Cassian", "title": "The Twin-Ash Blade",
+        "portrait_dir": "portraits/shadow_duelist", "particle": "crimson", "faction": "resistance", "core": True,
+        "voice": {"kokoro": "bm_lewis", "speed": 0.96, "pitch": 0.93, "fx": "smoke_and_steel", "exaggeration": 0.55},
+    },
 }
 
 ITEMS: dict[str, dict] = {

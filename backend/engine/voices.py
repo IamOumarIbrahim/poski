@@ -56,8 +56,14 @@ FX_FILTERS: dict[str, str] = {
     "gothic_reverb":  "asetrate=24000*0.96,aresample=24000,aecho=0.8:0.7:40:0.22",
     "workshop":       "asetrate=24000*1.08,aresample=24000",
     "library_warm":   "asetrate=24000*0.93,aresample=24000,bass=g=3",
-    "crisp_lab":      "highpass=f=110",
-    "warm":           "bass=g=2",
+    "crisp_lab":         "highpass=f=110",
+    "warm":              "bass=g=2",
+    "celestial_chorus":  "asetrate=24000*1.03,aresample=24000,aecho=0.8:0.88:65:0.35",
+    "void_whisper":      "asetrate=24000*0.92,aresample=24000,aecho=0.8:0.82:85:0.38,lowpass=f=4200",
+    "cathedral_stone":   "aecho=0.8:0.85:60:0.30,highpass=f=120",
+    "abyssal_monolith":  "asetrate=24000*0.79,aresample=24000,aecho=0.8:0.78:55:0.40,bass=g=6",
+    "mycelial_haze":     "asetrate=24000*0.95,aresample=24000,aecho=0.8:0.76:75:0.32",
+    "smoke_and_steel":   "asetrate=24000*0.94,aresample=24000,bass=g=3,highpass=f=95",
 }
 
 
