@@ -13,14 +13,14 @@ const MUSIC_PATHS := {
 }
 
 const SFX_PATHS := {
-	"click":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/interface/interface1.wav",
-	"hover":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/interface/interface2.wav",
-	"page":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/cloth.wav",
-	"coin":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/coin.wav",
-	"dice":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/wood-small.wav",
-	"nat20":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/battle/spell.wav",
-	"nat1":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/battle/swing.wav",
-	"potion":   "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/bottle.wav",
+	"click":    "res://assets/audio/sfx/poski_16bit/click.wav",
+	"hover":    "res://assets/audio/sfx/poski_16bit/hover.wav",
+	"page":     "res://assets/audio/sfx/poski_16bit/page.wav",
+	"coin":     "res://assets/audio/sfx/poski_16bit/coin.wav",
+	"dice":     "res://assets/audio/sfx/poski_16bit/dice.wav",
+	"nat20":    "res://assets/audio/sfx/poski_16bit/nat20.wav",
+	"nat1":     "res://assets/audio/sfx/poski_16bit/nat1.wav",
+	"potion":   "res://assets/audio/sfx/poski_16bit/potion.wav",
 }
 
 var _deck_a: AudioStreamPlayer
@@ -109,8 +109,24 @@ static func parse_wav_bytes(bytes: PackedByteArray) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.mix_rate = sample_rate
 	wav.stereo = (channels == 2)
-	wav.format = AudioStreamWAV.FORMAT_16_BITS if bits_per_sample == 16 else AudioStreamWAV.FORMAT_8_BITS
-	wav.data = bytes.slice(data_offset, data_offset + data_size)
+	if bits_per_sample == 16:
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.data = bytes.slice(data_offset, data_offset + data_size)
+	elif bits_per_sample == 24:
+		# Downconvert 24-bit signed PCM to 16-bit signed PCM cleanly (never interpret as 8-bit static!)
+		var samples: int = int(data_size / 3)
+		var out := PackedByteArray()
+		out.resize(samples * 2)
+		for i in range(samples):
+			out[i * 2] = bytes[data_offset + i * 3 + 1]
+			out[i * 2 + 1] = bytes[data_offset + i * 3 + 2]
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.data = out
+	elif bits_per_sample == 8:
+		wav.format = AudioStreamWAV.FORMAT_8_BITS
+		wav.data = bytes.slice(data_offset, data_offset + data_size)
+	else:
+		return null
 	return wav
 
 
