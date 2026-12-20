@@ -28,8 +28,8 @@ STORYLET_TEMPLATES = [
         "archetype": "faction_heist",
         "music": "05_mystery_tension",
         "expression": "doubt",
-        "prompt": "{speaker} intercepts you beneath the dim lanterns of {place}. 'Word travels fast, {mc}. The {faction_name} hid a sealed ledger here under tonight's {twist_name}. Help me lift it, and we split the spoils.'",
-        "keywords": ["{faction_name}", "{twist_name}"],
+        "prompt": "Keep your voice down, {mc}. The {rival_faction_name} stashed a sealed ledger here in {district_name} under tonight's {twist_name}. Help me lift it before their patrol loops back, and we split whatever gold is inside.",
+        "keywords": ["{rival_faction_name}", "{twist_name}"],
         "choices": [
             {"text": "Slip past the warded lock quietly", "skill": "stealth", "dc": 12, "reward_gold": 35, "reward_xp": 30},
             {"text": "Convince {speaker} to hand over the key upfront", "skill": "persuasion", "dc": 13, "reward_gold": 25, "reward_xp": 30},
@@ -41,24 +41,24 @@ STORYLET_TEMPLATES = [
         "archetype": "hollowed_mystery",
         "music": "04_gothic_exploration",
         "expression": "thoughtfulness",
-        "prompt": "Mist curls through {place} as {speaker} kneels beside a fresh rune carved into the stone. '{mc}, look at this sigil - it pulses with the same curse as the LAKE OF SORROWS. One wrong move and it triggers.'",
-        "keywords": ["LAKE OF SORROWS", "{twist_name}"],
+        "prompt": "Hold still, {mc}, and look at the stonework beneath your boots. This rune pulses with the exact same taint as the Lake of Sorrows. One careless step under tonight's {twist_name} and the whole ward will snap.",
+        "keywords": ["Lake of Sorrows", "{twist_name}"],
         "choices": [
             {"text": "Decode the arcane seal before it destabilizes", "skill": "arcana", "dc": 13, "reward_gold": 20, "reward_xp": 40},
-            {"text": "Search the rubble for who left this cipher behind", "skill": "investigation", "dc": 12, "reward_gold": 30, "reward_xp": 35},
+            {"text": "Search the shadows for who carved this cipher", "skill": "investigation", "dc": 12, "reward_gold": 30, "reward_xp": 35},
             {"text": "Have {dragon} sear the rune with Ember-Kin flame", "skill": "survival", "dc": 11, "reward_gold": 15, "reward_xp": 30},
-            {"text": "Back away slowly and log the coordinates", "skill": None, "dc": None, "reward_gold": 5, "reward_xp": 15},
+            {"text": "Back away slowly and mark the site on your map", "skill": None, "dc": None, "reward_gold": 5, "reward_xp": 15},
         ],
     },
     {
         "archetype": "ambush_standoff",
         "music": "06_boss_showdown",
         "expression": "aggression",
-        "prompt": "Steel flashes in {place}! {speaker} steps out of the shadows, glaring hard at you. 'The {faction_name} remembers what you did, {mc}! Drop your satchel or settle this right here under the {twist_name}!'",
+        "prompt": "Not another step, {mc}! The {faction_name} has a long memory, and tonight's {twist_name} leaves no witnesses in {district_name}. Hand over your satchel, or let steel settle the debt right here.",
         "keywords": ["{faction_name}", "{twist_name}"],
         "choices": [
             {"text": "Stand your ground and stare {speaker} down", "skill": "intimidation", "dc": 13, "reward_gold": 30, "reward_xp": 40},
-            {"text": "Spin a fast lie about reinforcements behind the arch", "skill": "deception", "dc": 13, "reward_gold": 25, "reward_xp": 35},
+            {"text": "Bluff about armed allies waiting behind the archway", "skill": "deception", "dc": 13, "reward_gold": 25, "reward_xp": 35},
             {"text": "Snatch their talisman mid-taunt and vault clear", "skill": "sleight_of_hand", "dc": 14, "reward_gold": 40, "reward_xp": 45},
             {"text": "Toss 15 gold to defuse the standoff peacefully", "skill": None, "dc": None, "reward_gold": -15, "reward_xp": 20},
         ],
@@ -67,12 +67,12 @@ STORYLET_TEMPLATES = [
         "archetype": "camp_banter",
         "music": "03_tavern_camp",
         "expression": "smile",
-        "prompt": "A quiet breath in {place}. {speaker} pours two mugs of spiced cider and glances at {dragon} curled on your shoulder. 'Crazy night, {mc}. After everything with {memory_hook}, do you ever wonder which side actually wins?'",
+        "prompt": "Sit by the lantern for a breath, {mc}. Watching {dragon} curl up near the embers almost makes me forget the mist outside. After {memory_hook}, do you truly think Ashenspire can still be saved?",
         "keywords": ["{memory_hook}"],
         "choices": [
             {"text": "Share an honest toast and strengthen your bond", "skill": "persuasion", "dc": 10, "reward_gold": 10, "reward_xp": 30},
-            {"text": "Ask what secrets {speaker} noticed on the road", "skill": "perception", "dc": 11, "reward_gold": 20, "reward_xp": 35},
-            {"text": "Recruit {speaker} to travel with your party", "skill": "persuasion", "dc": 14, "reward_gold": 0, "reward_xp": 40, "recruit_speaker": True},
+            {"text": "Ask what rumors {speaker} heard along the road", "skill": "perception", "dc": 11, "reward_gold": 20, "reward_xp": 35},
+            {"text": "Ask {speaker} to travel with your party", "skill": "persuasion", "dc": 14, "reward_gold": 0, "reward_xp": 40, "recruit_speaker": True},
             {"text": "Rest briefly (+5 HP & +5 Resolve) and move on", "skill": None, "dc": None, "reward_gold": 0, "reward_xp": 15, "heal": True},
         ],
     },
@@ -109,15 +109,18 @@ def generate_storylet(state: GameState, rng: random.Random | None = None) -> Dia
     twist = r.choice(NIGHTLY_TWISTS)
     faction_id = speaker["faction"]
     faction_name = FACTIONS[faction_id]["name"]
+    rival_ids = [fid for fid in FACTIONS.keys() if fid != faction_id]
+    rival_faction_name = FACTIONS[r.choice(rival_ids)]["name"]
     tmpl = r.choice(STORYLET_TEMPLATES)
     memory_hook = _world_memory_hook(state)
 
     fmt = {
         "speaker": speaker["name"],
-        "place": place,
+        "place": district["name"],
         "mc": state.player.name,
         "dragon": state.player.dragon_name,
         "faction_name": faction_name,
+        "rival_faction_name": rival_faction_name,
         "twist_name": twist["name"],
         "district_name": district["name"],
         "memory_hook": memory_hook,
