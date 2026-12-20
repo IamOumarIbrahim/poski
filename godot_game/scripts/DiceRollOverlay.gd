@@ -58,12 +58,12 @@ func _build_ui() -> void:
 	_card.add_child(_skill_lbl)
 
 	_die_tex = TextureRect.new()
+	_die_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_die_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
 	_die_tex.position = Vector2(182, 62)
 	_die_tex.size = Vector2(136, 136)
 	_die_tex.pivot_offset = Vector2(68, 68)
-	_die_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_die_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_card.add_child(_die_tex)
 
 	_vfx_rect = TextureRect.new()

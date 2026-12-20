@@ -73,12 +73,12 @@ func _build_ui() -> void:
 		add_child(holder)
 
 		var btn := TextureButton.new()
+		btn.ignore_texture_size = true
+		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		btn.texture_normal = _tex(str(d["pin"]))
 		btn.position = Vector2(0, 0)
 		btn.size = Vector2(88, 88)
 		btn.pivot_offset = Vector2(44, 44)
-		btn.ignore_texture_size = true
-		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		btn.mouse_entered.connect(func() -> void:
 			AudioManager.play_sfx("hover", 0.06)

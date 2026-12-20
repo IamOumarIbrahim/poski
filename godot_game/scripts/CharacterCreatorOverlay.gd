@@ -217,21 +217,21 @@ func _build_ui() -> void:
 		var y: float = 110.0 + i * 94.0
 
 		var ico := TextureRect.new()
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ico.texture = _tex(str(STAT_ICONS[st]))
 		ico.position = Vector2(30, y)
 		ico.size = Vector2(64, 64)
-		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		right_panel.add_child(ico)
 
 		_add_label(right_panel, st, Vector2(110, y + 16), 28, Color(0.95, 0.86, 0.68))
 
 		var minus_btn := TextureButton.new()
+		minus_btn.ignore_texture_size = true
+		minus_btn.stretch_mode = TextureButton.STRETCH_SCALE
 		minus_btn.texture_normal = _tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_minus.png")
 		minus_btn.position = Vector2(215, y + 10)
 		minus_btn.size = Vector2(46, 46)
-		minus_btn.ignore_texture_size = true
-		minus_btn.stretch_mode = TextureButton.STRETCH_SCALE
 		minus_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		minus_btn.button_down.connect(func() -> void: _start_hold(st, -1))
 		minus_btn.button_up.connect(_stop_hold)
@@ -249,11 +249,11 @@ func _build_ui() -> void:
 		_stat_val_lbls[st] = val_lbl
 
 		var plus_btn := TextureButton.new()
+		plus_btn.ignore_texture_size = true
+		plus_btn.stretch_mode = TextureButton.STRETCH_SCALE
 		plus_btn.texture_normal = _tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_plus.png")
 		plus_btn.position = Vector2(342, y + 10)
 		plus_btn.size = Vector2(46, 46)
-		plus_btn.ignore_texture_size = true
-		plus_btn.stretch_mode = TextureButton.STRETCH_SCALE
 		plus_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		plus_btn.button_down.connect(func() -> void: _start_hold(st, 1))
 		plus_btn.button_up.connect(_stop_hold)

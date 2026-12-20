@@ -220,11 +220,11 @@ func _rebuild_inventory() -> void:
 			slot.texture_normal = _tex("res://assets/ui/rpg_systems/inventory_items/slot_%s.png" % rarity)
 			slot.texture_hover = _tex("res://assets/ui/rpg_systems/inventory_items/slot_hover.png")
 			var ico := TextureRect.new()
+			ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ico.texture = _tex("res://assets/ui/rpg_systems/inventory_items/%s.png" % iid)
 			ico.position = Vector2(23, 23)
 			ico.size = Vector2(104, 104)
-			ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(ico)
 			slot.pressed.connect(func() -> void:
@@ -268,11 +268,11 @@ func _rebuild_party_and_factions() -> void:
 
 		var heart_name: String = "affinity_bonded" if score >= 5 else ("affinity_ally" if score >= 2 else ("affinity_hostile" if score <= -3 else ("affinity_wary" if score < 0 else "affinity_neutral")))
 		var hico := TextureRect.new()
+		hico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		hico.texture = _tex("res://assets/ui/rpg_systems/map_factions/%s.png" % heart_name)
 		hico.position = Vector2(636, 26)
 		hico.size = Vector2(68, 68)
-		hico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		hico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		row.add_child(hico)
 
 	for c in _faction_box.get_children():
@@ -286,11 +286,11 @@ func _rebuild_party_and_factions() -> void:
 		_faction_box.add_child(frow)
 
 		var fico := TextureRect.new()
+		fico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		fico.texture = _tex(str(f["icon"]))
 		fico.position = Vector2(16, 16)
 		fico.size = Vector2(76, 76)
-		fico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		fico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		frow.add_child(fico)
 
 		_add_lbl(frow, str(f["name"]), Vector2(114, 20), 26, Color(0.95, 0.88, 0.74))
@@ -313,11 +313,11 @@ func _rebuild_quests() -> void:
 		_quest_box.add_child(row)
 
 		var ico := TextureRect.new()
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ico.texture = _tex("res://assets/ui/icons_extra/utility/%s.png" % ("icon_quest_done" if done else "icon_quest_new"))
 		ico.position = Vector2(18, 18)
 		ico.size = Vector2(60, 60)
-		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		row.add_child(ico)
 
 		_add_lbl(row, str(q.get("title", "Quest")), Vector2(96, 16), 26, Color(0.55, 0.92, 0.62) if done else Color(0.96, 0.80, 0.44))

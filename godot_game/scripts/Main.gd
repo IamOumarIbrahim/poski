@@ -432,7 +432,12 @@ func _make_pixel_button(label_text: String, normal_tex_path: String, hover_tex_p
 	lbl.text = label_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lbl.offset_left = 22
+	lbl.offset_right = -22
+	lbl.offset_top = 4
+	lbl.offset_bottom = -4
 	lbl.add_theme_font_override("font", font_alagard)
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", Color(0.92, 0.86, 0.74))
@@ -734,10 +739,10 @@ func _build_dialogue_screen() -> void:
 	dlg_box_holder.add_child(box_tex)
 
 	dlg_speaker_lbl = Label.new()
-	dlg_speaker_lbl.position = Vector2(46, 16)
-	dlg_speaker_lbl.size = Vector2(380, 42)
+	dlg_speaker_lbl.position = Vector2(78, 11)
+	dlg_speaker_lbl.size = Vector2(340, 42)
 	dlg_speaker_lbl.add_theme_font_override("font", font_alagard)
-	dlg_speaker_lbl.add_theme_font_size_override("font_size", 30)
+	dlg_speaker_lbl.add_theme_font_size_override("font_size", 28)
 	dlg_speaker_lbl.add_theme_color_override("font_color", Color(0.16, 0.10, 0.06))
 	dlg_box_holder.add_child(dlg_speaker_lbl)
 
@@ -745,7 +750,7 @@ func _build_dialogue_screen() -> void:
 	for i in range(5):
 		var bar := ColorRect.new()
 		bar.color = Color(0.62, 0.40, 0.14, 1.0)
-		bar.position = Vector2(420 + i * 7, 30)
+		bar.position = Vector2(442 + i * 7, 26)
 		bar.size = Vector2(4, 3)
 		dlg_box_holder.add_child(bar)
 		dlg_voice_bars.append(bar)
@@ -1041,8 +1046,8 @@ func _on_state_updated(state: Dictionary) -> void:
 			label,
 			"res://assets/ui/buttons/btn_dark_xl_wide_600x72.png",
 			"res://assets/ui/buttons/btn_light_gold_xl_wide_600x72.png",
-			Vector2(588, 72),
-			19
+			Vector2(588, 76),
+			18
 		)
 		btn.modulate.a = 0.0
 		var ctw := btn.create_tween()
