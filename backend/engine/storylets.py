@@ -85,7 +85,7 @@ def _world_memory_hook(state: GameState) -> str:
     if state.flags.get("ending") == "emerald":
         return "Empress Python taking the throne"
     if "alchemist_boss" in state.party:
-        return "turning Dr. Voss into an ally"
+        return "turning Doctor Voss into an ally"
     if "jinn" in state.party:
         return "redeeming Jinn at the Crow Rookery"
     return "the whispers from the Lake of Sorrows"

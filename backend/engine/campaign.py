@@ -43,8 +43,8 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="prologue_02", layer="campaign", act=0, district="hearth_tavern",
             background="backgrounds/1080p/02_hearth_tavern.png", music_state="03_tavern_camp",
             speaker_id="kora", speaker_name="Kora", expression="smile",
-            text="Well, well - an Ember-Kin dragon in Cathedral City! Name's Kora. My owl partner Vex spotted a white-haired surgeon, DR. VOSS, dragging Hollowed survivors up to her lightning spire. Want the shortcut?",
-            keywords=["DR. VOSS", "Hollowed"],
+            text="Well, well - an Ember-Kin dragon in Cathedral City! Name's Kora. My owl partner Vex spotted a white-haired surgeon, DOCTOR VOSS, dragging Hollowed survivors up to her lightning spire. Want the shortcut?",
+            keywords=["DOCTOR VOSS", "Hollowed"],
             companion_interjection={"speaker": "Vex", "text": "Hoo-careful! Lightning struck that spire three times before dusk."},
             choices=[
                 DialogueChoice(id="p2_insight", text="Catch Kora hiding a glowing Academy scroll under her cloak", skill="insight", dc=11, next_node="prologue_kora_caught", fail_node="prologue_kora_deal", effects={"xp": 20}),
@@ -56,8 +56,8 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="prologue_kora_caught", layer="campaign", act=0, district="hearth_tavern",
             background="backgrounds/1080p/02_hearth_tavern.png", music_state="03_tavern_camp",
             speaker_id="kora", speaker_name="Kora", expression="awkwardness",
-            text="Heh... alright, alright! You caught me. I lifted this ACADEMY SEAL SCROLL from Dr. Voss's courier. Take it - it'll give you an edge when you face her on the cathedral stairs.",
-            keywords=["ACADEMY SEAL SCROLL", "Dr. Voss"],
+            text="Heh... alright, alright! You caught me. I lifted this ACADEMY SEAL SCROLL from Doctor Voss's courier. Take it - it'll give you an edge when you face her on the cathedral stairs.",
+            keywords=["ACADEMY SEAL SCROLL", "Doctor Voss"],
             choices=[
                 DialogueChoice(id="pk_go", text="Take the scroll and march into the Cathedral Quarter", next_node="act1_01", effects={"add_item": "item_arcane_scroll", "affinity": {"kora": 1}, "act": 1, "district": "cathedral_quarter", "quest_add": {"id": "q_voss", "title": "The Lightning Surgeon", "status": "active"}}),
             ],
@@ -66,21 +66,21 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="prologue_kora_deal", layer="campaign", act=0, district="hearth_tavern",
             background="backgrounds/1080p/02_hearth_tavern.png", music_state="03_tavern_camp",
             speaker_id="vex", speaker_name="Vex", expression="thoughtfulness",
-            text="Easy now. Take the alley behind the clocktower and watch for blue arcs on the wet stone. DR. VOSS shoots first and sutures second.",
-            keywords=["DR. VOSS"],
+            text="Easy now. Take the alley behind the clocktower and watch for blue arcs on the wet stone. DOCTOR VOSS shoots first and sutures second.",
+            keywords=["DOCTOR VOSS"],
             choices=[
                 DialogueChoice(id="pv_go", text="Head out into the moonlit Cathedral Quarter", next_node="act1_01", effects={"act": 1, "district": "cathedral_quarter", "quest_add": {"id": "q_voss", "title": "The Lightning Surgeon", "status": "active"}}),
             ],
         ),
 
-        # ======================== ACT I: DR. VOSS ========================
+        # ======================== ACT I: DOCTOR VOSS ========================
         "act1_01": DialogueNode(
             id="act1_01", layer="campaign", act=1, district="cathedral_quarter",
             background="backgrounds/1080p/01_cathedral_street.png", music_state="06_boss_showdown",
-            speaker_id="alchemist_boss", speaker_name="Dr. Voss", expression="aggression",
+            speaker_id="alchemist_boss", speaker_name="Doctor Voss", expression="aggression",
             text="Back off, crows! Did EMPRESS CAMILLE send a child with a lizard to burn my spire? One step closer and I'll fry the marrow out of your bones!",
             keywords=["EMPRESS CAMILLE"],
-            boss_duel=BossDuelState(boss_id="alchemist_boss", boss_name="Dr. Voss, The Lightning Surgeon", resolve=3, resolve_max=3, round_num=1),
+            boss_duel=BossDuelState(boss_id="alchemist_boss", boss_name="Doctor Voss, The Lightning Surgeon", resolve=3, resolve_max=3, round_num=1),
             choices=[
                 DialogueChoice(id="a1_arcana", text="Identify her green serum as a Hollowing stabilizer, not a poison", skill="arcana", dc=12, advantage=has_vial_clue, next_node="act1_voss_shocked", fail_node="act1_voss_clash", effects={"boss_dmg": 2, "xp": 25}),
                 DialogueChoice(id="a1_persuade", text="Lower your lantern and prove Morgana is half-Hollowed", skill="persuasion", dc=13, next_node="act1_voss_shocked", fail_node="act1_voss_clash", effects={"boss_dmg": 2, "xp": 25}),
@@ -90,10 +90,10 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
         "act1_voss_clash": DialogueNode(
             id="act1_voss_clash", layer="campaign", act=1, district="cathedral_quarter",
             background="backgrounds/1080p/06_lightning_lab.png", music_state="06_boss_showdown",
-            speaker_id="alchemist_boss", speaker_name="Dr. Voss", expression="disgust",
+            speaker_id="alchemist_boss", speaker_name="Doctor Voss", expression="disgust",
             text="A spark scorches your cloak as her coil explodes in blue light! 'You're not Camille's assassins... then why are you wrecking my laboratory?!'",
             keywords=["laboratory"],
-            boss_duel=BossDuelState(boss_id="alchemist_boss", boss_name="Dr. Voss, The Lightning Surgeon", resolve=1, resolve_max=3, round_num=2),
+            boss_duel=BossDuelState(boss_id="alchemist_boss", boss_name="Doctor Voss, The Lightning Surgeon", resolve=1, resolve_max=3, round_num=2),
             choices=[
                 DialogueChoice(id="a1c_truth", text="Explain you're hunting the source of the Hollowing, not her", skill="persuasion", dc=11, next_node="act1_voss_ally", fail_node="act1_voss_subdued", effects={"hp": -3, "boss_dmg": 2}),
                 DialogueChoice(id="a1c_force", text="Cut the lightning conduit and force her to stand down", skill="sleight_of_hand", dc=12, next_node="act1_voss_subdued", fail_node="act1_voss_subdued", effects={"hp": -4, "boss_dmg": 2}),
@@ -102,7 +102,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
         "act1_voss_shocked": DialogueNode(
             id="act1_voss_shocked", layer="campaign", act=1, district="cathedral_quarter",
             background="backgrounds/1080p/06_lightning_lab.png", music_state="05_mystery_tension",
-            speaker_id="alchemist_boss", speaker_name="Dr. Voss", expression="doubt",
+            speaker_id="alchemist_boss", speaker_name="Doctor Voss", expression="doubt",
             text="Wait... you actually recognized my neural stabilizer? Nobody outside the ARCANE ACADEMY knows that formula. And your friend's eyes... she's already half-Hollowed.",
             keywords=["ARCANE ACADEMY", "half-Hollowed"],
             choices=[
@@ -112,21 +112,21 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
         "act1_voss_ally": DialogueNode(
             id="act1_voss_ally", layer="campaign", act=1, district="cathedral_quarter",
             background="backgrounds/1080p/06_lightning_lab.png", music_state="03_tavern_camp",
-            speaker_id="alchemist_boss", speaker_name="Dr. Voss", expression="smile",
-            text="Hmph. Fine. A walking Ember-Kin dragon is better than any reagent I've brewed. Take a dose of my serum. If you want the real culprits, we march to MASTER TORI at the Arcane Academy - two Empresses are tearing this city in half.",
+            speaker_id="alchemist_boss", speaker_name="Doctor Voss", expression="smile",
+            text="Fine. A walking Ember-Kin dragon is better than any reagent I've brewed. Take a dose of my serum. If you want the real culprits, we march to MASTER TORI at the Arcane Academy - two Empresses are tearing this city in half.",
             keywords=["MASTER TORI", "Arcane Academy", "two Empresses"],
             choices=[
-                DialogueChoice(id="a1a_next", text="Recruit Dr. Voss and travel to the Arcane Academy", next_node="act2_01", effects={"recruit": "alchemist_boss", "add_item": "item_voss_syringe", "factions": {"academy": 2}, "act": 2, "district": "arcane_academy", "boss_clear": True, "quest_done": "q_voss", "quest_add": {"id": "q_academy", "title": "Rivals of the Academy", "status": "active"}}),
+                DialogueChoice(id="a1a_next", text="Recruit Doctor Voss and travel to the Arcane Academy", next_node="act2_01", effects={"recruit": "alchemist_boss", "add_item": "item_voss_syringe", "factions": {"academy": 2}, "act": 2, "district": "arcane_academy", "boss_clear": True, "quest_done": "q_voss", "quest_add": {"id": "q_academy", "title": "Rivals of the Academy", "status": "active"}}),
             ],
         ),
         "act1_voss_subdued": DialogueNode(
             id="act1_voss_subdued", layer="campaign", act=1, district="cathedral_quarter",
             background="backgrounds/1080p/06_lightning_lab.png", music_state="04_gothic_exploration",
-            speaker_id="alchemist_boss", speaker_name="Dr. Voss", expression="discomfort",
+            speaker_id="alchemist_boss", speaker_name="Doctor Voss", expression="discomfort",
             text="Tch... clumsy brutes. My notes point straight to MASTER TORI'S Arcane Academy. I'll come along to keep you from blowing yourselves up, though I'm not thrilled about it.",
             keywords=["MASTER TORI"],
             choices=[
-                DialogueChoice(id="a1sub_next", text="Bring Dr. Voss along and head to the Arcane Academy", next_node="act2_01", effects={"recruit": "alchemist_boss", "add_item": "item_voss_syringe", "affinity": {"alchemist_boss": -1}, "act": 2, "district": "arcane_academy", "boss_clear": True, "quest_done": "q_voss", "quest_add": {"id": "q_academy", "title": "Rivals of the Academy", "status": "active"}}),
+                DialogueChoice(id="a1sub_next", text="Bring Doctor Voss along and head to the Arcane Academy", next_node="act2_01", effects={"recruit": "alchemist_boss", "add_item": "item_voss_syringe", "affinity": {"alchemist_boss": -1}, "act": 2, "district": "arcane_academy", "boss_clear": True, "quest_done": "q_voss", "quest_add": {"id": "q_academy", "title": "Rivals of the Academy", "status": "active"}}),
             ],
         ),
 
@@ -135,11 +135,11 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             id="act2_01", layer="campaign", act=2, district="arcane_academy",
             background="backgrounds/1080p/08_mentors_study.png", music_state="05_mystery_tension",
             speaker_id="elder_arcanist", speaker_name="Master Tori", expression="sadness",
-            text="Welcome, Ember-Kin. You stand in the wreckage of my greatest failure. Once, DR. FLETCH and EMPRESS PYTHON were my two brightest students - always shoving each other across this very desk to win my praise. Now they wage a shadow war.",
-            keywords=["DR. FLETCH", "EMPRESS PYTHON"],
-            companion_interjection={"speaker": "Dr. Voss", "text": "And while those two bicker, the Lake of Sorrows keeps swallowing the city."} if has_voss else None,
+            text="Welcome, Ember-Kin. You stand in the wreckage of my greatest failure. Once, DOCTOR FLETCH and EMPRESS PYTHON were my two brightest students - always shoving each other across this very desk to win my praise. Now they wage a shadow war.",
+            keywords=["DOCTOR FLETCH", "EMPRESS PYTHON"],
+            companion_interjection={"speaker": "Doctor Voss", "text": "And while those two bicker, the Lake of Sorrows keeps swallowing the city."} if has_voss else None,
             choices=[
-                DialogueChoice(id="a2_fletch", text="Visit Dr. Fletch in his Clockwork Loft (Good Guys)", next_node="act2_fletch"),
+                DialogueChoice(id="a2_fletch", text="Visit Doctor Fletch in his Clockwork Loft (Good Guys)", next_node="act2_fletch"),
                 DialogueChoice(id="a2_python", text="Parley with Empress Python in the Emerald Sanctum (Bad Guys)", next_node="act2_python"),
                 DialogueChoice(id="a2_truce", text="Ask Master Tori for a way to force both rivals into a truce", skill="persuasion", dc=15, next_node="act2_truce", fail_node="act2_fletch", effects={"xp": 35}),
             ],
@@ -147,12 +147,12 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
         "act2_fletch": DialogueNode(
             id="act2_fletch", layer="campaign", act=2, district="arcane_academy",
             background="backgrounds/1080p/39_tinkerers_loft.png", music_state="04_gothic_exploration",
-            speaker_id="gnome_tinkerer", speaker_name="Dr. Fletch", expression="talking",
+            speaker_id="gnome_tinkerer", speaker_name="Doctor Fletch", expression="talking",
             text="Aha! Finally someone with working neurons! My aether-ward can shield the entire valley from EMPRESS CAMILLE'S Hollowing - unlike Python's reckless green fire! Take my Aether Gear. We need a Crow-Heart clue from the DEAD CORNFIELD.",
             keywords=["EMPRESS CAMILLE", "DEAD CORNFIELD"],
             companion_interjection={"speaker": "Celeste", "text": "May the amethyst light guard your steps in that cursed field."},
             choices=[
-                DialogueChoice(id="a2f_go", text="Ally with Dr. Fletch and ride for the Dead Cornfield", next_node="act3_01", effects={"recruit": "gnome_tinkerer", "add_item": "item_clockwork_gear", "factions": {"academy": 3, "emerald_empire": -2}, "affinity": {"gnome_tinkerer": 3}, "act": 3, "district": "dead_cornfield", "quest_done": "q_academy", "quest_add": {"id": "q_harvest", "title": "The Black Harvest", "status": "active"}}),
+                DialogueChoice(id="a2f_go", text="Ally with Doctor Fletch and ride for the Dead Cornfield", next_node="act3_01", effects={"recruit": "gnome_tinkerer", "add_item": "item_clockwork_gear", "factions": {"academy": 3, "emerald_empire": -2}, "affinity": {"gnome_tinkerer": 3}, "act": 3, "district": "dead_cornfield", "quest_done": "q_academy", "quest_add": {"id": "q_harvest", "title": "The Black Harvest", "status": "active"}}),
             ],
         ),
         "act2_python": DialogueNode(
@@ -164,15 +164,15 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             companion_interjection={"speaker": "Morgana", "text": "Don't trust her lightly... though her fire feels stronger than any ward."},
             choices=[
                 DialogueChoice(id="a2p_deal", text="Accept Empress Python's pact and take her Emerald Shard", next_node="act3_01", effects={"add_item": "item_emerald_shard", "factions": {"emerald_empire": 3, "academy": -2}, "flag": {"python_pact": True}, "affinity": {"emerald_sorceress": 3}, "act": 3, "district": "dead_cornfield", "quest_done": "q_academy", "quest_add": {"id": "q_harvest", "title": "The Black Harvest", "status": "active"}}),
-                DialogueChoice(id="a2p_refuse", text="Refuse her throne and back Dr. Fletch instead", next_node="act2_fletch", effects={"affinity": {"emerald_sorceress": -2}}),
+                DialogueChoice(id="a2p_refuse", text="Refuse her throne and back Doctor Fletch instead", next_node="act2_fletch", effects={"affinity": {"emerald_sorceress": -2}}),
             ],
         ),
         "act2_truce": DialogueNode(
             id="act2_truce", layer="campaign", act=2, district="arcane_academy",
             background="backgrounds/1080p/05_arcane_academy.png", music_state="03_tavern_camp",
             speaker_id="elder_arcanist", speaker_name="Master Tori", expression="smile",
-            text="Remarkable. For the first time in ten years, both DR. FLETCH and EMPRESS PYTHON agreed to a temporary ceasefire under my roof. Take Fletch's Aether Gear - both rivals will answer your call at the Lake!",
-            keywords=["DR. FLETCH", "EMPRESS PYTHON"],
+            text="Remarkable. For the first time in ten years, both DOCTOR FLETCH and EMPRESS PYTHON agreed to a temporary ceasefire under my roof. Take Fletch's Aether Gear - both rivals will answer your call at the Lake!",
+            keywords=["DOCTOR FLETCH", "EMPRESS PYTHON"],
             choices=[
                 DialogueChoice(id="a2t_go", text="Take the gear and march toward the Dead Cornfield", next_node="act3_01", effects={"recruit": "gnome_tinkerer", "add_item": "item_clockwork_gear", "factions": {"academy": 2, "emerald_empire": 2}, "flag": {"academy_truce": True}, "xp": 45, "act": 3, "district": "dead_cornfield", "quest_done": "q_academy", "quest_add": {"id": "q_harvest", "title": "The Black Harvest", "status": "active"}}),
             ],
@@ -265,7 +265,7 @@ def get_campaign_node(node_id: str, state: GameState) -> DialogueNode:
             boss_duel=BossDuelState(boss_id="empress", boss_name="Empress Camille, Monarch of Crows", resolve=4, resolve_max=4, round_num=1),
             choices=[
                 DialogueChoice(
-                    id="a4_dawn", text="Combine Dr. Fletch's Aether Gear, Dr. Voss's serum, and Ember-Kin fire to shatter the curse!",
+                    id="a4_dawn", text="Combine Doctor Fletch's Aether Gear, Doctor Voss's serum, and Ember-Kin fire to shatter the curse!",
                     skill="arcana", dc=14, advantage=(has_voss or has_fletch), next_node="ending_dawn", fail_node="ending_hollow",
                     effects={"boss_dmg": 4, "xp": 100},
                 ),

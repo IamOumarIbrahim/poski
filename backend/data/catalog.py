@@ -63,7 +63,7 @@ CLASSES: dict[str, dict] = {
     "alchemist": {
         "id": "alchemist",
         "name": "Alchemist",
-        "summary": "Field brewer able to stabilize Hollowed minds and talk shop with Dr. Voss.",
+        "summary": "Field brewer able to stabilize Hollowed minds and talk shop with Doctor Voss.",
         "bonuses": {"INT": 2, "CON": 1},
         "proficiencies": ["investigation", "survival", "arcana"],
         "starting_item": "item_health_vial",
@@ -108,7 +108,7 @@ CHARACTERS: dict[str, dict] = {
         "voice": {"kokoro": "bf_isabella", "speed": 0.94, "pitch": 0.95, "fx": "gothic_reverb", "exaggeration": 0.45},
     },
     "alchemist_boss": {
-        "id": "alchemist_boss", "name": "Dr. Voss", "title": "The Lightning Surgeon",
+        "id": "alchemist_boss", "name": "Doctor Voss", "title": "The Lightning Surgeon",
         "portrait_dir": "portraits/alchemist_boss", "particle": "cyan", "faction": "academy", "core": True,
         "voice": {"kokoro": "bf_emma", "speed": 1.06, "pitch": 0.98, "fx": "crisp_lab", "exaggeration": 0.65},
     },
@@ -133,7 +133,7 @@ CHARACTERS: dict[str, dict] = {
         "voice": {"kokoro": "af_aoede", "speed": 0.97, "pitch": 0.96, "fx": "arcane_shimmer", "exaggeration": 0.70},
     },
     "gnome_tinkerer": {
-        "id": "gnome_tinkerer", "name": "Dr. Fletch", "title": "Clockwork Prodigy",
+        "id": "gnome_tinkerer", "name": "Doctor Fletch", "title": "Clockwork Prodigy",
         "portrait_dir": "portraits/gnome_tinkerer", "particle": "cyan", "faction": "academy", "core": True,
         "voice": {"kokoro": "bm_fable", "speed": 1.12, "pitch": 1.12, "fx": "workshop", "exaggeration": 0.70},
     },
@@ -196,7 +196,7 @@ CHARACTERS: dict[str, dict] = {
 
 ITEMS: dict[str, dict] = {
     "item_health_vial":    {"id": "item_health_vial",    "name": "Crimson Vitality Vial", "rarity": "common",    "category": "consumable", "icon": "ui/rpg_systems/inventory_items/item_health_vial.png",    "desc": "Restores +8 HP when imbibed.", "effect": {"hp": 8}},
-    "item_voss_syringe":   {"id": "item_voss_syringe",   "name": "Dr. Voss's Serum",      "rarity": "rare",      "category": "consumable", "icon": "ui/rpg_systems/inventory_items/item_voss_syringe.png",   "desc": "Stabilizes Hollowed minds (+8 Resolve, cures Hollowed).", "effect": {"resolve": 8}},
+    "item_voss_syringe":   {"id": "item_voss_syringe",   "name": "Doctor Voss's Serum",      "rarity": "rare",      "category": "consumable", "icon": "ui/rpg_systems/inventory_items/item_voss_syringe.png",   "desc": "Stabilizes Hollowed minds (+8 Resolve, cures Hollowed).", "effect": {"resolve": 8}},
     "item_arcane_scroll":  {"id": "item_arcane_scroll",  "name": "Academy Seal Scroll",   "rarity": "uncommon",  "category": "clue",       "icon": "ui/rpg_systems/inventory_items/item_arcane_scroll.png",  "desc": "Grants Advantage on Arcana checks at the Academy.", "effect": {"advantage_skill": "arcana"}},
     "item_skeleton_key":   {"id": "item_skeleton_key",   "name": "Wrought Skeleton Key",  "rarity": "uncommon",  "category": "clue",       "icon": "ui/rpg_systems/inventory_items/item_skeleton_key.png",   "desc": "Unlocks sealed vaults and shortcuts.", "effect": {}},
     "item_gold_pouch":     {"id": "item_gold_pouch",     "name": "Heavy Gold Pouch",      "rarity": "common",    "category": "relic",      "icon": "ui/rpg_systems/inventory_items/item_gold_pouch.png",     "desc": "Bribes guards and funds tavern contracts.", "effect": {"gold": 50}},
@@ -224,13 +224,13 @@ DISTRICTS: dict[str, dict] = {
         "id": "cathedral_quarter", "name": "Cathedral Quarter", "act": 1,
         "bg": "backgrounds/1080p/01_cathedral_street.png", "music": "04_gothic_exploration",
         "pin": "ui/rpg_systems/map_factions/pin_boss_danger.png", "x_pct": 46, "y_pct": 42,
-        "desc": "Moonlit gothic streets overshadowed by Dr. Voss's lightning spire.",
+        "desc": "Moonlit gothic streets overshadowed by Doctor Voss's lightning spire.",
     },
     "arcane_academy": {
         "id": "arcane_academy", "name": "Arcane Academy", "act": 2,
         "bg": "backgrounds/1080p/05_arcane_academy.png", "music": "05_mystery_tension",
         "pin": "ui/rpg_systems/map_factions/pin_quest_active.png", "x_pct": 74, "y_pct": 30,
-        "desc": "Master Tori's vaulted halls, torn between Dr. Fletch and Empress Python.",
+        "desc": "Master Tori's vaulted halls, torn between Doctor Fletch and Empress Python.",
     },
     "dead_cornfield": {
         "id": "dead_cornfield", "name": "The Dead Cornfield", "act": 3,
@@ -271,9 +271,9 @@ MUSIC_TRACKS: dict[str, str] = {
 }
 
 LOADING_SCREENS: list[dict] = [
-    {"id": "ls1", "file": "poski_loading_screen.png",   "tip": "Dr. Voss's lightning coils stabilize Hollowed minds - listen before striking."},
+    {"id": "ls1", "file": "poski_loading_screen.png",   "tip": "Doctor Voss's lightning coils stabilize Hollowed minds - listen before striking."},
     {"id": "ls2", "file": "poski_loading_screen_2.png", "tip": "Jinn still wears a torn scrap of his old green scarecrow tunic."},
-    {"id": "ls3", "file": "poski_loading_screen_3.png", "tip": "Empress Python and Dr. Fletch were once Master Tori's top rival students."},
+    {"id": "ls3", "file": "poski_loading_screen_3.png", "tip": "Empress Python and Doctor Fletch were once Master Tori's top rival students."},
     {"id": "ls4", "file": "poski_loading_screen_4.png", "tip": "Recruited allies grant Advantage during Empress Camille's final showdown."},
 ]
 

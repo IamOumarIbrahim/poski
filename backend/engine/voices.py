@@ -5,10 +5,26 @@ exists in assets/audio/voice_refs/<character_id>.{wav,mp3}.
 """
 from __future__ import annotations
 import hashlib
+import re
 import shutil
 import subprocess
 from pathlib import Path
 from backend.data.catalog import CHARACTERS
+
+
+def normalize_for_tts(text: str) -> str:
+    """Ensure Kokoro / Chatterbox never spells out abbreviations or interjections letter-by-letter."""
+    s = text.strip().replace("*", "").replace("—", "-")
+    s = re.sub(r"\bDr\.\s*", "Doctor ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bMr\.\s*", "Mister ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bMrs\.\s*", "Missus ", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bSt\.\s*", "Saint ", s, flags=re.IGNORECASE)
+    # Remove consonant-heavy interjections that TTS spells out ("H - M - P - H")
+    s = re.sub(r"\b(hmph|mph|tch|pfft|tsk)[.,!?]*\s*", "", s, flags=re.IGNORECASE)
+    # Lowercase ALL-CAPS multi-letter words (except I) so TTS reads them as normal words instead of spelling letters
+    s = re.sub(r"\b[A-Z]{2,}\b", lambda m: m.group(0).capitalize(), s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s[:450] or "..."
 
 KOKORO_BIN = Path("/home/oumar/.local/bin/kokoro-tts")
 CHATTERBOX_BIN = Path("/home/oumar/.local/bin/chatterbox-voice")
@@ -74,9 +90,7 @@ class VoiceEngine:
     ) -> Path:
         char = CHARACTERS.get(character_id, CHARACTERS["feathered_armor"])
         vcfg = char["voice"]
-        clean_text = text.strip().replace("*", "").replace("—", "-")[:450]
-        if not clean_text:
-            clean_text = "..."
+        clean_text = normalize_for_tts(text)
 
         ref_clip = self._find_ref_clip(character_id)
         use_chatterbox = (
