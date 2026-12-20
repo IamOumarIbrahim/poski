@@ -19,8 +19,9 @@ def normalize_for_tts(text: str) -> str:
     s = re.sub(r"\bMr\.\s*", "Mister ", s, flags=re.IGNORECASE)
     s = re.sub(r"\bMrs\.\s*", "Missus ", s, flags=re.IGNORECASE)
     s = re.sub(r"\bSt\.\s*", "Saint ", s, flags=re.IGNORECASE)
-    # Remove consonant-heavy interjections that TTS spells out ("H - M - P - H")
-    s = re.sub(r"\b(hmph|mph|tch|pfft|tsk)[.,!?]*\s*", "", s, flags=re.IGNORECASE)
+    # Remove consonant-heavy or vowel-less interjections that TTS spells out ("H-M-P-H", "K-R-R-K", "T-C-H")
+    s = re.sub(r"\b(hmph|mph|tch|pfft|tsk|heh|krrk|kraaaw|grr+|brr+|shh+|ngh|psst)[.,!?]*\s*", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b[bcdfghjklmnpqrstvwxz]{3,}[.,!?]*\s*", "", s, flags=re.IGNORECASE)
     # Lowercase ALL-CAPS multi-letter words (except I) so TTS reads them as normal words instead of spelling letters
     s = re.sub(r"\b[A-Z]{2,}\b", lambda m: m.group(0).capitalize(), s)
     s = re.sub(r"\s+", " ", s).strip()
