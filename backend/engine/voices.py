@@ -97,8 +97,11 @@ class VoiceEngine:
         expression: str = "calm",
         engine: str = "auto",
     ) -> Path:
-        char = CHARACTERS.get(character_id, CHARACTERS["feathered_armor"])
-        vcfg = char["voice"]
+        if character_id == "narrator":
+            vcfg = {"kokoro": "bm_george", "speed": 0.88, "pitch": 0.92, "fx": "cathedral_stone", "exaggeration": 0.45}
+        else:
+            char = CHARACTERS.get(character_id, CHARACTERS["feathered_armor"])
+            vcfg = char["voice"]
         clean_text = normalize_for_tts(text)
 
         ref_clip = self._find_ref_clip(character_id)

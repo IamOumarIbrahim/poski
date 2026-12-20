@@ -123,6 +123,11 @@ var dlg_custom_input: LineEdit
 # Rune Decode & Choreography State
 var _full_text: String = ""
 var _keywords: Array = []
+var _pending_char_id: String = ""
+var _pending_char_name: String = ""
+var _pending_char_expr: String = "calm"
+var _pending_char_text: String = ""
+var _in_narration_beat: bool = false
 var _reveal_progress: float = 0.0
 var _reveal_pause: float = 0.0
 var _last_shown: int = 0
@@ -218,6 +223,7 @@ func _ready() -> void:
 	GameClient.state_updated.connect(_on_state_updated)
 	GameClient.saves_loaded.connect(func(saves: Array) -> void: screen_saves.populate_saves(saves))
 	GameClient.request_failed.connect(_on_request_failed)
+	VoiceClient.voice_finished.connect(_on_voice_finished)
 	GameClient.fetch_catalog()
 
 	show_screen("title")
@@ -328,7 +334,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if map_overlay.visible or rpg_modals.visible:
 			return
 		if kev.keycode == KEY_SPACE:
-			if not _reveal_done:
+			if _in_narration_beat:
+				_begin_character_speech_beat()
+			elif not _reveal_done:
 				_reveal_done = true
 				dlg_text_rtl.text = _format_highlighted_text(_full_text, _keywords)
 				dlg_continue_icon.visible = true
@@ -1128,17 +1136,31 @@ func _on_state_updated(state: Dictionary) -> void:
 	else:
 		dlg_roll_lbl.text = ""
 
-	# Speaker + Punctuation-Aware Rune Decode Reveal + Live Unique Character Voice!
+	# 2-Beat Narrator -> 1st-Person Character Speech!
+	var raw_narration: String = str(node.get("narration", "") if node.get("narration") != null else "").strip_edges()
 	var raw_speech: String = str(node.get("text", ""))
-	dlg_speaker_lbl.text = str(node.get("speaker_name", "morgana")).to_lower()
-	_full_text = raw_speech.to_lower()
+	_pending_char_id = spk_id
+	_pending_char_name = str(node.get("speaker_name", "morgana")).to_lower()
+	_pending_char_expr = expr
+	_pending_char_text = raw_speech
 	_keywords = _as_array(node.get("keywords"))
-	_reveal_progress = 0.0
-	_reveal_pause = 0.0
-	_last_shown = 0
-	_reveal_done = false
-	dlg_continue_icon.visible = false
-	VoiceClient.speak(spk_id, raw_speech, expr)
+
+	if not raw_narration.is_empty():
+		_in_narration_beat = true
+		dlg_speaker_lbl.text = "narrator"
+		dlg_portrait.modulate = Color(0.65, 0.65, 0.72, 1.0)
+		_full_text = raw_narration.to_lower()
+		_reveal_progress = 0.0
+		_reveal_pause = 0.0
+		_last_shown = 0
+		_reveal_done = false
+		dlg_continue_icon.visible = false
+		if VoiceClient.enabled:
+			VoiceClient.speak("narrator", raw_narration, "calm")
+		else:
+			_begin_character_speech_beat()
+	else:
+		_begin_character_speech_beat()
 
 	# Rebuild Choices with Staggered Entrance & Pre-Click Exact % Odds
 	for child in dlg_choices_grid.get_children():
@@ -1285,6 +1307,24 @@ func _make_hud_icon_btn(icon_path: String, tip: String, on_click: Callable) -> B
 		on_click.call()
 	)
 	return b
+
+
+func _begin_character_speech_beat() -> void:
+	_in_narration_beat = false
+	dlg_speaker_lbl.text = _pending_char_name
+	dlg_portrait.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_full_text = _pending_char_text.to_lower()
+	_reveal_progress = 0.0
+	_reveal_pause = 0.0
+	_last_shown = 0
+	_reveal_done = false
+	dlg_continue_icon.visible = false
+	VoiceClient.speak(_pending_char_id, _pending_char_text, _pending_char_expr)
+
+
+func _on_voice_finished(char_id: String) -> void:
+	if _in_narration_beat and char_id == "narrator":
+		_begin_character_speech_beat()
 
 
 func _on_request_failed(msg: String) -> void:

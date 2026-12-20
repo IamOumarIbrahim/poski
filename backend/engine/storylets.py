@@ -28,6 +28,7 @@ STORYLET_TEMPLATES = [
         "archetype": "faction_heist",
         "music": "05_mystery_tension",
         "expression": "doubt",
+        "narration": "Lanternlight flickers across {district_name} as {speaker} steps quietly from an archway to intercept you.",
         "prompt": "Keep your voice down, {mc}. The {rival_faction_name} stashed a sealed ledger here in {district_name} under tonight's {twist_name}. Help me lift it before their patrol loops back, and we split whatever gold is inside.",
         "keywords": ["{rival_faction_name}", "{twist_name}"],
         "choices": [
@@ -41,6 +42,7 @@ STORYLET_TEMPLATES = [
         "archetype": "hollowed_mystery",
         "music": "04_gothic_exploration",
         "expression": "thoughtfulness",
+        "narration": "Pale mist coils through {district_name} where {speaker} kneels beside a fresh rune glowing in the stone.",
         "prompt": "Hold still, {mc}, and look at the stonework beneath your boots. This rune pulses with the exact same taint as the Lake of Sorrows. One careless step under tonight's {twist_name} and the whole ward will snap.",
         "keywords": ["Lake of Sorrows", "{twist_name}"],
         "choices": [
@@ -54,6 +56,7 @@ STORYLET_TEMPLATES = [
         "archetype": "ambush_standoff",
         "music": "06_boss_showdown",
         "expression": "aggression",
+        "narration": "Steel rings out in {district_name} as {speaker} blocks the narrow road ahead, eyes fixed on your satchel.",
         "prompt": "Not another step, {mc}! The {faction_name} has a long memory, and tonight's {twist_name} leaves no witnesses in {district_name}. Hand over your satchel, or let steel settle the debt right here.",
         "keywords": ["{faction_name}", "{twist_name}"],
         "choices": [
@@ -67,6 +70,7 @@ STORYLET_TEMPLATES = [
         "archetype": "camp_banter",
         "music": "03_tavern_camp",
         "expression": "smile",
+        "narration": "For one quiet moment in {district_name}, {speaker} pours two mugs of warm spiced cider beside the fire.",
         "prompt": "Sit by the lantern for a breath, {mc}. Watching {dragon} curl up near the embers almost makes me forget the mist outside. After {memory_hook}, do you truly think Ashenspire can still be saved?",
         "keywords": ["{memory_hook}"],
         "choices": [
@@ -127,6 +131,7 @@ def generate_storylet(state: GameState, rng: random.Random | None = None) -> Dia
     }
 
     text = tmpl["prompt"].format(**fmt)
+    narration = tmpl["narration"].format(**fmt) if tmpl.get("narration") else None
     keywords = [k.format(**fmt) for k in tmpl["keywords"]]
 
     # Companion interjection if player has a recruited ally other than current speaker
@@ -189,6 +194,7 @@ def generate_storylet(state: GameState, rng: random.Random | None = None) -> Dia
         speaker_id=speaker_id,
         speaker_name=speaker["name"],
         expression=tmpl["expression"],
+        narration=narration,
         text=text,
         keywords=keywords,
         companion_interjection=interjection,

@@ -55,6 +55,7 @@ class DialogueNode(BaseModel):
     speaker_id: str = "feathered_armor"
     speaker_name: str = "Morgana"
     expression: str = "calm"
+    narration: str | None = None
     text: str
     keywords: list[str] = Field(default_factory=list)
     companion_interjection: dict[str, str] | None = None
