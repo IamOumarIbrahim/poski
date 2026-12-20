@@ -36,6 +36,7 @@ const MODES := [
 var selected_class_id: String = "oathspeaker"
 var selected_mode: String = "campaign"
 var abilities: Dictionary = {"STR": 10, "DEX": 12, "CON": 13, "INT": 14, "WIS": 12, "CHA": 15}
+var point_budget: int = 80
 
 var _font: Font
 var _tex_loader: Callable
@@ -47,6 +48,24 @@ var _mode_btns: Dictionary = {}
 var _stat_val_lbls: Dictionary = {}
 var _stat_mod_lbls: Dictionary = {}
 var _points_lbl: Label
+
+# Hold-to-repeat state for +/- buttons
+var _hold_stat: String = ""
+var _hold_delta: int = 0
+var _hold_timer: float = 0.0
+var _hold_repeating: bool = false
+
+
+func _process(delta: float) -> void:
+	if _hold_stat.is_empty():
+		return
+	_hold_timer -= delta
+	if _hold_timer <= 0.0:
+		_hold_repeating = true
+		_hold_timer = 0.085
+		var changed: bool = _adjust_stat(_hold_stat, _hold_delta, true)
+		if not changed:
+			_stop_hold()
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -214,11 +233,9 @@ func _build_ui() -> void:
 		minus_btn.ignore_texture_size = true
 		minus_btn.stretch_mode = TextureButton.STRETCH_SCALE
 		minus_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		minus_btn.pressed.connect(func() -> void:
-			AudioManager.play_sfx("click", 0.08)
-			abilities[st] = maxi(6, int(abilities[st]) - 1)
-			_refresh_stats_ui()
-		)
+		minus_btn.button_down.connect(func() -> void: _start_hold(st, -1))
+		minus_btn.button_up.connect(_stop_hold)
+		minus_btn.mouse_exited.connect(_stop_hold)
 		right_panel.add_child(minus_btn)
 
 		var val_lbl := Label.new()
@@ -238,11 +255,9 @@ func _build_ui() -> void:
 		plus_btn.ignore_texture_size = true
 		plus_btn.stretch_mode = TextureButton.STRETCH_SCALE
 		plus_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		plus_btn.pressed.connect(func() -> void:
-			AudioManager.play_sfx("click", 0.08)
-			abilities[st] = mini(18, int(abilities[st]) + 1)
-			_refresh_stats_ui()
-		)
+		plus_btn.button_down.connect(func() -> void: _start_hold(st, 1))
+		plus_btn.button_up.connect(_stop_hold)
+		plus_btn.mouse_exited.connect(_stop_hold)
 		right_panel.add_child(plus_btn)
 
 		var mod_lbl := Label.new()
@@ -259,6 +274,7 @@ func _build_ui() -> void:
 	btn_std.pressed.connect(func() -> void:
 		AudioManager.play_sfx("page", 0.05)
 		abilities = {"STR": 10, "DEX": 12, "CON": 13, "INT": 14, "WIS": 8, "CHA": 15}
+		point_budget = 80
 		_refresh_stats_ui()
 	)
 	right_panel.add_child(btn_std)
@@ -293,11 +309,72 @@ func _build_ui() -> void:
 
 
 func _roll_4d6_local() -> void:
+	var rolled_total: int = 0
 	for st in STATS:
 		var rolls: Array[int] = [randi_range(1, 6), randi_range(1, 6), randi_range(1, 6), randi_range(1, 6)]
 		rolls.sort()
-		abilities[st] = rolls[1] + rolls[2] + rolls[3]
+		var val: int = rolls[1] + rolls[2] + rolls[3]
+		abilities[st] = val
+		rolled_total += val
+	point_budget = maxi(72, rolled_total)
 	_refresh_stats_ui()
+
+
+func _start_hold(st: String, delta_val: int) -> void:
+	_hold_stat = st
+	_hold_delta = delta_val
+	_hold_repeating = false
+	_hold_timer = 0.30
+	var changed: bool = _adjust_stat(st, delta_val, false)
+	if not changed:
+		_stop_hold()
+
+
+func _stop_hold() -> void:
+	_hold_stat = ""
+	_hold_delta = 0
+	_hold_repeating = false
+
+
+func _total_spent() -> int:
+	var total: int = 0
+	for st in STATS:
+		total += int(abilities[st])
+	return total
+
+
+func _adjust_stat(st: String, delta_val: int, is_repeat: bool) -> bool:
+	var cur: int = int(abilities[st])
+	var remaining: int = point_budget - _total_spent()
+	if delta_val > 0:
+		if cur >= 18 or remaining <= 0:
+			_play_limit_feedback(st)
+			return false
+		abilities[st] = cur + 1
+	else:
+		if cur <= 6:
+			_play_limit_feedback(st)
+			return false
+		abilities[st] = cur - 1
+	AudioManager.play_sfx("click", 0.04 if is_repeat else 0.08)
+	_refresh_stats_ui()
+	# If this exact step just exhausted the last point or hit 18/6, play subtle limit cue on arrival
+	if (delta_val > 0 and (int(abilities[st]) >= 18 or (point_budget - _total_spent()) <= 0)) or (delta_val < 0 and int(abilities[st]) <= 6):
+		_play_limit_feedback(st)
+	return true
+
+
+func _play_limit_feedback(st: String) -> void:
+	AudioManager.play_sfx("nat1", 0.03)
+	var lbl: Label = _stat_val_lbls[st]
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.32, 0.30))
+	_points_lbl.add_theme_color_override("font_color", Color(1.0, 0.38, 0.32))
+	var tw := create_tween()
+	tw.tween_interval(0.22)
+	tw.tween_callback(func() -> void:
+		lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
+		_refresh_stats_ui()
+	)
 
 
 func _select_class(cid: String) -> void:
@@ -328,7 +405,9 @@ func _refresh_stats_ui() -> void:
 		var ml: Label = _stat_mod_lbls[st]
 		ml.text = ("+%d" % m) if m >= 0 else str(m)
 		ml.add_theme_color_override("font_color", Color(0.55, 0.92, 0.62) if m >= 0 else Color(0.95, 0.45, 0.45))
-	_points_lbl.text = "ABILITY TOTAL: %d  (D&D 5e Modifiers Active)" % total
+	var remaining: int = point_budget - total
+	_points_lbl.text = "POINTS LEFT: %d  (Total %d / %d)" % [remaining, total, point_budget]
+	_points_lbl.add_theme_color_override("font_color", Color(0.95, 0.52, 0.38) if remaining <= 0 else Color(0.75, 0.84, 0.90))
 
 
 func _add_label(parent: Node, text_val: String, pos: Vector2, sz: int, col: Color) -> Label:
