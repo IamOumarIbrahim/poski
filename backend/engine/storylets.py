@@ -28,7 +28,7 @@ STORYLET_TEMPLATES = [
         "archetype": "faction_heist",
         "music": "05_mystery_tension",
         "expression": "doubt",
-        "narration": "Lanternlight flickers across {district_name} as {speaker} steps quietly from an archway to intercept you.",
+        "narration": "A shadowed figure steps out from a narrow archway, lanternlight catching the edge of a blade.",
         "prompt": "Keep your voice down, {mc}. The {rival_faction_name} stashed a sealed ledger here in {district_name} under tonight's {twist_name}. Help me lift it before their patrol loops back, and we split whatever gold is inside.",
         "keywords": ["{rival_faction_name}", "{twist_name}"],
         "choices": [
@@ -42,7 +42,7 @@ STORYLET_TEMPLATES = [
         "archetype": "hollowed_mystery",
         "music": "04_gothic_exploration",
         "expression": "thoughtfulness",
-        "narration": "Pale mist coils through {district_name} where {speaker} kneels beside a fresh rune glowing in the stone.",
+        "narration": "Cold mist gathers around a fresh rune pulsing faintly in the wet cobblestones.",
         "prompt": "Hold still, {mc}, and look at the stonework beneath your boots. This rune pulses with the exact same taint as the Lake of Sorrows. One careless step under tonight's {twist_name} and the whole ward will snap.",
         "keywords": ["Lake of Sorrows", "{twist_name}"],
         "choices": [
@@ -56,7 +56,7 @@ STORYLET_TEMPLATES = [
         "archetype": "ambush_standoff",
         "music": "06_boss_showdown",
         "expression": "aggression",
-        "narration": "Steel rings out in {district_name} as {speaker} blocks the narrow road ahead, eyes fixed on your satchel.",
+        "narration": "The ring of drawn steel cuts through the night as someone bars the path ahead.",
         "prompt": "Not another step, {mc}! The {faction_name} has a long memory, and tonight's {twist_name} leaves no witnesses in {district_name}. Hand over your satchel, or let steel settle the debt right here.",
         "keywords": ["{faction_name}", "{twist_name}"],
         "choices": [
@@ -70,7 +70,7 @@ STORYLET_TEMPLATES = [
         "archetype": "camp_banter",
         "music": "03_tavern_camp",
         "expression": "smile",
-        "narration": "For one quiet moment in {district_name}, {speaker} pours two mugs of warm spiced cider beside the fire.",
+        "narration": "Warm hearthfire softens the chill outside as two mugs of spiced cider are set upon the oak table.",
         "prompt": "Sit by the lantern for a breath, {mc}. Watching {dragon} curl up near the embers almost makes me forget the mist outside. After {memory_hook}, do you truly think Ashenspire can still be saved?",
         "keywords": ["{memory_hook}"],
         "choices": [

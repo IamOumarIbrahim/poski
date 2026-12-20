@@ -98,7 +98,8 @@ class VoiceEngine:
         engine: str = "auto",
     ) -> Path:
         if character_id == "narrator":
-            vcfg = {"kokoro": "bm_george", "speed": 0.88, "pitch": 0.92, "fx": "cathedral_stone", "exaggeration": 0.45}
+            # Clean, natural, expressive British narrator (NO robotic aecho / pitch-shift!)
+            vcfg = {"kokoro": "bf_emma", "speed": 0.96, "pitch": 1.0, "fx": "warm", "exaggeration": 0.55}
         else:
             char = CHARACTERS.get(character_id, CHARACTERS["feathered_armor"])
             vcfg = char["voice"]
