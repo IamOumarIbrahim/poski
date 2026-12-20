@@ -1148,7 +1148,10 @@ func _on_state_updated(state: Dictionary) -> void:
 	if not raw_narration.is_empty():
 		_in_narration_beat = true
 		dlg_speaker_lbl.text = "narrator"
-		dlg_portrait.modulate = Color(0.65, 0.65, 0.72, 1.0)
+		var nar_tex: Texture2D = _load_tex("res://assets/portraits/narrator/framed/calm.png")
+		if nar_tex != null:
+			dlg_portrait.texture = nar_tex
+		dlg_portrait.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		_full_text = raw_narration.to_lower()
 		_reveal_progress = 0.0
 		_reveal_pause = 0.0
@@ -1312,7 +1315,13 @@ func _make_hud_icon_btn(icon_path: String, tip: String, on_click: Callable) -> B
 func _begin_character_speech_beat() -> void:
 	_in_narration_beat = false
 	dlg_speaker_lbl.text = _pending_char_name
+	var char_tex: Texture2D = _load_tex("res://assets/portraits/%s/framed/%s.png" % [_pending_char_id, _pending_char_expr])
+	if char_tex == null:
+		char_tex = _load_tex("res://assets/portraits/%s/framed/calm.png" % _pending_char_id)
+	if char_tex != null:
+		dlg_portrait.texture = char_tex
 	dlg_portrait.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_animate_portrait(_pending_char_id, _pending_char_expr)
 	_full_text = _pending_char_text.to_lower()
 	_reveal_progress = 0.0
 	_reveal_pause = 0.0
