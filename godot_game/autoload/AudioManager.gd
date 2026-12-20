@@ -30,11 +30,16 @@ var _current_track := ""
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_idx := 0
 var _sfx_cache: Dictionary = {}
-var _music_base_db := -4.0
+var _music_base_db := -12.0
 var _duck_tween: Tween
 
 
 func _ready() -> void:
+	set_bus_volume_pct("Master", 40.0)
+	set_bus_volume_pct("Music", 25.0)
+	set_bus_volume_pct("Voice", 65.0)
+	set_bus_volume_pct("SFX", 35.0)
+
 	_deck_a = AudioStreamPlayer.new()
 	_deck_a.bus = &"Music"
 	add_child(_deck_a)

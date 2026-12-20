@@ -50,10 +50,10 @@ func _build_ui() -> void:
 	panel.add_child(title)
 
 	var buses := [
-		{"bus": "Master", "label": "MASTER VOLUME", "default": 90.0, "y": 118.0},
-		{"bus": "Music",  "label": "MUSIC VOLUME",  "default": 75.0, "y": 212.0},
-		{"bus": "Voice",  "label": "VOICE ACTING",  "default": 95.0, "y": 306.0},
-		{"bus": "SFX",    "label": "SOUND EFFECTS", "default": 85.0, "y": 400.0},
+		{"bus": "Master", "label": "MASTER VOLUME", "default": 40.0, "y": 118.0},
+		{"bus": "Music",  "label": "MUSIC VOLUME",  "default": 25.0, "y": 212.0},
+		{"bus": "Voice",  "label": "VOICE ACTING",  "default": 65.0, "y": 306.0},
+		{"bus": "SFX",    "label": "SOUND EFFECTS", "default": 35.0, "y": 400.0},
 	]
 	for b in buses:
 		_add_gothic_slider(panel, str(b["label"]), str(b["bus"]), float(b["default"]), float(b["y"]))
