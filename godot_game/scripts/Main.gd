@@ -95,6 +95,13 @@ var dlg_text_rtl: RichTextLabel
 var dlg_choices_grid: GridContainer
 var dlg_continue_icon: TextureRect
 var dlg_hud_lbl: Label
+var dlg_hud_name_lbl: Label
+var dlg_hud_lv_lbl: Label
+var dlg_hud_hp_lbl: Label
+var dlg_hud_res_lbl: Label
+var dlg_hud_gold_lbl: Label
+var dlg_hud_day_lbl: Label
+var dlg_hud_day_ico: TextureRect
 var dlg_roll_lbl: Label
 var dlg_boss_bar: Control
 var dlg_boss_name_lbl: Label
@@ -594,58 +601,78 @@ func _build_dialogue_screen() -> void:
 	dlg_atmo.material = dlg_atmo_mat
 	screen_dialogue.add_child(dlg_atmo)
 
-	# Top HUD bar
+	# Top HUD bar (Icon-Driven Dark Gothic Status Bar)
 	var hud_bg := ColorRect.new()
-	hud_bg.color = Color(0.07, 0.08, 0.12, 0.88)
-	hud_bg.size = Vector2(1920, 62)
+	hud_bg.color = Color(0.06, 0.07, 0.10, 0.92)
+	hud_bg.size = Vector2(1920, 66)
 	screen_dialogue.add_child(hud_bg)
 
-	dlg_hud_lbl = Label.new()
-	dlg_hud_lbl.position = Vector2(36, 14)
-	dlg_hud_lbl.size = Vector2(1420, 40)
-	dlg_hud_lbl.add_theme_font_override("font", font_alagard)
-	dlg_hud_lbl.add_theme_font_size_override("font_size", 28)
-	dlg_hud_lbl.add_theme_color_override("font_color", Color(0.91, 0.76, 0.45))
-	screen_dialogue.add_child(dlg_hud_lbl)
+	var hud_line := ColorRect.new()
+	hud_line.color = Color(0.71, 0.55, 0.27, 0.85)
+	hud_line.position = Vector2(0, 64)
+	hud_line.size = Vector2(1920, 2)
+	screen_dialogue.add_child(hud_line)
 
-	var btn_map := _make_pixel_button("[M] MAP", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(114, 44), 18)
-	btn_map.position = Vector2(1070, 9)
-	btn_map.pressed.connect(func() -> void: map_overlay.open_with_state(GameClient.current_state))
-	screen_dialogue.add_child(btn_map)
+	var hud_left := HBoxContainer.new()
+	hud_left.position = Vector2(24, 11)
+	hud_left.size = Vector2(960, 44)
+	hud_left.add_theme_constant_override("separation", 18)
+	screen_dialogue.add_child(hud_left)
 
-	var btn_bag := _make_pixel_button("[I] BAG", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(110, 44), 18)
-	btn_bag.position = Vector2(1192, 9)
-	btn_bag.pressed.connect(func() -> void: rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog))
-	screen_dialogue.add_child(btn_bag)
+	dlg_hud_name_lbl = _make_hud_text("Kaelia", Color(0.96, 0.84, 0.52), 28)
+	hud_left.add_child(dlg_hud_name_lbl)
+	dlg_hud_lbl = dlg_hud_name_lbl # backwards-compatible alias
 
-	var btn_party := _make_pixel_button("[P] PARTY", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(124, 44), 18)
-	btn_party.position = Vector2(1310, 9)
-	btn_party.pressed.connect(func() -> void: rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog))
-	screen_dialogue.add_child(btn_party)
+	dlg_hud_lv_lbl = _add_hud_stat_chip(hud_left, "res://assets/ui/rpg_systems/map_factions/hud_xp_star.png", "1", Color(0.65, 0.86, 1.0), "Level")
+	dlg_hud_hp_lbl = _add_hud_stat_chip(hud_left, "res://assets/ui/rpg_systems/classes_stats/stat_con.png", "24/24", Color(0.98, 0.48, 0.48), "Hit Points")
+	dlg_hud_res_lbl = _add_hud_stat_chip(hud_left, "res://assets/ui/rpg_systems/classes_stats/stat_wis.png", "30/30", Color(0.78, 0.64, 1.0), "Resolve")
+	dlg_hud_gold_lbl = _add_hud_stat_chip(hud_left, "res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png", "40", Color(1.0, 0.86, 0.40), "Gold")
 
-	var btn_quests := _make_pixel_button("[J] QUEST", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(124, 44), 18)
-	btn_quests.position = Vector2(1442, 9)
-	btn_quests.pressed.connect(func() -> void: rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog))
-	screen_dialogue.add_child(btn_quests)
+	var day_chip := HBoxContainer.new()
+	day_chip.add_theme_constant_override("separation", 6)
+	day_chip.tooltip_text = "Current Day"
+	hud_left.add_child(day_chip)
+	dlg_hud_day_ico = TextureRect.new()
+	dlg_hud_day_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dlg_hud_day_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dlg_hud_day_ico.texture = _load_tex("res://assets/ui/rpg_systems/map_factions/hud_day_sun.png")
+	dlg_hud_day_ico.custom_minimum_size = Vector2(38, 38)
+	day_chip.add_child(dlg_hud_day_ico)
+	dlg_hud_day_lbl = _make_hud_text("1", Color(0.95, 0.88, 0.72), 24)
+	day_chip.add_child(dlg_hud_day_lbl)
 
-	var btn_replay := _make_pixel_button("[R] VOICE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(114, 44), 18)
-	btn_replay.position = Vector2(1574, 9)
+	# Right-Side Icon-First HUD Buttons
+	var hud_right := HBoxContainer.new()
+	hud_right.position = Vector2(1150, 9)
+	hud_right.size = Vector2(746, 48)
+	hud_right.alignment = BoxContainer.ALIGNMENT_END
+	hud_right.add_theme_constant_override("separation", 10)
+	screen_dialogue.add_child(hud_right)
+
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_world_map.png", "M", "World Map [M]", func() -> void: map_overlay.open_with_state(GameClient.current_state)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/controls/icons/icon_inventory.png", "I", "Inventory [I]", func() -> void: rpg_modals.open_tab("inventory", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_party_camp.png", "P", "Party & Factions [P]", func() -> void: rpg_modals.open_tab("party", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_quest_new.png", "J", "Quests [J]", func() -> void: rpg_modals.open_tab("quests", GameClient.current_state, GameClient.catalog)))
+	hud_right.add_child(_make_hud_icon_btn("res://assets/ui/icons_extra/utility/icon_dialogue_log.png", "L", "Chronicle Log [L]", func() -> void: rpg_modals.open_tab("log", GameClient.current_state, GameClient.catalog)))
+
+	var btn_replay := _make_pixel_button("R", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(56, 46), 20)
+	btn_replay.tooltip_text = "Replay Character Voice [R]"
 	btn_replay.pressed.connect(func() -> void: VoiceClient.replay_last())
-	screen_dialogue.add_child(btn_replay)
+	hud_right.add_child(btn_replay)
 
-	var btn_cfg := _make_pixel_button("OPT", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(88, 44), 18)
-	btn_cfg.position = Vector2(1696, 9)
+	var btn_cfg := _make_pixel_button("OPT", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(78, 46), 18)
+	btn_cfg.tooltip_text = "Settings [Esc]"
 	btn_cfg.pressed.connect(func() -> void: settings_overlay.visible = not settings_overlay.visible)
-	screen_dialogue.add_child(btn_cfg)
+	hud_right.add_child(btn_cfg)
 
-	var btn_menu := _make_pixel_button("TITLE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(110, 44), 18)
-	btn_menu.position = Vector2(1792, 9)
+	var btn_menu := _make_pixel_button("TITLE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(96, 46), 18)
+	btn_menu.tooltip_text = "Return to Title Screen"
 	btn_menu.pressed.connect(func() -> void:
 		VoiceClient.stop()
 		show_screen("title")
 		AudioManager.play_music("01_starting_screen", 1.2)
 	)
-	screen_dialogue.add_child(btn_menu)
+	hud_right.add_child(btn_menu)
 
 	# Boss Dialogue Duel Resolve Bar (hidden unless boss_duel active)
 	dlg_boss_bar = Control.new()
@@ -946,14 +973,14 @@ func _on_state_updated(state: Dictionary) -> void:
 
 	var player: Dictionary = state.get("player", {})
 	_emit_delta_toasts(state)
-	dlg_hud_lbl.text = "%s Lv.%d | HP %d/%d | Res %d/%d | %dg | Day %d" % [
-		str(player.get("name", "Kaelia")),
-		int(player.get("level", 1)),
-		int(player.get("hp", 24)), int(player.get("hp_max", 24)),
-		int(player.get("resolve", 30)), int(player.get("resolve_max", 30)),
-		int(player.get("gold", 0)),
-		int(state.get("day", 1)),
-	]
+	dlg_hud_name_lbl.text = str(player.get("name", "Kaelia"))
+	dlg_hud_lv_lbl.text = str(int(player.get("level", 1)))
+	dlg_hud_hp_lbl.text = "%d/%d" % [int(player.get("hp", 24)), int(player.get("hp_max", 24))]
+	dlg_hud_res_lbl.text = "%d/%d" % [int(player.get("resolve", 30)), int(player.get("resolve_max", 30))]
+	dlg_hud_gold_lbl.text = str(int(player.get("gold", 0)))
+	dlg_hud_day_lbl.text = str(int(state.get("day", 1)))
+	var is_night: bool = bool(state.get("is_night", false))
+	dlg_hud_day_ico.texture = _load_tex("res://assets/ui/rpg_systems/map_factions/%s.png" % ("hud_night_moon" if is_night else "hud_day_sun"))
 
 	# Background, District Reverb Zone & Music
 	var bg_rel: String = str(node.get("background", "backgrounds/1080p/02_hearth_tavern.png"))
@@ -1060,6 +1087,61 @@ func _on_state_updated(state: Dictionary) -> void:
 			GameClient.make_choice(save_id, cid)
 		)
 		dlg_choices_grid.add_child(btn)
+
+
+func _make_hud_text(txt: String, col: Color, sz: int) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", font_alagard)
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	return l
+
+
+func _add_hud_stat_chip(parent: HBoxContainer, icon_path: String, init_val: String, col: Color, tip: String) -> Label:
+	var chip := HBoxContainer.new()
+	chip.add_theme_constant_override("separation", 6)
+	chip.tooltip_text = tip
+	parent.add_child(chip)
+	var ico := TextureRect.new()
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.texture = _load_tex(icon_path)
+	ico.custom_minimum_size = Vector2(38, 38)
+	chip.add_child(ico)
+	var val_lbl := _make_hud_text(init_val, col, 24)
+	chip.add_child(val_lbl)
+	return val_lbl
+
+
+func _make_hud_icon_btn(icon_path: String, key_hint: String, tip: String, on_click: Callable) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(74, 46)
+	b.tooltip_text = tip
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var hb := HBoxContainer.new()
+	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 5)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(hb)
+	var ico := TextureRect.new()
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.texture = _load_tex(icon_path)
+	ico.custom_minimum_size = Vector2(34, 34)
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(ico)
+	var kl := _make_hud_text(key_hint, Color(0.95, 0.85, 0.58), 18)
+	kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(kl)
+	b.mouse_entered.connect(func() -> void: AudioManager.play_sfx("hover", 0.06))
+	b.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click", 0.05)
+		on_click.call()
+	)
+	return b
 
 
 func _on_request_failed(msg: String) -> void:
