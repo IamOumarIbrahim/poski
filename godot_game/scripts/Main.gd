@@ -16,6 +16,7 @@ const RuneShimmerEffect := preload("res://scripts/RuneShimmerEffect.gd")
 const WorldMapOverlay := preload("res://scripts/WorldMapOverlay.gd")
 const RpgModalsOverlay := preload("res://scripts/RpgModalsOverlay.gd")
 const SettingsOverlay := preload("res://scripts/SettingsOverlay.gd")
+const CutscenePlayerOverlay := preload("res://scripts/CutscenePlayerOverlay.gd")
 const WIPE_SHADER_PATH := "res://shaders/gothic_wipe.gdshader"
 
 const PARTICLE_THEMES := {
@@ -72,6 +73,8 @@ var dice_overlay: DiceRollOverlay
 var map_overlay: WorldMapOverlay
 var rpg_modals: RpgModalsOverlay
 var settings_overlay: SettingsOverlay
+var cutscene_overlay: CutscenePlayerOverlay
+var _pending_chronicle_args: Array = []
 var wipe_rect: ColorRect
 var wipe_mat: ShaderMaterial
 var _toast_box: VBoxContainer
@@ -186,6 +189,11 @@ func _ready() -> void:
 		dlg_portrait_mat.set_shader_parameter("enabled", on)
 	)
 	add_child(settings_overlay)
+
+	cutscene_overlay = CutscenePlayerOverlay.new()
+	cutscene_overlay.setup(font_alagard, Callable(self, "_load_tex"))
+	cutscene_overlay.cutscene_finished.connect(_on_prologue_cutscene_done)
+	add_child(cutscene_overlay)
 
 	# Staggered Floating Affinity / Faction / Gold Toasts
 	_toast_box = VBoxContainer.new()
@@ -882,7 +890,23 @@ func show_screen(screen_name: String) -> void:
 
 
 func _on_creator_chronicle(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
-	_start_with_loading(player_name, dragon_name, class_id, mode, abilities)
+	_pending_chronicle_args = [player_name, dragon_name, class_id, mode, abilities]
+	if mode == "campaign":
+		show_screen("cutscene")
+		cutscene_overlay.play_prologue()
+	else:
+		_start_with_loading(player_name, dragon_name, class_id, mode, abilities)
+
+
+func _on_prologue_cutscene_done() -> void:
+	if _pending_chronicle_args.size() == 5:
+		_start_with_loading(
+			str(_pending_chronicle_args[0]),
+			str(_pending_chronicle_args[1]),
+			str(_pending_chronicle_args[2]),
+			str(_pending_chronicle_args[3]),
+			_pending_chronicle_args[4]
+		)
 
 
 func _start_with_loading(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
