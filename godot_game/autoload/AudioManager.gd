@@ -13,14 +13,14 @@ const MUSIC_PATHS := {
 }
 
 const SFX_PATHS := {
-	"click":    "res://assets/audio/sfx/rpg_sound_pack/interface/interface1.wav",
-	"hover":    "res://assets/audio/sfx/rpg_sound_pack/interface/interface2.wav",
-	"page":     "res://assets/audio/sfx/rpg_sound_pack/inventory/cloth.wav",
-	"coin":     "res://assets/audio/sfx/rpg_sound_pack/inventory/coin.wav",
-	"dice":     "res://assets/audio/sfx/rpg_sound_pack/inventory/wood-small.wav",
-	"nat20":    "res://assets/audio/sfx/rpg_sound_pack/spell/spell.wav",
-	"nat1":     "res://assets/audio/sfx/rpg_sound_pack/battle/swing.wav",
-	"potion":   "res://assets/audio/sfx/rpg_sound_pack/inventory/bottle.wav",
+	"click":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/interface/interface1.wav",
+	"hover":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/interface/interface2.wav",
+	"page":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/cloth.wav",
+	"coin":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/coin.wav",
+	"dice":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/wood-small.wav",
+	"nat20":    "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/spell/spell.wav",
+	"nat1":     "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/battle/swing.wav",
+	"potion":   "res://assets/audio/sfx/rpg_sound_pack/RPG Sound Pack/inventory/bottle.wav",
 }
 
 var _deck_a: AudioStreamPlayer

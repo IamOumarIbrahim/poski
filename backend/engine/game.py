@@ -121,6 +121,9 @@ class PoskiGameEngine:
                     q["status"] = "done"
         if effects.get("boss_clear"):
             state.active_boss = None
+        if "boss_dmg" in effects and state.active_boss is not None and succeeded:
+            state.active_boss.resolve = max(0, state.active_boss.resolve - int(effects["boss_dmg"]))
+            state.active_boss.round_num += 1
         if effects.get("advance_day"):
             state.day += 1
             state.is_night = not state.is_night
@@ -137,7 +140,7 @@ class PoskiGameEngine:
             raise KeyError(f"Save not found: {save_id}")
 
         # Custom free-text AI DM prompt support!
-        if choice_id == "__CUSTOM_ACTION__" and custom_input:
+        if choice_id in ("__CUSTOM_ACTION__", "custom") and custom_input:
             state.history.append({"speaker": state.player.name, "text": custom_input.strip()})
             state.last_roll = None
             next_node = generate_ai_dm_node(state, custom_input.strip())
@@ -175,7 +178,10 @@ class PoskiGameEngine:
 
         self._apply_effects(state, choice.effects, succeeded)
 
-        target = choice.next_node if succeeded else (choice.fail_node or choice.next_node)
+        if state.last_roll and state.last_roll.nat20 and choice.crit_node:
+            target = choice.crit_node
+        else:
+            target = choice.next_node if succeeded else (choice.fail_node or choice.next_node)
         if target == "__ENTER_INFINITE__":
             state.mode = "infinite"
             next_node = generate_storylet(state, rng=rng)
@@ -205,12 +211,16 @@ class PoskiGameEngine:
         if district_id not in DISTRICTS:
             raise ValueError(f"Unknown district: {district_id}")
 
+        if state.mode == "campaign" and state.current_node_id and not state.current_node_id.startswith("storylet_"):
+            state.flags["campaign_checkpoint"] = state.current_node_id
         state.current_district = district_id
         if mode in ("campaign", "infinite", "ai_dm"):
             state.mode = mode  # type: ignore[assignment]
         state.last_roll = None
 
-        if state.mode == "ai_dm":
+        if mode == "campaign" and state.flags.get("campaign_checkpoint"):
+            next_node = get_campaign_node(str(state.flags["campaign_checkpoint"]), state)
+        elif state.mode == "ai_dm":
             next_node = generate_ai_dm_node(state, f"Travel to {DISTRICTS[district_id]['name']}")
         else:
             next_node = generate_storylet(state)

@@ -10,6 +10,11 @@ signal voice_finished(character_id: String)
 const VOICE_ENDPOINT := "http://127.0.0.1:8765/api/voice/synthesize"
 
 var enabled := true
+var voice_amplitude: float = 0.0
+var _voice_bus_idx: int = -1
+var _last_char := ""
+var _last_text := ""
+var _last_expr := "calm"
 var _http: HTTPRequest
 var _player: AudioStreamPlayer
 var _current_char := ""
@@ -27,6 +32,20 @@ func _ready() -> void:
 	_player.bus = &"Voice"
 	add_child(_player)
 	_player.finished.connect(_on_playback_finished)
+	_voice_bus_idx = AudioServer.get_bus_index(&"Voice")
+
+
+func _process(delta: float) -> void:
+	if _player != null and _player.playing and _voice_bus_idx >= 0:
+		var db: float = maxf(
+			AudioServer.get_bus_peak_volume_left_db(_voice_bus_idx, 0),
+			AudioServer.get_bus_peak_volume_right_db(_voice_bus_idx, 0)
+		)
+		var target: float = clampf((db + 42.0) / 34.0, 0.0, 1.0)
+		var rate: float = 22.0 if target > voice_amplitude else 10.0
+		voice_amplitude = lerpf(voice_amplitude, target, clampf(delta * rate, 0.0, 1.0))
+	else:
+		voice_amplitude = lerpf(voice_amplitude, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 
 
 func speak(character_id: String, text: String, expression: String = "calm") -> void:
@@ -36,6 +55,9 @@ func speak(character_id: String, text: String, expression: String = "calm") -> v
 	_req_seq += 1
 	_active_seq = _req_seq
 	_current_char = character_id
+	_last_char = character_id
+	_last_text = text
+	_last_expr = expression
 
 	var body := JSON.stringify({
 		"character_id": character_id,
@@ -47,6 +69,11 @@ func speak(character_id: String, text: String, expression: String = "calm") -> v
 	var err := _http.request(VOICE_ENDPOINT, headers, HTTPClient.METHOD_POST, body)
 	if err != OK:
 		AudioManager.duck_music(false)
+
+
+func replay_last() -> void:
+	if not _last_text.is_empty():
+		speak(_last_char, _last_text, _last_expr)
 
 
 func stop() -> void:

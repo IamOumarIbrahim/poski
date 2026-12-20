@@ -1,10 +1,18 @@
 extends Control
 
 ## POSKI — Native Godot 4.8 Dark Gothic Pixel-Art 3-Layer Infinite D&D Dialogue RPG.
-## Built iteratively: Iteration 2 (Lean Bootable Core: Starting Screen -> HD Loading -> Living Portrait Dialogue + Rune Decode + Voice + Music).
+## Iteration 3: Character Creator, Save Slots CRUD, 3-Phase d20 Roll + Screen Shake,
+## Boss Resolve Duel Bar, Companion Interjections, Lore Keyword Popovers, Pre-click % Odds,
+## Voice-Synced Living Portrait + 5-Bar Equalizer, Atmospheric Embers, Free-Text AI DM Bar.
 
 const ALAGARD_PATH := "res://assets/fonts/alagard/alagard.ttf"
 const LIVING_SHADER_PATH := "res://shaders/living_portrait.gdshader"
+const ATMO_SHADER_PATH := "res://shaders/atmosphere_overlay.gdshader"
+
+const CharacterCreatorOverlay := preload("res://scripts/CharacterCreatorOverlay.gd")
+const SaveSlotsOverlay := preload("res://scripts/SaveSlotsOverlay.gd")
+const DiceRollOverlay := preload("res://scripts/DiceRollOverlay.gd")
+const RuneShimmerEffect := preload("res://scripts/RuneShimmerEffect.gd")
 
 const PARTICLE_THEMES := {
 	"amber":   Color(1.0, 0.75, 0.30),
@@ -15,22 +23,44 @@ const PARTICLE_THEMES := {
 }
 
 const LOADING_SCREENS := [
-	{"file": "res://assets/poski_loading_screen.png",   "tip": "Dr. Voss's lightning coils stabilize Hollowed minds - listen before striking."},
+	{"file": "res://assets/poski_loading_screen.png",   "tip": "Tavern folk swear Dr. Voss's spire screams at midnight - yet no body has left her street in a year."},
 	{"file": "res://assets/poski_loading_screen_2.png", "tip": "Jinn still wears a torn scrap of his old green scarecrow tunic."},
 	{"file": "res://assets/poski_loading_screen_3.png", "tip": "Empress Python and Dr. Fletch were once Master Tori's top rival students."},
 	{"file": "res://assets/poski_loading_screen_4.png", "tip": "Recruited allies grant Advantage during Empress Camille's final showdown."},
 ]
 
+const LORE_GLOSSARY := {
+	"LAKE OF SORROWS": "A cursed black-mirror lake beneath Ashenspire whose mist hollows the memory of anyone who drinks or breathes too deeply.",
+	"HOLLOWING": "An alchemical affliction that drains oaths and memories, leaving victims as obedient husks of the Crimson Court.",
+	"CRIMSON COURT": "Empress Camille's aristocratic coven of blood-wardens ruling the Obsidian Palace.",
+	"ARCANE ACADEMY": "Master Tori's tower of sigil-scholars, fractured since Empress Python and Dr. Fletch's rivalry turned lethal.",
+	"EMPRESS CAMILLE": "Sovereign of the Crimson Court who seeks to crown the Lake of Sorrows under a permanent Blood Eclipse.",
+	"DR. VOSS": "Brilliant and ruthless plague-alchemist whose lightning coils can either cure or weaponize the Hollowing.",
+	"JINN": "The Oathbreaker - once a guardian of the Cornfield, bound by a broken vow to Fiddlestik.",
+}
+
+const SKILL_TO_ABILITY := {
+	"persuasion": "CHA", "deception": "CHA", "intimidation": "CHA",
+	"arcana": "INT", "investigation": "INT",
+	"insight": "WIS", "perception": "WIS", "survival": "WIS",
+	"stealth": "DEX", "sleight_of_hand": "DEX",
+	"athletics": "STR",
+}
+
 const RUNE_GLYPHS := "*+#~^%?!"
 
 var font_alagard: FontFile
 var living_shader: Shader
+var atmo_shader: Shader
 var _tex_cache: Dictionary = {}
 
-# Screens
+# Screens & Overlays
 var screen_title: Control
 var screen_loading: Control
 var screen_dialogue: Control
+var screen_creator: CharacterCreatorOverlay
+var screen_saves: SaveSlotsOverlay
+var dice_overlay: DiceRollOverlay
 
 # Loading UI
 var loading_bg: TextureRect
@@ -39,34 +69,74 @@ var loading_tip_lbl: Label
 
 # Dialogue UI
 var dlg_bg: TextureRect
+var dlg_atmo: ColorRect
+var dlg_atmo_mat: ShaderMaterial
 var dlg_portrait: TextureRect
 var dlg_portrait_mat: ShaderMaterial
+var dlg_box_holder: Control
 var dlg_speaker_lbl: Label
+var dlg_voice_bars: Array[ColorRect] = []
 var dlg_text_rtl: RichTextLabel
 var dlg_choices_grid: GridContainer
 var dlg_continue_icon: TextureRect
 var dlg_hud_lbl: Label
 var dlg_roll_lbl: Label
+var dlg_boss_bar: Control
+var dlg_boss_name_lbl: Label
+var dlg_boss_fill_clip: Control
+var dlg_interject_card: Panel
+var dlg_interject_portrait: TextureRect
+var dlg_interject_lbl: Label
+var dlg_lore_popup: Panel
+var dlg_lore_title: Label
+var dlg_lore_body: Label
+var dlg_custom_input: LineEdit
 
-# Rune Decode State
-var _full_text := ""
+# Rune Decode & Choreography State
+var _full_text: String = ""
 var _keywords: Array = []
-var _reveal_progress := 0.0
-var _reveal_done := true
-var _reveal_speed := 36.0 # chars/sec
+var _reveal_progress: float = 0.0
+var _reveal_pause: float = 0.0
+var _last_shown: int = 0
+var _reveal_done: bool = true
+var _reveal_speed: float = 40.0
+var _last_speaker_id: String = ""
+var _last_expression: String = ""
+var _portrait_tween: Tween
 
-var current_screen := "title"
+var current_screen: String = "title"
 
 
 func _ready() -> void:
 	font_alagard = _load_font(ALAGARD_PATH)
 	living_shader = load(LIVING_SHADER_PATH)
+	atmo_shader = load(ATMO_SHADER_PATH)
 
 	_build_title_screen()
 	_build_loading_screen()
 	_build_dialogue_screen()
 
+	screen_creator = CharacterCreatorOverlay.new()
+	screen_creator.setup(font_alagard, Callable(self, "_load_tex"))
+	screen_creator.back_requested.connect(func() -> void: show_screen("title"))
+	screen_creator.chronicle_requested.connect(_on_creator_chronicle)
+	add_child(screen_creator)
+
+	screen_saves = SaveSlotsOverlay.new()
+	screen_saves.setup(font_alagard, Callable(self, "_load_tex"))
+	screen_saves.back_requested.connect(func() -> void: show_screen("title"))
+	screen_saves.new_chronicle_requested.connect(func() -> void: show_screen("creator"))
+	screen_saves.load_requested.connect(func(sid: String) -> void: GameClient.load_save(sid))
+	screen_saves.delete_requested.connect(func(sid: String) -> void: GameClient.delete_save(sid))
+	add_child(screen_saves)
+
+	dice_overlay = DiceRollOverlay.new()
+	dice_overlay.setup(font_alagard, Callable(self, "_load_tex"))
+	dice_overlay.shake_requested.connect(_shake_dialogue)
+	add_child(dice_overlay)
+
 	GameClient.state_updated.connect(_on_state_updated)
+	GameClient.saves_loaded.connect(func(saves: Array) -> void: screen_saves.populate_saves(saves))
 	GameClient.request_failed.connect(_on_request_failed)
 	GameClient.fetch_catalog()
 
@@ -75,19 +145,63 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if current_screen == "dialogue" and not _reveal_done:
+	if current_screen != "dialogue":
+		return
+
+	# Live Voice-Synced Living Portrait + 5-Bar Equalizer
+	var vamp: float = VoiceClient.voice_amplitude
+	dlg_portrait_mat.set_shader_parameter("voice_amp", vamp)
+	var t_ms: float = float(Time.get_ticks_msec()) * 0.001
+	for i in range(dlg_voice_bars.size()):
+		var bar: ColorRect = dlg_voice_bars[i]
+		if vamp > 0.02:
+			var h: float = roundf(clampf(4.0 + 18.0 * vamp * (0.65 + 0.35 * sin(t_ms * 14.0 + float(i) * 1.3)), 4.0, 22.0))
+			bar.size.y = h
+			bar.position.y = 33.0 - h * 0.5
+			bar.modulate.a = 0.95
+		else:
+			bar.size.y = 3.0
+			bar.position.y = 31.5
+			bar.modulate.a = 0.22
+
+	# Subtle Background Mouse Parallax + Ken Burns Drift
+	var mp: Vector2 = get_viewport().get_mouse_position()
+	var nx: float = clampf((mp.x / 1920.0) - 0.5, -0.5, 0.5)
+	var ny: float = clampf((mp.y / 1080.0) - 0.5, -0.5, 0.5)
+	var drift := Vector2(sin(t_ms * 0.35) * 6.0, cos(t_ms * 0.27) * 4.0)
+	var target_pos := Vector2(-nx * 18.0, -ny * 10.0) + drift
+	dlg_bg.position = dlg_bg.position.lerp(target_pos, clampf(delta * 3.5, 0.0, 1.0))
+
+	# Pixel-Quantized Continue Diamond Bob
+	if dlg_continue_icon.visible:
+		dlg_continue_icon.position.y = 224.0 + roundf(sin(t_ms * 5.0) * 4.0)
+
+	# Punctuation-Aware Rune Decode Reveal
+	if not _reveal_done:
+		if _reveal_pause > 0.0:
+			_reveal_pause -= delta
+			return
 		_reveal_progress += delta * _reveal_speed
-		var shown := int(floor(_reveal_progress))
+		var shown: int = int(floor(_reveal_progress))
 		if shown >= _full_text.length():
 			_reveal_done = true
 			dlg_text_rtl.text = _format_highlighted_text(_full_text, _keywords)
 			dlg_continue_icon.visible = true
 		else:
+			if shown > _last_shown and shown <= _full_text.length():
+				var ch: String = _full_text.substr(shown - 1, 1)
+				if ch == "." or ch == "!" or ch == "?":
+					_reveal_pause = 0.14
+				elif ch == "," or ch == ":" or ch == ";":
+					_reveal_pause = 0.065
+				_last_shown = shown
 			dlg_text_rtl.text = format_rune_decode(_full_text, shown)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if current_screen != "dialogue":
+		return
+	if dlg_custom_input != null and dlg_custom_input.has_focus():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kev := event as InputEventKey
@@ -96,6 +210,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reveal_done = true
 				dlg_text_rtl.text = _format_highlighted_text(_full_text, _keywords)
 				dlg_continue_icon.visible = true
+		elif kev.keycode == KEY_R:
+			VoiceClient.replay_last()
+		elif kev.keycode == KEY_ESCAPE:
+			dlg_lore_popup.visible = false
 		elif kev.keycode >= KEY_1 and kev.keycode <= KEY_4:
 			var idx: int = int(kev.keycode) - int(KEY_1)
 			if idx < dlg_choices_grid.get_child_count():
@@ -105,31 +223,41 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 static func format_rune_decode(full_text: String, revealed_count: int) -> String:
-	var n := clampi(revealed_count, 0, full_text.length())
-	var out := full_text.substr(0, n)
-	# Flash 2 arcane rune glyphs on the leading edge of the text!
-	var edge := mini(2, full_text.length() - n)
+	var n: int = clampi(revealed_count, 0, full_text.length())
+	var out: String = full_text.substr(0, n)
+	var edge: int = mini(2, full_text.length() - n)
 	for i in range(edge):
-		var ch := full_text.substr(n + i, 1)
+		var ch: String = full_text.substr(n + i, 1)
 		if ch == " " or ch == "\n":
 			out += ch
 		else:
-			var g_idx := (n + i * 3 + int(Time.get_ticks_msec() / 55)) % RUNE_GLYPHS.length()
+			var g_idx: int = (n + i * 3 + int(Time.get_ticks_msec() / 55)) % RUNE_GLYPHS.length()
 			out += "[color=#3c7a89]" + RUNE_GLYPHS.substr(g_idx, 1) + "[/color]"
 	return out
 
 
 func _format_highlighted_text(raw: String, keywords: Array) -> String:
-	var res := raw
+	var res: String = raw
 	for kw in keywords:
-		var s := str(kw)
+		var s: String = str(kw)
 		if not s.is_empty() and res.find(s) != -1:
-			res = res.replace(s, "[color=#9e1e20][b]" + s + "[/b][/color]")
+			res = res.replace(s, "[url=%s][rune][b]%s[/b][/rune][/url]" % [s, s])
 	return res
 
 
+static func compute_skill_odds_pct(player: Dictionary, skill_name: String, dc_val: int) -> int:
+	var abil_key: String = str(SKILL_TO_ABILITY.get(skill_name.to_lower(), "CHA"))
+	var abilities: Dictionary = player.get("abilities", {})
+	var score: int = int(abilities.get(abil_key, 12))
+	var abil_mod: int = int(floor(float(score - 10) / 2.0))
+	var prof: int = 2
+	var needed: int = dc_val - (abil_mod + prof)
+	var wins: int = clampi(21 - needed, 1, 19) # Nat 20 always succeeds, Nat 1 fails
+	return int(roundf(float(wins) / 20.0 * 100.0))
+
+
 func _load_font(res_path: String) -> FontFile:
-	var abs_p := ProjectSettings.globalize_path(res_path)
+	var abs_p: String = ProjectSettings.globalize_path(res_path)
 	var f := FontFile.new()
 	if FileAccess.file_exists(abs_p):
 		f.load_dynamic_font(abs_p)
@@ -139,7 +267,7 @@ func _load_font(res_path: String) -> FontFile:
 func _load_tex(res_path: String) -> Texture2D:
 	if _tex_cache.has(res_path):
 		return _tex_cache[res_path]
-	var abs_p := ProjectSettings.globalize_path(res_path)
+	var abs_p: String = ProjectSettings.globalize_path(res_path)
 	if not FileAccess.file_exists(abs_p):
 		return null
 	var img := Image.load_from_file(abs_p)
@@ -153,6 +281,7 @@ func _load_tex(res_path: String) -> Texture2D:
 func _make_pixel_button(label_text: String, normal_tex_path: String, hover_tex_path: String, min_size: Vector2, font_size: int = 26) -> TextureButton:
 	var btn := TextureButton.new()
 	btn.custom_minimum_size = min_size
+	btn.pivot_offset = min_size * 0.5
 	btn.ignore_texture_size = true
 	btn.stretch_mode = TextureButton.STRETCH_SCALE
 	btn.texture_normal = _load_tex(normal_tex_path)
@@ -174,12 +303,26 @@ func _make_pixel_button(label_text: String, normal_tex_path: String, hover_tex_p
 	btn.mouse_entered.connect(func() -> void:
 		AudioManager.play_sfx("hover", 0.06)
 		lbl.add_theme_color_override("font_color", Color(0.18, 0.11, 0.05))
+		var tw := btn.create_tween().set_parallel(true)
+		tw.tween_property(btn, "scale", Vector2(1.03, 1.03), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "modulate", Color(1.08, 1.04, 0.96), 0.09)
 	)
 	btn.mouse_exited.connect(func() -> void:
 		lbl.add_theme_color_override("font_color", Color(0.92, 0.86, 0.74))
+		var tw := btn.create_tween().set_parallel(true)
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "modulate", Color.WHITE, 0.11)
+	)
+	btn.button_down.connect(func() -> void:
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(0.97, 0.95), 0.045)
+	)
+	btn.button_up.connect(func() -> void:
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(1.03, 1.03), 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	)
 	btn.pressed.connect(func() -> void:
-		AudioManager.play_sfx("click", 0.04)
+		AudioManager.play_sfx("click", 0.05)
 	)
 	return btn
 
@@ -190,28 +333,45 @@ func _build_title_screen() -> void:
 	add_child(screen_title)
 
 	var bg := TextureRect.new()
+	bg.texture = _load_tex("res://assets/poski_starting_screen.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.texture = _load_tex("res://assets/poski_starting_screen.png")
 	screen_title.add_child(bg)
 
-	var menu_box := VBoxContainer.new()
-	menu_box.position = Vector2(820, 560)
-	menu_box.add_theme_constant_override("separation", 18)
-	screen_title.add_child(menu_box)
+	var title_atmo := ColorRect.new()
+	title_atmo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tam := ShaderMaterial.new()
+	tam.shader = atmo_shader
+	tam.set_shader_parameter("vignette_strength", 0.42)
+	title_atmo.material = tam
+	screen_title.add_child(title_atmo)
 
-	var btn_camp := _make_pixel_button("NEW CAMPAIGN", "res://assets/ui/buttons/btn_dark_md_menu_260x64.png", "res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png", Vector2(320, 74), 28)
-	btn_camp.pressed.connect(func() -> void: _start_with_loading("campaign"))
-	menu_box.add_child(btn_camp)
+	var vbox := VBoxContainer.new()
+	vbox.position = Vector2(750, 560)
+	vbox.size = Vector2(420, 380)
+	vbox.add_theme_constant_override("separation", 18)
+	screen_title.add_child(vbox)
 
-	var btn_inf := _make_pixel_button("INFINITE MODE", "res://assets/ui/buttons/btn_dark_md_menu_260x64.png", "res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png", Vector2(320, 74), 28)
-	btn_inf.pressed.connect(func() -> void: _start_with_loading("infinite"))
-	menu_box.add_child(btn_inf)
+	var btn_new := _make_pixel_button("NEW CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 30)
+	btn_new.pressed.connect(func() -> void: show_screen("creator"))
+	vbox.add_child(btn_new)
 
-	var btn_quit := _make_pixel_button("QUIT", "res://assets/ui/buttons/btn_dark_md_menu_260x64.png", "res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png", Vector2(320, 74), 28)
+	var btn_cont := _make_pixel_button("CONTINUE CHRONICLE", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
+	btn_cont.pressed.connect(func() -> void:
+		show_screen("saves")
+		GameClient.fetch_saves()
+	)
+	vbox.add_child(btn_cont)
+
+	var btn_inf := _make_pixel_button("INFINITE SANDBOX", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
+	btn_inf.pressed.connect(func() -> void: _start_with_loading("Kaelia", "Cinder", "oathspeaker", "infinite", {}))
+	vbox.add_child(btn_inf)
+
+	var btn_quit := _make_pixel_button("QUIT", "res://assets/ui/buttons/btn_dark_lg_420x68.png", "res://assets/ui/buttons/btn_light_gold_lg_420x68.png", Vector2(420, 68), 28)
 	btn_quit.pressed.connect(func() -> void: get_tree().quit())
-	menu_box.add_child(btn_quit)
+	vbox.add_child(btn_quit)
 
 
 func _build_loading_screen() -> void:
@@ -225,23 +385,24 @@ func _build_loading_screen() -> void:
 	loading_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	screen_loading.add_child(loading_bg)
 
-	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.06, 0.09, 0.72)
-	shade.position = Vector2(0, 910)
-	shade.size = Vector2(1920, 170)
-	screen_loading.add_child(shade)
+	var scrim := ColorRect.new()
+	scrim.color = Color(0.05, 0.05, 0.08, 0.72)
+	scrim.position = Vector2(0, 860)
+	scrim.size = Vector2(1920, 220)
+	screen_loading.add_child(scrim)
 
 	loading_tip_lbl = Label.new()
-	loading_tip_lbl.position = Vector2(60, 960)
-	loading_tip_lbl.size = Vector2(1260, 70)
+	loading_tip_lbl.position = Vector2(160, 882)
+	loading_tip_lbl.size = Vector2(1600, 50)
+	loading_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	loading_tip_lbl.add_theme_font_override("font", font_alagard)
-	loading_tip_lbl.add_theme_font_size_override("font_size", 28)
-	loading_tip_lbl.add_theme_color_override("font_color", Color(0.92, 0.85, 0.70))
+	loading_tip_lbl.add_theme_font_size_override("font_size", 30)
+	loading_tip_lbl.add_theme_color_override("font_color", Color(0.95, 0.89, 0.75))
 	screen_loading.add_child(loading_tip_lbl)
 
 	var bar_holder := Control.new()
-	bar_holder.position = Vector2(1420, 946)
-	bar_holder.size = Vector2(440, 110)
+	bar_holder.position = Vector2(740, 944)
+	bar_holder.size = Vector2(440, 108)
 	screen_loading.add_child(bar_holder)
 
 	loading_fill_clip = Control.new()
@@ -270,30 +431,39 @@ func _build_dialogue_screen() -> void:
 
 	dlg_bg = TextureRect.new()
 	dlg_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dlg_bg.pivot_offset = Vector2(960, 540)
+	dlg_bg.scale = Vector2(1.035, 1.035)
 	dlg_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dlg_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	screen_dialogue.add_child(dlg_bg)
 
-	# Subtle bottom gothic vignette so UI pops cleanly
-	var vig := ColorRect.new()
-	vig.color = Color(0.05, 0.06, 0.09, 0.52)
-	vig.position = Vector2(0, 520)
-	vig.size = Vector2(1920, 560)
-	screen_dialogue.add_child(vig)
+	# Atmospheric Pixel Embers + Breathing Gothic Vignette Shader
+	dlg_atmo = ColorRect.new()
+	dlg_atmo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dlg_atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dlg_atmo_mat = ShaderMaterial.new()
+	dlg_atmo_mat.shader = atmo_shader
+	dlg_atmo.material = dlg_atmo_mat
+	screen_dialogue.add_child(dlg_atmo)
 
 	# Top HUD bar
 	var hud_bg := ColorRect.new()
-	hud_bg.color = Color(0.07, 0.08, 0.12, 0.86)
+	hud_bg.color = Color(0.07, 0.08, 0.12, 0.88)
 	hud_bg.size = Vector2(1920, 62)
 	screen_dialogue.add_child(hud_bg)
 
 	dlg_hud_lbl = Label.new()
 	dlg_hud_lbl.position = Vector2(36, 14)
-	dlg_hud_lbl.size = Vector2(1400, 40)
+	dlg_hud_lbl.size = Vector2(1420, 40)
 	dlg_hud_lbl.add_theme_font_override("font", font_alagard)
 	dlg_hud_lbl.add_theme_font_size_override("font_size", 28)
 	dlg_hud_lbl.add_theme_color_override("font_color", Color(0.91, 0.76, 0.45))
 	screen_dialogue.add_child(dlg_hud_lbl)
+
+	var btn_replay := _make_pixel_button("[R] VOICE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(150, 44), 20)
+	btn_replay.position = Vector2(1584, 9)
+	btn_replay.pressed.connect(func() -> void: VoiceClient.replay_last())
+	screen_dialogue.add_child(btn_replay)
 
 	var btn_menu := _make_pixel_button("TITLE", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(140, 44), 22)
 	btn_menu.position = Vector2(1748, 9)
@@ -304,10 +474,45 @@ func _build_dialogue_screen() -> void:
 	)
 	screen_dialogue.add_child(btn_menu)
 
-	# Center 5-Layer Living Portrait (GPU GLSL Shader!)
+	# Boss Dialogue Duel Resolve Bar (hidden unless boss_duel active)
+	dlg_boss_bar = Control.new()
+	dlg_boss_bar.position = Vector2(660, 68)
+	dlg_boss_bar.size = Vector2(600, 64)
+	dlg_boss_bar.visible = false
+	screen_dialogue.add_child(dlg_boss_bar)
+
+	dlg_boss_fill_clip = Control.new()
+	dlg_boss_fill_clip.clip_contents = true
+	dlg_boss_fill_clip.position = Vector2(28, 18)
+	dlg_boss_fill_clip.size = Vector2(544, 28)
+	dlg_boss_bar.add_child(dlg_boss_fill_clip)
+
+	var bfill := TextureRect.new()
+	bfill.texture = _load_tex("res://assets/ui/rpg_systems/d20_duel/boss_bar_fill_crimson.png")
+	bfill.size = Vector2(544, 28)
+	bfill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dlg_boss_fill_clip.add_child(bfill)
+
+	var bframe := TextureRect.new()
+	bframe.texture = _load_tex("res://assets/ui/rpg_systems/d20_duel/boss_bar_frame.png")
+	bframe.size = Vector2(600, 64)
+	bframe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dlg_boss_bar.add_child(bframe)
+
+	dlg_boss_name_lbl = Label.new()
+	dlg_boss_name_lbl.position = Vector2(0, 14)
+	dlg_boss_name_lbl.size = Vector2(600, 34)
+	dlg_boss_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dlg_boss_name_lbl.add_theme_font_override("font", font_alagard)
+	dlg_boss_name_lbl.add_theme_font_size_override("font_size", 24)
+	dlg_boss_name_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.85))
+	dlg_boss_bar.add_child(dlg_boss_name_lbl)
+
+	# Center 5-Layer Voice-Synced Living Portrait
 	dlg_portrait = TextureRect.new()
-	dlg_portrait.position = Vector2(680, 110)
-	dlg_portrait.size = Vector2(560, 364)
+	dlg_portrait.position = Vector2(680, 128)
+	dlg_portrait.size = Vector2(560, 356)
+	dlg_portrait.pivot_offset = Vector2(280, 178)
 	dlg_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	dlg_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	dlg_portrait_mat = ShaderMaterial.new()
@@ -315,27 +520,50 @@ func _build_dialogue_screen() -> void:
 	dlg_portrait.material = dlg_portrait_mat
 	screen_dialogue.add_child(dlg_portrait)
 
-	# Roll result banner
+	# Companion Interjection Side Card (Disco Elysium style)
+	dlg_interject_card = Panel.new()
+	dlg_interject_card.position = Vector2(36, 220)
+	dlg_interject_card.size = Vector2(360, 160)
+	dlg_interject_card.visible = false
+	screen_dialogue.add_child(dlg_interject_card)
+
+	dlg_interject_portrait = TextureRect.new()
+	dlg_interject_portrait.position = Vector2(14, 24)
+	dlg_interject_portrait.size = Vector2(104, 104)
+	dlg_interject_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	dlg_interject_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	dlg_interject_card.add_child(dlg_interject_portrait)
+
+	dlg_interject_lbl = Label.new()
+	dlg_interject_lbl.position = Vector2(130, 16)
+	dlg_interject_lbl.size = Vector2(216, 128)
+	dlg_interject_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlg_interject_lbl.add_theme_font_override("font", font_alagard)
+	dlg_interject_lbl.add_theme_font_size_override("font_size", 20)
+	dlg_interject_lbl.add_theme_color_override("font_color", Color(0.95, 0.88, 0.74))
+	dlg_interject_card.add_child(dlg_interject_lbl)
+
+	# Roll result summary banner
 	dlg_roll_lbl = Label.new()
-	dlg_roll_lbl.position = Vector2(460, 480)
-	dlg_roll_lbl.size = Vector2(1000, 38)
+	dlg_roll_lbl.position = Vector2(460, 488)
+	dlg_roll_lbl.size = Vector2(1000, 32)
 	dlg_roll_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dlg_roll_lbl.add_theme_font_override("font", font_alagard)
-	dlg_roll_lbl.add_theme_font_size_override("font_size", 26)
+	dlg_roll_lbl.add_theme_font_size_override("font_size", 24)
 	dlg_roll_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
 	screen_dialogue.add_child(dlg_roll_lbl)
 
 	# Parchment Dialogue Box
-	var box_holder := Control.new()
-	box_holder.position = Vector2(360, 520)
-	box_holder.size = Vector2(1200, 290)
-	screen_dialogue.add_child(box_holder)
+	dlg_box_holder = Control.new()
+	dlg_box_holder.position = Vector2(360, 520)
+	dlg_box_holder.size = Vector2(1200, 280)
+	screen_dialogue.add_child(dlg_box_holder)
 
 	var box_tex := TextureRect.new()
 	box_tex.texture = _load_tex("res://assets/ui/dialogue_box_parchment.png")
 	box_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	box_holder.add_child(box_tex)
+	dlg_box_holder.add_child(box_tex)
 
 	dlg_speaker_lbl = Label.new()
 	dlg_speaker_lbl.position = Vector2(46, 16)
@@ -343,53 +571,196 @@ func _build_dialogue_screen() -> void:
 	dlg_speaker_lbl.add_theme_font_override("font", font_alagard)
 	dlg_speaker_lbl.add_theme_font_size_override("font_size", 30)
 	dlg_speaker_lbl.add_theme_color_override("font_color", Color(0.16, 0.10, 0.06))
-	box_holder.add_child(dlg_speaker_lbl)
+	dlg_box_holder.add_child(dlg_speaker_lbl)
+
+	# 5-Bar Pixel Voice Equalizer beside Speaker Name
+	for i in range(5):
+		var bar := ColorRect.new()
+		bar.color = Color(0.62, 0.40, 0.14, 1.0)
+		bar.position = Vector2(420 + i * 7, 30)
+		bar.size = Vector2(4, 3)
+		dlg_box_holder.add_child(bar)
+		dlg_voice_bars.append(bar)
 
 	dlg_text_rtl = RichTextLabel.new()
 	dlg_text_rtl.bbcode_enabled = true
-	dlg_text_rtl.position = Vector2(56, 86)
-	dlg_text_rtl.size = Vector2(1088, 168)
+	dlg_text_rtl.install_effect(RuneShimmerEffect.new())
+	dlg_text_rtl.meta_clicked.connect(_on_lore_keyword_clicked)
+	dlg_text_rtl.position = Vector2(56, 84)
+	dlg_text_rtl.size = Vector2(1088, 162)
 	dlg_text_rtl.add_theme_font_override("normal_font", font_alagard)
 	dlg_text_rtl.add_theme_font_override("bold_font", font_alagard)
-	dlg_text_rtl.add_theme_font_size_override("normal_font_size", 30)
-	dlg_text_rtl.add_theme_font_size_override("bold_font_size", 30)
+	dlg_text_rtl.add_theme_font_size_override("normal_font_size", 29)
+	dlg_text_rtl.add_theme_font_size_override("bold_font_size", 29)
 	dlg_text_rtl.add_theme_color_override("default_color", Color(0.13, 0.09, 0.07))
-	box_holder.add_child(dlg_text_rtl)
+	dlg_box_holder.add_child(dlg_text_rtl)
 
 	dlg_continue_icon = TextureRect.new()
 	dlg_continue_icon.texture = _load_tex("res://assets/ui/icon_continue_diamond.png")
 	dlg_continue_icon.position = Vector2(1134, 224)
 	dlg_continue_icon.size = Vector2(34, 34)
 	dlg_continue_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	box_holder.add_child(dlg_continue_icon)
+	dlg_box_holder.add_child(dlg_continue_icon)
 
 	# 2x2 Choice Grid
 	dlg_choices_grid = GridContainer.new()
 	dlg_choices_grid.columns = 2
-	dlg_choices_grid.position = Vector2(360, 826)
+	dlg_choices_grid.position = Vector2(360, 814)
 	dlg_choices_grid.add_theme_constant_override("h_separation", 24)
-	dlg_choices_grid.add_theme_constant_override("v_separation", 16)
+	dlg_choices_grid.add_theme_constant_override("v_separation", 14)
 	screen_dialogue.add_child(dlg_choices_grid)
 
+	# Free-Text AI Dungeon Master Action Bar (Bottom)
+	var custom_row := HBoxContainer.new()
+	custom_row.position = Vector2(360, 996)
+	custom_row.size = Vector2(1200, 52)
+	custom_row.add_theme_constant_override("separation", 14)
+	screen_dialogue.add_child(custom_row)
 
-func show_screen(name: String) -> void:
-	current_screen = name
-	screen_title.visible = (name == "title")
-	screen_loading.visible = (name == "loading")
-	screen_dialogue.visible = (name == "dialogue")
+	dlg_custom_input = LineEdit.new()
+	dlg_custom_input.placeholder_text = "Type any custom D&D action for the AI Dungeon Master (e.g. 'Inspect the bloodstain with my dragon')..."
+	dlg_custom_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dlg_custom_input.add_theme_font_override("font", font_alagard)
+	dlg_custom_input.add_theme_font_size_override("font_size", 22)
+	dlg_custom_input.text_submitted.connect(func(_t: String) -> void: _submit_custom_action())
+	custom_row.add_child(dlg_custom_input)
+
+	var btn_act := _make_pixel_button("ACT", "res://assets/ui/buttons/btn_dark_sm_pill_150x52.png", "res://assets/ui/buttons/btn_light_gold_sm_pill_150x52.png", Vector2(140, 52), 22)
+	btn_act.pressed.connect(_submit_custom_action)
+	custom_row.add_child(btn_act)
+
+	# Clickable Crimson Lore Popover Tooltip
+	dlg_lore_popup = Panel.new()
+	dlg_lore_popup.position = Vector2(1380, 220)
+	dlg_lore_popup.size = Vector2(490, 220)
+	dlg_lore_popup.visible = false
+	screen_dialogue.add_child(dlg_lore_popup)
+
+	dlg_lore_title = Label.new()
+	dlg_lore_title.position = Vector2(20, 14)
+	dlg_lore_title.size = Vector2(410, 36)
+	dlg_lore_title.add_theme_font_override("font", font_alagard)
+	dlg_lore_title.add_theme_font_size_override("font_size", 26)
+	dlg_lore_title.add_theme_color_override("font_color", Color(0.96, 0.78, 0.42))
+	dlg_lore_popup.add_child(dlg_lore_title)
+
+	dlg_lore_body = Label.new()
+	dlg_lore_body.position = Vector2(20, 56)
+	dlg_lore_body.size = Vector2(450, 148)
+	dlg_lore_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dlg_lore_body.add_theme_font_override("font", font_alagard)
+	dlg_lore_body.add_theme_font_size_override("font_size", 22)
+	dlg_lore_body.add_theme_color_override("font_color", Color(0.93, 0.89, 0.80))
+	dlg_lore_popup.add_child(dlg_lore_body)
+
+	var btn_lore_x := TextureButton.new()
+	btn_lore_x.texture_normal = _load_tex("res://assets/ui/controls/icons/btn_close_x_normal.png")
+	btn_lore_x.texture_hover = _load_tex("res://assets/ui/controls/icons/btn_close_x_hover.png")
+	btn_lore_x.position = Vector2(442, 12)
+	btn_lore_x.size = Vector2(36, 36)
+	btn_lore_x.ignore_texture_size = true
+	btn_lore_x.stretch_mode = TextureButton.STRETCH_SCALE
+	btn_lore_x.pressed.connect(func() -> void: dlg_lore_popup.visible = false)
+	dlg_lore_popup.add_child(btn_lore_x)
 
 
-func _start_with_loading(mode: String) -> void:
+func show_screen(screen_name: String) -> void:
+	current_screen = screen_name
+	screen_title.visible = (screen_name == "title")
+	screen_loading.visible = (screen_name == "loading")
+	screen_dialogue.visible = (screen_name == "dialogue")
+	if screen_creator != null:
+		screen_creator.visible = (screen_name == "creator")
+	if screen_saves != null:
+		screen_saves.visible = (screen_name == "saves")
+
+
+func _on_creator_chronicle(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
+	_start_with_loading(player_name, dragon_name, class_id, mode, abilities)
+
+
+func _start_with_loading(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
 	var pick: Dictionary = LOADING_SCREENS[randi() % LOADING_SCREENS.size()]
-	loading_bg.texture = _load_tex(pick["file"])
-	loading_tip_lbl.text = pick["tip"]
-	loading_fill_clip.size.x = 0
+	loading_bg.texture = _load_tex(str(pick["file"]))
+	loading_tip_lbl.text = str(pick["tip"])
+	loading_fill_clip.size.x = 0.0
 	show_screen("loading")
+	AudioManager.play_music("02_loading_screen", 0.8)
 
 	var tw := create_tween()
 	tw.tween_property(loading_fill_clip, "size:x", 368.0, 0.85)
 	tw.tween_callback(func() -> void:
-		GameClient.create_save("Kaelia", "Cinder", "oathspeaker", mode, {})
+		GameClient.create_save(player_name, dragon_name, class_id, mode, abilities)
+	)
+
+
+func _submit_custom_action() -> void:
+	var txt: String = dlg_custom_input.text.strip_edges()
+	if txt.is_empty():
+		return
+	var sid: String = str(GameClient.current_state.get("save_id", ""))
+	if sid.is_empty():
+		return
+	dlg_custom_input.text = ""
+	dlg_custom_input.release_focus()
+	AudioManager.play_sfx("dice", 0.06)
+	GameClient.make_choice(sid, "custom", txt)
+
+
+func _on_lore_keyword_clicked(meta: Variant) -> void:
+	var key: String = str(meta).to_upper()
+	AudioManager.play_sfx("page", 0.06)
+	dlg_lore_title.text = key
+	dlg_lore_body.text = str(LORE_GLOSSARY.get(key, "A whispered name in the chronicles of Ashenspire."))
+	dlg_lore_popup.visible = true
+
+
+func _shake_dialogue(intensity: float, duration: float) -> void:
+	var steps: int = maxi(4, int(duration / 0.032))
+	var tw := create_tween()
+	for i in range(steps):
+		var decay: float = 1.0 - (float(i) / float(steps))
+		var off := Vector2(
+			roundf(randf_range(-intensity, intensity) * decay),
+			roundf(randf_range(-intensity * 0.65, intensity * 0.65) * decay)
+		)
+		tw.tween_property(screen_dialogue, "position", off, duration / float(steps))
+	tw.tween_property(screen_dialogue, "position", Vector2.ZERO, 0.03)
+
+
+func _animate_portrait(spk_id: String, expr: String) -> void:
+	var base_pos := Vector2(680, 128)
+	if _portrait_tween != null and _portrait_tween.is_running():
+		_portrait_tween.kill()
+	dlg_portrait.scale = Vector2.ONE
+	dlg_portrait.rotation = 0.0
+
+	if spk_id != _last_speaker_id:
+		dlg_portrait.position = base_pos + Vector2(36, 14)
+		dlg_portrait.modulate.a = 0.0
+		_portrait_tween = create_tween().set_parallel(true)
+		_portrait_tween.tween_property(dlg_portrait, "position", base_pos, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_portrait_tween.tween_property(dlg_portrait, "modulate:a", 1.0, 0.18)
+	elif expr != _last_expression:
+		_portrait_tween = create_tween()
+		if expr == "aggression" or expr == "angry" or expr == "hostile":
+			_flash_portrait(Color(0.95, 0.25, 0.22), 0.22)
+			for dx in [-10.0, 9.0, -6.0, 4.0, 0.0]:
+				_portrait_tween.tween_property(dlg_portrait, "position:x", base_pos.x + dx, 0.038)
+		else:
+			_portrait_tween.tween_property(dlg_portrait, "scale", Vector2(1.03, 1.03), 0.07)
+			_portrait_tween.tween_property(dlg_portrait, "scale", Vector2.ONE, 0.14)
+	_last_speaker_id = spk_id
+	_last_expression = expr
+
+
+func _flash_portrait(col: Color, duration: float = 0.22) -> void:
+	dlg_portrait_mat.set_shader_parameter("flash_color", col)
+	dlg_portrait_mat.set_shader_parameter("hit_flash", 1.0)
+	var tw := create_tween()
+	tw.tween_method(
+		func(v: float) -> void: dlg_portrait_mat.set_shader_parameter("hit_flash", v),
+		1.0, 0.0, duration
 	)
 
 
@@ -398,6 +769,7 @@ func _on_state_updated(state: Dictionary) -> void:
 	if node.is_empty():
 		return
 	show_screen("dialogue")
+	dlg_lore_popup.visible = false
 
 	var player: Dictionary = state.get("player", {})
 	dlg_hud_lbl.text = "%s (Lv.%d %s)  |  HP %d/%d  |  Resolve %d/%d  |  Gold %d  |  Day %d" % [
@@ -415,39 +787,74 @@ func _on_state_updated(state: Dictionary) -> void:
 	dlg_bg.texture = _load_tex("res://assets/" + bg_rel)
 	AudioManager.play_music(str(node.get("music_state", "03_tavern_camp")), 1.2)
 
-	# Living Portrait + Particle Theme
+	# Boss Dialogue Duel Resolve Bar
+	var boss_duel = node.get("boss_duel")
+	if typeof(boss_duel) == TYPE_DICTIONARY and not (boss_duel as Dictionary).is_empty():
+		var bd: Dictionary = boss_duel
+		var cur_r: float = float(bd.get("resolve", 3))
+		var max_r: float = maxf(1.0, float(bd.get("resolve_max", 4)))
+		dlg_boss_bar.visible = true
+		dlg_boss_name_lbl.text = "%s  -  RESOLVE %d/%d" % [str(bd.get("boss_name", "BOSS")).to_upper(), int(cur_r), int(max_r)]
+		dlg_boss_fill_clip.size.x = 544.0 * clampf(cur_r / max_r, 0.0, 1.0)
+		dlg_atmo_mat.set_shader_parameter("tension", 0.65)
+	else:
+		dlg_boss_bar.visible = false
+		dlg_atmo_mat.set_shader_parameter("tension", 0.0)
+
+	# Living Portrait + Particle Theme + Choreography
 	var spk_id: String = str(node.get("speaker_id", "feathered_armor"))
 	var expr: String = str(node.get("expression", "calm"))
 	dlg_portrait.texture = _load_tex("res://assets/portraits/%s/framed/%s.png" % [spk_id, expr])
 	var char_meta: Dictionary = GameClient.catalog.get("characters", {}).get(spk_id, {})
 	var p_theme: String = str(char_meta.get("particle", "amber"))
-	dlg_portrait_mat.set_shader_parameter("particle_color", PARTICLE_THEMES.get(p_theme, PARTICLE_THEMES["amber"]))
+	var p_col: Color = PARTICLE_THEMES.get(p_theme, PARTICLE_THEMES["amber"])
+	dlg_portrait_mat.set_shader_parameter("particle_color", p_col)
+	dlg_atmo_mat.set_shader_parameter("ember_color", p_col)
+	_animate_portrait(spk_id, expr)
 
-	# Last d20 Roll Feedback
+	# Companion Interjection Side Card
+	var interj = node.get("companion_interjection")
+	if typeof(interj) == TYPE_DICTIONARY and not (interj as Dictionary).is_empty():
+		var ij: Dictionary = interj
+		var c_id: String = str(ij.get("character_id", "mc_default"))
+		dlg_interject_portrait.texture = _load_tex("res://assets/portraits/%s/framed/calm.png" % c_id)
+		dlg_interject_lbl.text = "%s:\n\"%s\"" % [str(ij.get("name", "Ally")), str(ij.get("line", ""))]
+		dlg_interject_card.visible = true
+		dlg_interject_card.position.x = -360.0
+		var itw := create_tween()
+		itw.tween_interval(0.30)
+		itw.tween_property(dlg_interject_card, "position:x", 36.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		dlg_interject_card.visible = false
+
+	# 3-Phase d20 Roll Drama Overlay
 	var last_roll = state.get("last_roll")
-	if typeof(last_roll) == TYPE_DICTIONARY and not last_roll.is_empty():
-		var tag := "NAT 20! BREAKTHROUGH" if last_roll.get("nat20", false) else ("NAT 1! COMPLICATION" if last_roll.get("nat1", false) else ("SUCCESS" if last_roll.get("success", false) else "COMPLICATION"))
+	if typeof(last_roll) == TYPE_DICTIONARY and not (last_roll as Dictionary).is_empty():
+		var lr: Dictionary = last_roll
+		var tag: String = "NAT 20! BREAKTHROUGH" if lr.get("nat20", false) else ("NAT 1! COMPLICATION" if lr.get("nat1", false) else ("SUCCESS" if lr.get("success", false) else "COMPLICATION"))
 		dlg_roll_lbl.text = "[%s] Rolled %d (Total %d vs DC %d) - %s" % [
-			str(last_roll.get("skill", "")).to_upper(),
-			int(last_roll.get("chosen_roll", 10)),
-			int(last_roll.get("total", 10)),
-			int(last_roll.get("dc", 12)),
+			str(lr.get("skill", "")).to_upper(),
+			int(lr.get("chosen_roll", 10)),
+			int(lr.get("total", 10)),
+			int(lr.get("dc", 12)),
 			tag,
 		]
-		AudioManager.play_sfx("nat20" if last_roll.get("success", false) else "nat1", 0.04)
+		dice_overlay.play_roll(lr)
 	else:
 		dlg_roll_lbl.text = ""
 
-	# Speaker + Rune Decode Reveal + Live Unique Character Voice!
+	# Speaker + Punctuation-Aware Rune Decode Reveal + Live Unique Character Voice!
 	dlg_speaker_lbl.text = str(node.get("speaker_name", "Morgana"))
 	_full_text = str(node.get("text", ""))
 	_keywords = node.get("keywords", [])
 	_reveal_progress = 0.0
+	_reveal_pause = 0.0
+	_last_shown = 0
 	_reveal_done = false
 	dlg_continue_icon.visible = false
 	VoiceClient.speak(spk_id, _full_text, expr)
 
-	# Rebuild Choices
+	# Rebuild Choices with Staggered Entrance & Pre-Click Exact % Odds
 	for child in dlg_choices_grid.get_children():
 		child.queue_free()
 
@@ -455,17 +862,25 @@ func _on_state_updated(state: Dictionary) -> void:
 	var choices: Array = node.get("choices", [])
 	for i in range(choices.size()):
 		var ch: Dictionary = choices[i]
-		var label := "[%d] %s" % [i + 1, str(ch.get("text", ""))]
+		var label: String = "[%d] %s" % [i + 1, str(ch.get("text", ""))]
 		if ch.get("skill") != null and ch.get("dc") != null:
-			label += "  [%s DC %d]" % [str(ch["skill"]).to_upper(), int(ch["dc"])]
+			var sk: String = str(ch["skill"])
+			var dc_v: int = int(ch["dc"])
+			var odds: int = compute_skill_odds_pct(player, sk, dc_v)
+			label += "  [%s DC %d - %d%%]" % [sk.to_upper(), dc_v, odds]
 		var btn := _make_pixel_button(
 			label,
 			"res://assets/ui/buttons/btn_dark_xl_wide_600x72.png",
 			"res://assets/ui/buttons/btn_light_gold_xl_wide_600x72.png",
 			Vector2(588, 72),
-			20
+			19
 		)
-		var cid := str(ch.get("id", ""))
+		btn.modulate.a = 0.0
+		var ctw := btn.create_tween()
+		ctw.tween_interval(float(i) * 0.045)
+		ctw.tween_property(btn, "modulate:a", 1.0, 0.18)
+
+		var cid: String = str(ch.get("id", ""))
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_sfx("dice" if ch.get("skill") != null else "click", 0.05)
 			GameClient.make_choice(save_id, cid)
@@ -475,4 +890,3 @@ func _on_state_updated(state: Dictionary) -> void:
 
 func _on_request_failed(msg: String) -> void:
 	dlg_roll_lbl.text = "Sidecar offline: " + msg + " (start backend via ./play.sh)"
-	show_screen("dialogue")

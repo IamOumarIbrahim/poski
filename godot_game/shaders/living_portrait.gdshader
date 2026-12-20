@@ -12,6 +12,10 @@ uniform vec3 particle_color : source_color = vec3(1.0, 0.75, 0.30);
 uniform float frame_margin_x = 0.065;
 uniform float frame_margin_y = 0.095;
 uniform float breath_amount = 0.008;
+uniform float voice_amp : hint_range(0.0, 1.0) = 0.0;
+uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 flash_color : source_color = vec3(1.0, 0.92, 0.68);
+uniform float desaturate : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -29,18 +33,19 @@ void fragment() {
 	} else {
 		float t = TIME;
 
-		// 1. Subtle Breath (quantized 2-step pixel inhale/exhale on upper 84% of inner portrait)
+		// 1. Subtle Breath + Voice-Synced Micro-Bob (upper 84% of inner portrait)
 		vec2 sample_uv = uv;
 		float breath_step = step(0.0, sin(t * 2.2));
+		float voice_bob = step(0.28, voice_amp) * 0.0055;
 		if (uv.y < 1.0 - frame_margin_y - 0.14) {
-			sample_uv.y = max(frame_margin_y + 0.005, uv.y - breath_step * breath_amount);
+			sample_uv.y = max(frame_margin_y + 0.005, uv.y - (breath_step * breath_amount + voice_bob));
 		}
 
 		vec4 col = texture(TEXTURE, sample_uv);
 		float luma = dot(col.rgb, vec3(0.299, 0.587, 0.114));
 
-		// 2. Torch Flicker (organic warm highlight flicker)
-		float flick = 1.0 + 0.055 * sin(t * 7.3) + 0.03 * sin(t * 13.7 + 1.4);
+		// 2. Torch Flicker (organic warm highlight flicker boosted subtly by speech)
+		float flick = 1.0 + (0.055 + voice_amp * 0.06) * sin(t * 7.3) + 0.03 * sin(t * 13.7 + 1.4);
 		if (luma > 0.20) {
 			col.r = clamp(col.r * flick, 0.0, 1.0);
 			col.g = clamp(col.g * (1.0 + (flick - 1.0) * 0.65), 0.0, 1.0);
@@ -86,6 +91,9 @@ void fragment() {
 			}
 		}
 
+		float gray = dot(col.rgb, vec3(0.299, 0.587, 0.114));
+		col.rgb = mix(col.rgb, vec3(gray), desaturate);
+		col.rgb = mix(col.rgb, flash_color, hit_flash * 0.65);
 		COLOR = col;
 	}
 }

@@ -1,0 +1,167 @@
+class_name DiceRollOverlay
+extends Control
+
+## 3-Phase Gothic d20 Roll Drama Overlay:
+## Phase 1: Rapid d20 tumble + wooden dice SFX
+## Phase 2: 220ms Hitstop + Nat 20 / Nat 1 / Normal face reveal + modifier stack
+## Phase 3: BREAKTHROUGH / SUCCESS / COMPLICATION ribbon + camera shake callback
+
+signal shake_requested(intensity: float, duration: float)
+
+var _font: Font
+var _tex_loader: Callable
+var _card: Panel
+var _die_tex: TextureRect
+var _die_num_lbl: Label
+var _skill_lbl: Label
+var _math_lbl: Label
+var _banner_lbl: Label
+var _flash_rect: ColorRect
+var _tw: Tween
+
+
+func setup(font_alagard: Font, tex_loader: Callable) -> void:
+	_font = font_alagard
+	_tex_loader = tex_loader
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	_build_ui()
+
+
+func _tex(path: String) -> Texture2D:
+	return _tex_loader.call(path)
+
+
+func _build_ui() -> void:
+	_flash_rect = ColorRect.new()
+	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.color = Color(1.0, 0.85, 0.35, 0.0)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_flash_rect)
+
+	_card = Panel.new()
+	_card.position = Vector2(710, 120)
+	_card.size = Vector2(500, 320)
+	_card.pivot_offset = Vector2(250, 160)
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_card)
+
+	_skill_lbl = Label.new()
+	_skill_lbl.position = Vector2(20, 16)
+	_skill_lbl.size = Vector2(460, 38)
+	_skill_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_skill_lbl.add_theme_font_override("font", _font)
+	_skill_lbl.add_theme_font_size_override("font_size", 26)
+	_skill_lbl.add_theme_color_override("font_color", Color(0.92, 0.78, 0.48))
+	_card.add_child(_skill_lbl)
+
+	_die_tex = TextureRect.new()
+	_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
+	_die_tex.position = Vector2(182, 62)
+	_die_tex.size = Vector2(136, 136)
+	_die_tex.pivot_offset = Vector2(68, 68)
+	_die_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_die_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_card.add_child(_die_tex)
+
+	_die_num_lbl = Label.new()
+	_die_num_lbl.position = Vector2(182, 106)
+	_die_num_lbl.size = Vector2(136, 52)
+	_die_num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_die_num_lbl.add_theme_font_override("font", _font)
+	_die_num_lbl.add_theme_font_size_override("font_size", 46)
+	_die_num_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.85))
+	_card.add_child(_die_num_lbl)
+
+	_math_lbl = Label.new()
+	_math_lbl.position = Vector2(20, 206)
+	_math_lbl.size = Vector2(460, 38)
+	_math_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_math_lbl.add_theme_font_override("font", _font)
+	_math_lbl.add_theme_font_size_override("font_size", 24)
+	_math_lbl.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78))
+	_card.add_child(_math_lbl)
+
+	_banner_lbl = Label.new()
+	_banner_lbl.position = Vector2(20, 254)
+	_banner_lbl.size = Vector2(460, 48)
+	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_lbl.add_theme_font_override("font", _font)
+	_banner_lbl.add_theme_font_size_override("font_size", 32)
+	_card.add_child(_banner_lbl)
+
+
+func play_roll(roll_data: Dictionary) -> void:
+	if _tw != null:
+		_tw.kill()
+
+	var skill_name: String = str(roll_data.get("skill", "CHECK")).to_upper()
+	var dc_val: int = int(roll_data.get("dc", 12))
+	var raw_die: int = int(roll_data.get("chosen_roll", 10))
+	var modifier: int = int(roll_data.get("modifier", 0))
+	var total: int = int(roll_data.get("total", raw_die + modifier))
+	var nat20: bool = bool(roll_data.get("nat20", false))
+	var nat1: bool = bool(roll_data.get("nat1", false))
+	var success: bool = bool(roll_data.get("success", false))
+
+	visible = true
+	modulate = Color(1, 1, 1, 1)
+	_card.scale = Vector2(0.85, 0.85)
+	_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_normal.png")
+	_die_tex.rotation_degrees = 0.0
+	_skill_lbl.text = "%s CHECK  (DC %d)" % [skill_name, dc_val]
+	_math_lbl.text = "ROLLING..."
+	_banner_lbl.text = ""
+
+	AudioManager.play_sfx("dice", 0.08)
+
+	_tw = create_tween()
+	_tw.tween_property(_card, "scale", Vector2(1.0, 1.0), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	# Phase 1: Rapid tumble ticks
+	for step in range(6):
+		_tw.tween_callback(func() -> void:
+			_die_num_lbl.text = str(randi_range(1, 20))
+			_die_tex.rotation_degrees = randf_range(-24.0, 24.0)
+		)
+		_tw.tween_interval(0.055)
+
+	# Phase 2: Impact + Hitstop + Face Swap
+	_tw.tween_callback(func() -> void:
+		_die_tex.rotation_degrees = 0.0
+		_die_num_lbl.text = str(raw_die)
+		var sign_s: String = ("+%d" % modifier) if modifier >= 0 else str(modifier)
+		_math_lbl.text = "%d %s = %d  vs  DC %d" % [raw_die, sign_s, total, dc_val]
+
+		if nat20:
+			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat20.png")
+			_banner_lbl.text = "NAT 20 - CRITICAL BREAKTHROUGH!"
+			_banner_lbl.add_theme_color_override("font_color", Color(1.0, 0.86, 0.30))
+			_flash_rect.color = Color(1.0, 0.85, 0.30, 0.28)
+			AudioManager.play_sfx("nat20", 0.02)
+			shake_requested.emit(10.0, 0.28)
+		elif nat1:
+			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat1.png")
+			_banner_lbl.text = "NAT 1 - GRAVE COMPLICATION!"
+			_banner_lbl.add_theme_color_override("font_color", Color(0.98, 0.30, 0.30))
+			_flash_rect.color = Color(0.85, 0.12, 0.15, 0.30)
+			AudioManager.play_sfx("nat1", 0.04)
+			shake_requested.emit(12.0, 0.32)
+		elif success:
+			_banner_lbl.text = "SUCCESS"
+			_banner_lbl.add_theme_color_override("font_color", Color(0.50, 0.95, 0.62))
+			AudioManager.play_sfx("nat20", 0.06)
+			shake_requested.emit(4.0, 0.14)
+		else:
+			_banner_lbl.text = "FAIL-FORWARD COMPLICATION"
+			_banner_lbl.add_theme_color_override("font_color", Color(0.96, 0.56, 0.36))
+			AudioManager.play_sfx("nat1", 0.06)
+			shake_requested.emit(6.0, 0.18)
+	)
+	_tw.tween_property(_flash_rect, "color:a", 0.0, 0.38)
+	_tw.tween_interval(1.35)
+	_tw.tween_property(self, "modulate:a", 0.0, 0.35)
+	_tw.tween_callback(func() -> void:
+		visible = false
+	)
