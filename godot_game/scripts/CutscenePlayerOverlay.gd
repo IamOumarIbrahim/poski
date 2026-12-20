@@ -10,13 +10,13 @@ signal cutscene_finished()
 const FRAME_COUNT := 28
 const FRAME_DIR := "res://assets/cutscenes/prologue_frames/frame_%02d.png"
 const NARRATION_PATH := "res://assets/cutscenes/prologue_narration.wav"
-const TOTAL_DURATION := 44.2
+const TOTAL_DURATION := 36.7
 
 const SUBTITLES := [
-	{"start": 0.0,  "text": "beneath an ancient eclipse, the black waters of the lake of sorrows drank the memories of ashenspire, leaving mist and sunken crowns."},
-	{"start": 10.5, "text": "empress camille claimed the obsidian throne, while master tori, empress python, and doctor fletch fractured the arcane academy in emerald fire, brass gears, and rival sigils."},
-	{"start": 23.0, "text": "doctor voss summoned storms, fiddlestik haunted frozen fields, jinn fled on crow wings, and morgana watched her reflection vanish with every midnight bell."},
-	{"start": 34.5, "text": "then one ember hatched in snow. with a warm lantern and tiny dragon, kaelia crossed the bridge and opened the hearth tavern door."},
+	{"start": 0.0,   "text": "there is a lake beneath the spires that does not reflect the sky. it drinks what you love, one quiet night at a time, until even your own name feels borrowed."},
+	{"start": 9.7,   "text": "above the mist, crowns fracture and old towers burn from within. every oath in this valley has a price, and the darkness always collects."},
+	{"start": 18.36, "text": "some fight the forgetting with lightning. some surrender to the crows. and some stand by the black water, watching the last face they remember slip away."},
+	{"start": 27.47, "text": "yet tonight, a single ember refuses to go cold. cross the stone bridge, wanderer. push open the tavern door. whatever waits inside still remembers your warmth."},
 ]
 
 var _font: Font
