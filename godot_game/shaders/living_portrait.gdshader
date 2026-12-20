@@ -74,24 +74,7 @@ void fragment() {
 			}
 		}
 
-		// 5. Character-Themed Floating Pixel Particles (drifting upward inside inner portrait)
-		vec2 pgrid = floor(inner_uv * vec2(44.0, 28.0));
-		for (int k = 0; k < 6; k++) {
-			float fk = float(k);
-			float rx = fract(sin(fk * 91.7 + 13.1) * 43758.5453);
-			float ry = fract(sin(fk * 47.3 + 29.5) * 23421.6312);
-			float py = fract(ry - t * (0.09 + 0.03 * mod(fk, 3.0)));
-			float px_pos = fract(rx + sin(t * 1.4 + fk * 2.1) * 0.025);
-			vec2 target = floor(vec2(px_pos, py) * vec2(44.0, 28.0));
-			float d = length(pgrid - target);
-			if (d < 0.5) {
-				col.rgb = mix(col.rgb, particle_color, 0.90);
-			} else if (d < 1.35) {
-				col.rgb = mix(col.rgb, particle_color, 0.25);
-			}
-		}
-
-		// 6. Dynamic Rim Light (subtle themed edge highlight along silhouette when speaking/lit)
+		// 5. Dynamic Rim Light (subtle themed edge highlight along silhouette when speaking/lit)
 		float edge_l = smoothstep(0.08, 0.24, luma) * (1.0 - smoothstep(0.55, 0.85, luma));
 		float rim_dir = smoothstep(0.65, 0.15, inner_uv.x) * smoothstep(0.85, 0.15, inner_uv.y);
 		float rim_power = (0.10 + voice_amp * 0.18) * edge_l * rim_dir;
