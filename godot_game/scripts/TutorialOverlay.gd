@@ -190,15 +190,15 @@ func _add_step_block(parent: VBoxContainer, step_title: String, step_desc: Strin
 	tl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
 	block.add_child(tl)
 
-	# Short Plain-English Description (with inline pixel icons!)
-	var rtl := RichTextLabel.new()
-	rtl.custom_minimum_size = Vector2(1180, 0)
-	rtl.fit_content = true
-	rtl.scroll_active = false
-	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	RogueliteCatalog.populate_icon_richtext(rtl, step_desc, _tex_loader, _font, 24, Color(0.92, 0.90, 0.84), 24, HORIZONTAL_ALIGNMENT_LEFT)
-	rtl.fit_content = true
-	block.add_child(rtl)
+	# Short Plain-English Description (100% pure readable text — zero mid-sentence icons!)
+	var dl := Label.new()
+	dl.text = step_desc.to_lower()
+	dl.custom_minimum_size = Vector2(1180, 0)
+	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dl.add_theme_font_override("font", _font)
+	dl.add_theme_font_size_override("font_size", 24)
+	dl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.84))
+	block.add_child(dl)
 
 	# Directly Underneath: ONE Clean Framed Screenshot
 	var frame_box := PanelContainer.new()

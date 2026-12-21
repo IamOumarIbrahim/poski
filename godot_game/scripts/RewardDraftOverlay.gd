@@ -236,7 +236,7 @@ func _build_forge_and_reward(st: String) -> void:
 		rnm.clip_text = true
 		rnm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rb.add_child(rnm)
-		var rdesc := _make_icon_rtl(str(r["desc"]), Vector2(88, 38), Vector2(relic_w - 100.0, 52), 18, Color(0.90, 0.88, 0.82), 20, HORIZONTAL_ALIGNMENT_LEFT)
+		var rdesc := _make_wrapped_lbl(str(r["desc"]), Vector2(88, 38), Vector2(relic_w - 100.0, 52), 18, Color(0.90, 0.88, 0.82))
 		rdesc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rb.add_child(rdesc)
 		rb.pressed.connect(func() -> void:
@@ -289,7 +289,8 @@ func _build_vault() -> void:
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(nm)
-		var dl := _make_icon_rtl(str(r["desc"]), Vector2(30, 250), Vector2(420, 140), 22, Color(0.90, 0.87, 0.80), 24, HORIZONTAL_ALIGNMENT_CENTER)
+		var dl := _make_wrapped_lbl(str(r["desc"]), Vector2(32, 250), Vector2(416, 140), 22, Color(0.90, 0.87, 0.80))
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(dl)
 		card.pressed.connect(func() -> void:
@@ -365,7 +366,7 @@ func _build_tavern() -> void:
 	mid_row.add_theme_constant_override("separation", 21)
 	_content.add_child(mid_row)
 
-	var b_heal := _make_icon_pill("rest +45%% hp   (gold %d)" % heal_cost, Vector2(482, 82), "heal all 3 heroes")
+	var b_heal := _make_pill("rest +45%% (%dg)" % heal_cost, _tex(RogueliteCatalog.ui_icon_res("icon_heal_camp", "ui/rpg_systems/inventory_items/item_health_vial.png")), Vector2(482, 82), "heal all 3 heroes")
 	b_heal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_heal.disabled = not can_heal
 	b_heal.modulate = Color.WHITE if can_heal else Color(0.55, 0.55, 0.60, 0.65)
@@ -376,7 +377,7 @@ func _build_tavern() -> void:
 	)
 	mid_row.add_child(b_heal)
 
-	var b_prom := _make_icon_pill("promote +1   (gold %d)" % prom_cost, Vector2(482, 82), "promote selected hero tier (+1 to all dice & +4 max hp)")
+	var b_prom := _make_pill("promote +1 (%dg)" % prom_cost, _tex(RogueliteCatalog.ui_icon_res("icon_promote", "ui/rpg_systems/map_factions/hud_xp_star.png")), Vector2(482, 82), "promote selected hero tier (+1 to all dice & +4 max hp)")
 	b_prom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_prom.disabled = not can_prom
 	b_prom.modulate = Color.WHITE if can_prom else Color(0.55, 0.55, 0.60, 0.65)
@@ -439,7 +440,8 @@ func _build_tavern() -> void:
 			fi.texture = _tex(RogueliteCatalog.icon_res(str(f["icon"])))
 			fi.tooltip_text = str(f["label"]).to_lower()
 			strip.add_child(fi)
-		var pas_l := _make_icon_rtl(str(rec["passive"]["desc"]), Vector2(24, 322), Vector2(434, 76), 19, Color(0.86, 0.88, 0.80), 21, HORIZONTAL_ALIGNMENT_CENTER)
+		var pas_l := _make_wrapped_lbl(str(rec["passive"]["desc"]), Vector2(24, 322), Vector2(434, 76), 19, Color(0.86, 0.88, 0.80))
+		pas_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pas_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(pas_l)
 		var cap_ri: int = ri
@@ -462,7 +464,8 @@ func _build_curio() -> void:
 	pt.size = Vector2(520, 320)
 	_content.add_child(pt)
 
-	var dl := _make_icon_rtl(str(curio.get("desc", "")), Vector2(140, 354), Vector2(1208, 86), 26, Color(0.92, 0.88, 0.78), 26, HORIZONTAL_ALIGNMENT_CENTER)
+	var dl := _make_wrapped_lbl(str(curio.get("desc", "")), Vector2(140, 354), Vector2(1208, 86), 26, Color(0.92, 0.88, 0.78))
+	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(dl)
 
 	var box := VBoxContainer.new()
@@ -480,8 +483,7 @@ func _build_curio() -> void:
 			can_pick = false
 		elif cop == "promote_lead" and (gold < 30 or squad.is_empty() or int(squad[0].get("tier", 1)) >= 3):
 			can_pick = false
-		var ch_txt: String = str(ch["label"]).replace("-30g", "-30 gold").replace("-45g", "-45 gold").replace("+75g", "+75 gold")
-		var b := _make_icon_pill(ch_txt, Vector2(1000, 82), "")
+		var b := _make_pill(str(ch["label"]), _tex(RogueliteCatalog.ui_icon_res("pin_curio", "ui/rpg_systems/map_factions/pin_location.png")), Vector2(1000, 82), "")
 		b.disabled = not can_pick
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_pick else Control.CURSOR_ARROW
 		b.modulate = Color.WHITE if can_pick else Color(0.55, 0.55, 0.60, 0.65)
@@ -524,7 +526,8 @@ func _build_act_victory() -> void:
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(nm)
-			var dl := _make_icon_rtl(str(r["desc"]), Vector2(30, 220), Vector2(416, 130), 22, Color(0.90, 0.87, 0.80), 24, HORIZONTAL_ALIGNMENT_CENTER)
+			var dl := _make_wrapped_lbl(str(r["desc"]), Vector2(30, 220), Vector2(416, 130), 22, Color(0.90, 0.87, 0.80))
+			dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(dl)
 			card.pressed.connect(func() -> void:

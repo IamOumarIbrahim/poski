@@ -35,11 +35,11 @@ var _duo_row: HBoxContainer
 var _inspect_portrait: TextureRect
 var _inspect_name: Label
 var _inspect_hp: Label
-var _inspect_passive: RichTextLabel
+var _inspect_passive: Label
 var _inspect_duo_row: HBoxContainer
 var _inspect_faces_grid: GridContainer
 var _asc_lbl: Label
-var _asc_tip_lbl: RichTextLabel
+var _asc_tip_lbl: Label
 var _asc_ico: TextureRect
 var _btn_asc_m: TextureButton
 var _btn_asc_p: TextureButton
@@ -218,10 +218,13 @@ func _build_ui() -> void:
 	_inspect_hp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hp_box.add_child(_inspect_hp)
 
-	_inspect_passive = RichTextLabel.new()
+	_inspect_passive = Label.new()
+	_inspect_passive.add_theme_font_override("font", _font)
+	_inspect_passive.add_theme_font_size_override("font_size", 23)
+	_inspect_passive.add_theme_color_override("font_color", Color(0.88, 0.91, 0.84))
+	_inspect_passive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_inspect_passive.position = Vector2(258, 66)
 	_inspect_passive.size = Vector2(614, 62)
-	_inspect_passive.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	insp_panel.add_child(_inspect_passive)
 
 	_inspect_duo_row = HBoxContainer.new()
@@ -282,10 +285,15 @@ func _build_ui() -> void:
 	)
 	asc_panel.add_child(_btn_asc_p)
 
-	_asc_tip_lbl = RichTextLabel.new()
+	_asc_tip_lbl = Label.new()
+	_asc_tip_lbl.add_theme_font_override("font", _font)
+	_asc_tip_lbl.add_theme_font_size_override("font_size", 20)
+	_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+	_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_asc_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_asc_tip_lbl.clip_text = true
 	_asc_tip_lbl.position = Vector2(18, 68)
 	_asc_tip_lbl.size = Vector2(428, 64)
-	_asc_tip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	asc_panel.add_child(_asc_tip_lbl)
 
 	_btn_go = _make_pill_btn("descend", _tex(RogueliteCatalog.ui_icon_res("icon_play_emblem", "ui/controls/icons/icon_play.png")), Vector2(1460, 900), Vector2(412, 138), "begin run with selected 3 heroes", 36)
@@ -536,7 +544,7 @@ func _refresh_inspector() -> void:
 	_inspect_name.text = str(h["name"]).to_lower()
 	_inspect_hp.text = str(int(h["hp_max"]))
 	var pas: Dictionary = h["passive"]
-	RogueliteCatalog.populate_icon_richtext(_inspect_passive, str(pas["desc"]), _tex_loader, _font, 23, Color(0.88, 0.91, 0.84), 24, HORIZONTAL_ALIGNMENT_LEFT)
+	_inspect_passive.text = str(pas["desc"]).to_lower()
 
 	for c in _inspect_duo_row.get_children():
 		c.queue_free()
@@ -609,7 +617,9 @@ func _refresh_ascension() -> void:
 		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
 		_asc_lbl.text = str(_daily_info.get("modifier", {}).get("name", "daily eclipse")).to_lower()
-		RogueliteCatalog.populate_icon_richtext(_asc_tip_lbl, str(_daily_info.get("modifier", {}).get("desc", "daily eclipse rules")), _tex_loader, _font, 20, Color(0.86, 0.82, 0.74), 21, HORIZONTAL_ALIGNMENT_LEFT)
+		_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+		_asc_tip_lbl.text = str(_daily_info.get("modifier", {}).get("desc", "daily eclipse rules")).to_lower()
 	else:
 		_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"))
 		_asc_ico.position = Vector2(68, 16)
@@ -618,7 +628,9 @@ func _refresh_ascension() -> void:
 		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
 		_asc_lbl.text = "asc %d/%d" % [_ascension, _max_asc]
-		RogueliteCatalog.populate_icon_richtext(_asc_tip_lbl, str(RogueliteCatalog.ASCENSION_RULES[_ascension]), _tex_loader, _font, 20, Color(0.86, 0.82, 0.74), 21, HORIZONTAL_ALIGNMENT_CENTER)
+		_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+		_asc_tip_lbl.text = str(RogueliteCatalog.ASCENSION_RULES[_ascension]).to_lower()
 		var can_m: bool = (_ascension > 0)
 		var can_p: bool = (_ascension < _max_asc)
 		_btn_asc_m.modulate = Color.WHITE if can_m else Color(0.50, 0.50, 0.55, 0.55)
@@ -630,7 +642,8 @@ func _refresh_ascension() -> void:
 func _flash_asc_limit(reason: String) -> void:
 	AudioManager.play_sfx("nat1", 0.04)
 	_asc_lbl.add_theme_color_override("font_color", Color(0.98, 0.42, 0.40))
-	RogueliteCatalog.populate_icon_richtext(_asc_tip_lbl, reason, _tex_loader, _font, 20, Color(0.98, 0.56, 0.48), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	_asc_tip_lbl.add_theme_color_override("font_color", Color(0.98, 0.56, 0.48))
+	_asc_tip_lbl.text = reason.to_lower()
 	var base_x: float = 182.0
 	var tw := create_tween()
 	tw.tween_property(_asc_lbl, "position:x", base_x - 5.0, 0.04)
