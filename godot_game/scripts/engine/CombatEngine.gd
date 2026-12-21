@@ -501,7 +501,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
 			dmg += 2
-		if _has_duo(combat, "duo_night_watch") and kw == "ranged" and not bool(combat["counters"].get("night_watch_used", false)):
+		if _has_duo(combat, "duo_sanctum_guard") and kw == "ranged" and not bool(combat["counters"].get("night_watch_used", false)):
 			dmg += 2
 			combat["counters"]["night_watch_used"] = true
 		var pierce: bool = (kw == "ranged" or str(h["id"]) == "sova")
@@ -509,7 +509,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		if kw == "vampiric" and dealt > 0:
 			var vheal: int = dealt + (1 if str(h["id"]) == "empress" else 0)
 			_heal_hero(combat, h, vheal)
-			if _has_duo(combat, "duo_crimson_veil"):
+			if _has_duo(combat, "duo_two_empresses"):
 				h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 		if kw == "pain":
 			h["hp"] = maxi(1, int(h["hp"]) - 2)
@@ -522,7 +522,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	elif kind == "cleave":
 		var any_kill := false
 		var nw_bonus: int = 0
-		if _has_duo(combat, "duo_night_watch") and not bool(combat["counters"].get("night_watch_used", false)):
+		if _has_duo(combat, "duo_sanctum_guard") and not bool(combat["counters"].get("night_watch_used", false)):
 			nw_bonus = 2
 			combat["counters"]["night_watch_used"] = true
 		for en in enemies:
@@ -575,7 +575,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 					en["expression"] = "disgust"
 					if str(h["id"]) == "emerald_sorceress":
 						_damage_enemy(combat, en, 1, true)
-		if landed and _has_duo(combat, "duo_abyssal_bloom"):
+		if landed and _has_duo(combat, "duo_under_root"):
 			var low_a: Dictionary = _lowest_hp_hero(combat)
 			if not low_a.is_empty():
 				_heal_hero(combat, low_a, 2, h)
@@ -593,7 +593,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 						en["expression"] = "discomfort"
 		if _has_duo(combat, "duo_heresy_scalpel"):
 			h["shield"] = int(h["shield"]) + 2
-		if landed and _has_duo(combat, "duo_abyssal_bloom"):
+		if landed and _has_duo(combat, "duo_sunken_pact"):
 			var low_a: Dictionary = _lowest_hp_hero(combat)
 			if not low_a.is_empty():
 				_heal_hero(combat, low_a, 2, h)
@@ -634,6 +634,10 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 				for en in enemies:
 					if bool(en["alive"]):
 						_damage_enemy(combat, en, 2, false)
+			if _has_duo(combat, "duo_sunken_pact"):
+				var low_a: Dictionary = _lowest_hp_hero(combat)
+				if not low_a.is_empty():
+					_heal_hero(combat, low_a, 2, h)
 			_set_hero_expr(combat, h, "thoughtfulness", "", "mirrored %s!" % str(copied.get("label", "die")), "page")
 		else:
 			_set_hero_expr(combat, h, "doubt", "", "nothing to copy.", "click")
@@ -656,7 +660,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 				en["intent"]["value"] = maxi(1, int(en["intent"]["value"]) - 2)
 			if str(h["id"]) == "rouge":
 				_apply_enemy_debuff(combat, en, "poison", 2)
-		if _has_duo(combat, "duo_crimson_veil"):
+		if _has_duo(combat, "duo_two_empresses"):
 			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 		if str(h["id"]) == "eye_tyrant":
 			for e2 in enemies:
@@ -728,14 +732,14 @@ static func _heal_hero(combat: Dictionary, ally: Dictionary, amount: int, caster
 		ally["statuses"]["poison"] = 0
 		ally["statuses"]["shock"] = 0
 		ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
-	if _has_duo(combat, "duo_fey_lantern"):
+	if _has_duo(combat, "duo_vanguard_coven"):
 		ally["shield"] = int(ally["shield"]) + 2
 	if not caster.is_empty() and str(caster.get("id", "")) == "eclipse_light":
 		ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
 
 
 static func _trigger_alley_brawlers(combat: Dictionary) -> void:
-	if not _has_duo(combat, "duo_alley_brawlers") or bool(combat["counters"].get("brawlers_used", false)):
+	if not _has_duo(combat, "duo_tavern_scouts") or bool(combat["counters"].get("brawlers_used", false)):
 		return
 	combat["counters"]["brawlers_used"] = true
 	var best: Dictionary = {}

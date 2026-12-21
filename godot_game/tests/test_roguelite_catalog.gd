@@ -28,8 +28,8 @@ static func run() -> String:
 			if not _exists(ip):
 				return "Missing face icon %s for hero %s" % [ip, hid]
 
-	if RogueliteCatalog.DUO_SYNERGIES.size() != 13:
-		return "Expected 13 Duo Synergies (25/25 hero coverage), got %d" % RogueliteCatalog.DUO_SYNERGIES.size()
+	if RogueliteCatalog.DUO_SYNERGIES.size() != 14:
+		return "Expected 14 Duo Synergies (25/25 lore hero coverage), got %d" % RogueliteCatalog.DUO_SYNERGIES.size()
 	for d in RogueliteCatalog.DUO_SYNERGIES:
 		var pair: Array = d["pair"]
 		if not heroes.has(pair[0]) or not heroes.has(pair[1]):
