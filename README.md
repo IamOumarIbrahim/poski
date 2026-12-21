@@ -55,18 +55,14 @@ Chart your path across **Skirmishes**, **Elites**, **Die-Forges**, **Relic Vault
 
 ---
 
-## Why Play or Build on POSKI?
+## Highlights
 
-- **25 Distinct Heroes, 150 Custom Die Faces:** Every hero owns a bespoke 6-sided Ability Die built from **16 face mechanics** (`strike`, `cleave`, `shield`, `shield_all`, `heal`, `heal_all`, `poison`, `shock`, `empower`, `cleanse`, `reroll`, `copy_die`, `steal_shield`, `execute`, `curse_flip`, `blank`) and keywords (`cantrip`, `vampiric`, `cleave`).
-- **Deep Tactical Puzzles, Zero Clutter:** Lock padlock per die + 2 rerolls per turn + **Anti-Scum Undo** (undo misclicks freely before End Turn; stack clears on Reroll) + 100% honest incoming damage & lethal previews.
-- **Built for Daily Replayability:**
-  - **Daily Eclipse (`YYYY-MM-DD`)**: Deterministic daily seed + **10 Daily Modifiers** (*Glass Eclipse*, *Blood Moon*, *Alchemical Fog*, *Cantrip Surge*, *Iron Vigil*, etc.) + personal-best history.
-  - **Ascension 0–20**: Escalating tactical mastery culminating in Act II+ Boss `ember_ward` and tighter economy.
-  - **Optional Endless Loop (Act 4+)**: Keep scaling after beating Act 3 without double-counting wins.
-  - **Fast Daily Mode**: Skip transitions and milestone cutscenes for rapid 20-minute daily sessions.
-- **Rich Buildcraft Content:** **30 Forgeable Die Faces**, **24 Gothic Relics**, **8 Duo Synergies**, **25+ Enemies & Bosses**, **48 Unique 1080p Arenas** (16 per Act, zero repeats per Act), **14 Painterly Loading Paintings**, and **4 Voiced 28-Frame Cutscenes** in the Gallery.
-- **100% Native Zero-Dependency Godot 4.8:** Pure GDScript, zero Python sidecar, zero external TTS, zero native GDExtension compilation required. Includes **8 adaptive crossfading music tracks** + **25 procedurally synthesized character entrance motifs** (`musicbox`, Karplus-Strong `pluck`, iron `bell`, `abyss` brass, `chord` swell) + custom drop-in `.ogg` theme support.
-- **V-Model Clean Codebase:** Every single engine module has a 1-to-1 headless automated test module covering deterministic math, full 3-Act + Endless simulations, and exploit regressions.
+- **25 Heroes, 150 Custom Die Faces:** All unlocked Day 1 — 16 face mechanics + `cantrip`, `vampiric`, and `cleave` keywords.
+- **Honest Tactical Combat:** Lock & reroll (2×/turn), Anti-Scum Undo, telegraphed intents, and live lethal alerts.
+- **Daily Replayability:** Seeded **Daily Eclipse** (10 modifiers), **Ascension 0–20**, optional **Endless Act 4+**, and **Fast Daily Mode**.
+- **Deep Buildcraft:** 30 forgeable faces, 24 relics, 8 duo synergies, 48 unique 1080p arenas, 14 loading paintings, and 4 voiced cutscenes.
+- **100% Native Godot 4.8:** Pure GDScript, zero external dependencies, 8 adaptive music tracks, and 25 synthesized character motifs.
+- **Tested V-Model Core:** Pure `RefCounted` engine modules with 1-to-1 headless automated tests.
 
 ---
 
