@@ -1,23 +1,16 @@
 class_name TutorialOverlay
 extends Control
 
-## Ultra-Visual, 5th-Grader-Clear "How to Play" Guide:
-## 4 illustrated pages combining cropped real gameplay screenshots, cohesive Hi-Bit icons,
-## and tiny plain-English captions so anyone grasps the entire roguelite loop in 20 seconds.
+## Top-Down, Step-by-Step Illustrated "How to Play" Guide:
+## Scroll straight down — every step is short plain text (with inline icons)
+## followed immediately by ONE clean, up-to-date cropped gameplay screenshot.
 
 signal close_requested()
 
-const PAGE_TITLES := ["1. pick 3", "2. combat", "3. icons", "4. map & forge"]
-
 var _font: Font
 var _tex_loader: Callable
-var _page_idx: int = 0
-var _tab_btns: Array[TextureButton] = []
-var _pages: Array[Control] = []
-var _btn_prev: TextureButton
-var _btn_next: TextureButton
-var _btn_next_lbl: Label
-var _page_lbl: Label
+var _scroll: ScrollContainer
+var _step_count: int = 0
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -32,8 +25,9 @@ func _tex(path: String) -> Texture2D:
 	return _tex_loader.call(path)
 
 
-func open_tutorial(start_page: int = 0) -> void:
-	_show_page(clampi(start_page, 0, PAGE_TITLES.size() - 1))
+func open_tutorial(_start_page: int = 0) -> void:
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
 	visible = true
 
 
@@ -44,22 +38,19 @@ func _build_ui() -> void:
 	add_child(shade)
 
 	var frame := Panel.new()
-	frame.position = Vector2(140, 56)
-	frame.size = Vector2(1640, 968)
+	frame.position = Vector2(140, 52)
+	frame.size = Vector2(1640, 976)
 	add_child(frame)
 
-	# Top 4 Tab Buttons + Close X (exact symmetric 36px inner margin)
-	for i in range(PAGE_TITLES.size()):
-		var tb := _make_btn(PAGE_TITLES[i], Vector2(36 + i * 366, 22), Vector2(348, 58), 23)
-		var cap_i: int = i
-		tb.pressed.connect(func() -> void:
-			AudioManager.play_sfx("click", 0.05)
-			_show_page(cap_i)
-		)
-		frame.add_child(tb)
-		_tab_btns.append(tb)
+	# Clean Header Bar: Title + Subtle Scroll Hint + Close X
+	var title := _make_lbl("how to play", Vector2(44, 22), Vector2(480, 48), 40, Color(0.98, 0.84, 0.44))
+	frame.add_child(title)
 
-	var bx := _make_btn("x", Vector2(1546, 22), Vector2(58, 58), 24)
+	var sub := _make_lbl("scroll down step by step", Vector2(540, 32), Vector2(560, 32), 22, Color(0.76, 0.74, 0.68))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	frame.add_child(sub)
+
+	var bx := _make_btn("x", Vector2(1544, 20), Vector2(58, 56), 24)
 	bx.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		visible = false
@@ -67,316 +58,238 @@ func _build_ui() -> void:
 	)
 	frame.add_child(bx)
 
-	# Content Container (1568 x 756)
-	var holder := Control.new()
-	holder.position = Vector2(36, 102)
-	holder.size = Vector2(1568, 756)
-	frame.add_child(holder)
+	# Subtle divider under header
+	var sep := ColorRect.new()
+	sep.color = Color(0.46, 0.38, 0.26, 0.55)
+	sep.position = Vector2(36, 86)
+	sep.size = Vector2(1568, 2)
+	frame.add_child(sep)
 
-	_pages.append(_build_page_pick3(holder))
-	_pages.append(_build_page_combat(holder))
-	_pages.append(_build_page_icons(holder))
-	_pages.append(_build_page_map_forge(holder))
+	# Top-Down Scrollable Reading Column
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(36, 98)
+	_scroll.size = Vector2(1568, 782)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	frame.add_child(_scroll)
 
-	# Bottom Nav Strip (Prev / Page X of 4 / Next or Got It!)
-	_btn_prev = _make_btn("back", Vector2(36, 886), Vector2(220, 58), 24)
-	_btn_prev.pressed.connect(func() -> void:
-		AudioManager.play_sfx("page", 0.05)
-		_show_page(maxi(0, _page_idx - 1))
+	var center_wrap := CenterContainer.new()
+	center_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(center_wrap)
+
+	var col := VBoxContainer.new()
+	col.custom_minimum_size = Vector2(1180, 0)
+	col.add_theme_constant_override("separation", 34)
+	center_wrap.add_child(col)
+
+	var top_pad := Control.new()
+	top_pad.custom_minimum_size = Vector2(0, 4)
+	col.add_child(top_pad)
+
+	# 11 Linear Top-Down Steps (1 Concept Per Step): Text First -> Followed Directly by ONE Clean Image
+	var steps := [
+		{
+			"title": "1. pick 3 heroes & match duo pairs",
+			"desc": "pick any 3 heroes to start your run. heroes glowing in blue pair with your squad to unlock a free duo bonus!",
+			"img": "res://assets/ui/tutorial/tut_step1_pick.png",
+			"img_h": 540.0,
+		},
+		{
+			"title": "2. check each hero's 6-sided die",
+			"desc": "every hero has a unique passive and their own 6-sided die. hover any hero to inspect all 6 faces.",
+			"img": "res://assets/ui/tutorial/tut_step2_die.png",
+			"img_h": 520.0,
+		},
+		{
+			"title": "3. attack glowing blue enemies",
+			"desc": "click an attack die, then click or drag onto any enemy glowing blue to deal damage or apply debuffs.",
+			"img": "res://assets/ui/tutorial/tut_step3_targets.png",
+			"img_h": 590.0,
+		},
+		{
+			"title": "4. protect glowing green allies & read enemy intents",
+			"desc": "shield and heal dice light up allies in green. self and team dice cast in 1 click! watch enemy arrows on the right - a red skull means that hero will die unless you shield, heal, or kill the attacker.",
+			"img": "res://assets/ui/tutorial/tut_step4_ally.png",
+			"img_h": 590.0,
+		},
+		{
+			"title": "5. lock good dice, reroll & undo",
+			"desc": "click the padlock on a hero's die to keep it, then click reroll to roll unlocked dice again. misclicked? hit undo freely before rerolling or clicking end.",
+			"img": "res://assets/ui/tutorial/tut_step5_lock_reroll.png",
+			"img_h": 240.0,
+		},
+		{
+			"title": "6. the ashen eclipse: umbra, twilight & radiance",
+			"desc": "the top-center bar swings every time you cast a die. attacks pull left to umbra; shields and heals pull right to radiance.\n- total umbra (far left): ALL hero and enemy attacks deal +3 damage!\n- total radiance (far right): +2 shield & heal for your team (and enemies fortify +2 too).\n- twilight surge (middle): crossing twilight gives your very next die +2 power!",
+			"img": "res://assets/ui/tutorial/tut_step6_eclipse.png",
+			"img_h": 150.0,
+		},
+		{
+			"title": "7. hollow overclock (push your luck)",
+			"desc": "out of free rerolls? click the red hollow +2 button (up to 3x per turn) to force an extra reroll. a random unlocked hero loses 2 hp and gets hollowed (turning a future roll blank), but gains +2 empower this turn!",
+			"img": "res://assets/ui/tutorial/tut_step7_hollow.png",
+			"img_h": 240.0,
+		},
+		{
+			"title": "8. choose your path on the map",
+			"desc": "click glowing pins from left to right: fights, elites (bonus relics), vaults, die-forges, taverns, and mystery curios. beat 3 act bosses to win - or continue into endless act 4+!",
+			"img": "res://assets/ui/tutorial/tut_step6_map.png",
+			"img_h": 550.0,
+		},
+		{
+			"title": "9. upgrade your dice in 3 simple steps",
+			"desc": "after battles or at a die-forge: 1. pick a new face, 2. pick a hero, 3. click one of their faces to replace it - or skip forging to claim a passive relic or gold + hp.",
+			"img": "res://assets/ui/tutorial/tut_step7_forge.png",
+			"img_h": 640.0,
+		},
+		{
+			"title": "10. heal, promote & recruit at the hearth tavern",
+			"desc": "spend gold at taverns to heal all 3 heroes (+45% hp), promote a hero (+1 to EVERY die face and +4 max hp, up to tier 3), or swap in a fresh hero for free.",
+			"img": "res://assets/ui/tutorial/tut_step10_tavern.png",
+			"img_h": 640.0,
+		},
+		{
+			"title": "11. daily eclipse & ascension 0-20",
+			"desc": "daily eclipse gives everyone the same daily seed plus a special twist modifier. winning standard runs unlocks harder ascension levels (0 to 20) with tougher bosses and tighter economy.",
+			"img": "res://assets/ui/tutorial/tut_step10_daily_asc.png",
+			"img_h": 320.0,
+		},
+	]
+
+	_step_count = steps.size() + 1
+	for s in steps:
+		_add_step_block(col, str(s["title"]), str(s["desc"]), str(s["img"]), float(s["img_h"]))
+
+	# Step 12: Clean Visual Icon Cheat Sheet at the Bottom
+	_add_icon_cheatsheet(col)
+
+	var bot_pad := Control.new()
+	bot_pad.custom_minimum_size = Vector2(0, 18)
+	col.add_child(bot_pad)
+
+	# Bottom Footer: Single Clean "got it!" Button
+	var btn_ok := _make_btn("got it!", Vector2(690, 898), Vector2(260, 58), 26)
+	btn_ok.pressed.connect(func() -> void:
+		AudioManager.play_sfx("nat20", 0.05)
+		visible = false
+		close_requested.emit()
 	)
-	frame.add_child(_btn_prev)
-
-	_page_lbl = _make_lbl("1 / 4", Vector2(680, 896), Vector2(280, 38), 24, Color(0.86, 0.82, 0.72))
-	_page_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	frame.add_child(_page_lbl)
-
-	_btn_next = _make_btn("next", Vector2(1384, 886), Vector2(220, 58), 24)
-	_btn_next_lbl = _btn_next.get_child(0) as Label
-	_btn_next.pressed.connect(func() -> void:
-		if _page_idx < _pages.size() - 1:
-			AudioManager.play_sfx("page", 0.05)
-			_show_page(_page_idx + 1)
-		else:
-			AudioManager.play_sfx("nat20", 0.05)
-			visible = false
-			close_requested.emit()
-	)
-	frame.add_child(_btn_next)
+	frame.add_child(btn_ok)
 
 
-func _build_page_pick3(parent: Control) -> Control:
-	var p := Control.new()
-	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	parent.add_child(p)
+func _add_step_block(parent: VBoxContainer, step_title: String, step_desc: String, img_res: String, img_h: float) -> void:
+	var block := VBoxContainer.new()
+	block.custom_minimum_size = Vector2(1180, 0)
+	block.add_theme_constant_override("separation", 12)
+	parent.add_child(block)
 
-	# Left: Real cropped Squad + 6-Face Die Inspector screenshot
-	var shot_box := _make_card(Vector2(0, 4), Vector2(820, 744))
-	p.add_child(shot_box)
+	# Step Heading
+	var tl := Label.new()
+	tl.text = step_title.to_lower()
+	tl.add_theme_font_override("font", _font)
+	tl.add_theme_font_size_override("font_size", 32)
+	tl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
+	block.add_child(tl)
+
+	# Short Plain-English Description (with inline pixel icons!)
+	var rtl := RichTextLabel.new()
+	rtl.custom_minimum_size = Vector2(1180, 0)
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	RogueliteCatalog.populate_icon_richtext(rtl, step_desc, _tex_loader, _font, 24, Color(0.92, 0.90, 0.84), 24, HORIZONTAL_ALIGNMENT_LEFT)
+	rtl.fit_content = true
+	block.add_child(rtl)
+
+	# Directly Underneath: ONE Clean Framed Screenshot
+	var frame_box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.05, 0.09, 0.98)
+	sb.border_color = Color(0.54, 0.44, 0.28, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(12)
+	frame_box.add_theme_stylebox_override("panel", sb)
+	block.add_child(frame_box)
+
 	var shot := TextureRect.new()
 	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	shot.texture = _tex("res://assets/ui/tutorial/tut_squad_die.png")
-	shot.position = Vector2(12, 12)
-	shot.size = Vector2(796, 676)
-	shot_box.add_child(shot)
-	var cap := _make_lbl("your 3 heroes & their 6-sided dice", Vector2(12, 698), Vector2(796, 36), 22, Color(0.96, 0.84, 0.48))
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	shot_box.add_child(cap)
-
-	# Right: 3 Big Simple Step Cards (3x234 + 2x21 = 744px flush!)
-	var steps := [
-		{
-			"ico": RogueliteCatalog.portrait_res("mc_default", "smile"),
-			"title": "1. pick any 3 heroes",
-			"desc": "all 25 heroes are unlocked! every hero has their own custom 6-sided die.",
-			"is_portrait": true,
-		},
-		{
-			"ico": "res://assets/ui/roguelite/icon_duo_synergy.png",
-			"title": "2. match hero pairs",
-			"desc": "certain hero pairs unlock a free duo bonus that helps your whole team.",
-			"is_portrait": false,
-		},
-		{
-			"ico": "res://assets/ui/roguelite/icon_play_emblem.png",
-			"title": "3. beat 3 bosses to win",
-			"desc": "win fights, upgrade your dice, and beat 3 act bosses - or try daily mode!",
-			"is_portrait": false,
-		},
-	]
-	for i in range(steps.size()):
-		var s: Dictionary = steps[i]
-		var card := _make_card(Vector2(844, 4 + i * 255), Vector2(724, 234))
-		p.add_child(card)
-		var ic := TextureRect.new()
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = _tex(str(s["ico"]))
-		if bool(s["is_portrait"]):
-			ic.position = Vector2(22, 54)
-			ic.size = Vector2(154, 124)
-		else:
-			ic.position = Vector2(40, 66)
-			ic.size = Vector2(104, 104)
-		card.add_child(ic)
-
-		var tl := _make_lbl(str(s["title"]), Vector2(198, 38), Vector2(490, 42), 29, Color(0.98, 0.84, 0.44))
-		card.add_child(tl)
-		var dl := _make_lbl(str(s["desc"]), Vector2(198, 92), Vector2(490, 120), 23, Color(0.90, 0.88, 0.80))
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(dl)
-
-	return p
+	shot.custom_minimum_size = Vector2(1152, img_h)
+	shot.texture = _tex(img_res)
+	frame_box.add_child(shot)
 
 
-func _build_page_combat(parent: Control) -> Control:
-	var p := Control.new()
-	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	parent.add_child(p)
+func _add_icon_cheatsheet(parent: VBoxContainer) -> void:
+	var block := VBoxContainer.new()
+	block.custom_minimum_size = Vector2(1180, 0)
+	block.add_theme_constant_override("separation", 14)
+	parent.add_child(block)
 
-	# Top Left: Zoomed Hero Red-Skull Danger + Boss Intent Arrow (2x772 + 24 = 1568px!)
-	var left_box := _make_card(Vector2(0, 4), Vector2(772, 488))
-	p.add_child(left_box)
-	var lshot := TextureRect.new()
-	lshot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	lshot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	lshot.texture = _tex("res://assets/ui/tutorial/tut_combat_intents.png")
-	lshot.position = Vector2(18, 16)
-	lshot.size = Vector2(736, 412)
-	left_box.add_child(lshot)
-	var lcap := _make_lbl("red skull = danger!  boss arrow shows target.", Vector2(16, 438), Vector2(740, 38), 22, Color(0.96, 0.84, 0.48))
-	lcap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	left_box.add_child(lcap)
+	var tl := Label.new()
+	tl.text = "12. icon cheat sheet"
+	tl.add_theme_font_override("font", _font)
+	tl.add_theme_font_size_override("font_size", 32)
+	tl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
+	block.add_child(tl)
 
-	# Top Right: Zoomed Custom Ability Dice Tray (Lock, Reroll, Undo, End)
-	var right_box := _make_card(Vector2(796, 4), Vector2(772, 488))
-	p.add_child(right_box)
-	var rshot := TextureRect.new()
-	rshot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rshot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rshot.texture = _tex("res://assets/ui/tutorial/tut_combat_tray.png")
-	rshot.position = Vector2(16, 92)
-	rshot.size = Vector2(740, 260)
-	right_box.add_child(rshot)
-	var rcap := _make_lbl("your 3 hero dice + lock, reroll, undo & end.", Vector2(16, 438), Vector2(740, 38), 22, Color(0.96, 0.84, 0.48))
-	rcap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	right_box.add_child(rcap)
+	var sub := Label.new()
+	sub.text = "every battle icon at a glance:"
+	sub.add_theme_font_override("font", _font)
+	sub.add_theme_font_size_override("font_size", 24)
+	sub.add_theme_color_override("font_color", Color(0.90, 0.88, 0.80))
+	block.add_child(sub)
 
-	# Bottom: 4 Flush Step Cards (4x377 + 3x20 = 1568px exact!)
-	var steps := [
-		{"ico": "res://assets/ui/roguelite/icon_intent_attack.png", "title": "1. check right", "desc": "enemies show who they will hit and how hard."},
-		{"ico": "res://assets/ui/roguelite/icon_reroll.png",        "title": "2. lock & roll", "desc": "lock dice you like. reroll bad dice up to 2x."},
-		{"ico": "res://assets/ui/roguelite/icon_cleave.png",        "title": "3. click to cast", "desc": "click a hero's die, then click a glowing target."},
-		{"ico": "res://assets/ui/roguelite/icon_lethal_skull.png",  "title": "4. stop skulls", "desc": "red skull = hero dies! shield or heal, then hit end."},
-	]
-	for i in range(steps.size()):
-		var s: Dictionary = steps[i]
-		var card := _make_card(Vector2(i * 397, 512), Vector2(377, 236))
-		p.add_child(card)
-		var ic := TextureRect.new()
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = _tex(str(s["ico"]))
-		ic.position = Vector2(150, 18)
-		ic.size = Vector2(76, 76)
-		card.add_child(ic)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 14)
+	block.add_child(grid)
 
-		var tl := _make_lbl(str(s["title"]), Vector2(14, 102), Vector2(349, 36), 25, Color(0.98, 0.84, 0.44))
-		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.add_child(tl)
-		var dl := _make_lbl(str(s["desc"]), Vector2(18, 144), Vector2(341, 80), 20, Color(0.90, 0.88, 0.80))
-		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(dl)
-
-	return p
-
-
-func _build_page_icons(parent: Control) -> Control:
-	var p := Control.new()
-	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	parent.add_child(p)
-
-	# 4x4 Flush Grid of 16 Core Icons (4x377 + 3x20 = 1568px, 4x172 + 3x18 = 742px!)
 	var items := [
 		["res://assets/ui/roguelite/icon_intent_attack.png", "strike",   "hit 1 enemy."],
 		["res://assets/ui/roguelite/icon_cleave.png",        "cleave",   "hit all enemies."],
 		["res://assets/ui/rpg_systems/classes_stats/class_vanguard.png", "shield", "block hits this turn."],
-		["res://assets/ui/rpg_systems/inventory_items/item_health_vial.png", "heal", "get back lost hp."],
+		["res://assets/ui/rpg_systems/inventory_items/item_health_vial.png", "heal", "restore lost hp."],
 
-		["res://assets/ui/roguelite/icon_cantrip.png",       "cantrip",  "triggers free on roll!"],
-		["res://assets/ui/roguelite/icon_vampiric.png",      "vampiric", "heals half damage dealt."],
-		["res://assets/ui/roguelite/icon_execute.png",       "execute",  "2x hit on hurt foes!"],
+		["res://assets/ui/roguelite/icon_cantrip.png",       "cantrip",  "fires free on roll!"],
+		["res://assets/ui/roguelite/icon_vampiric.png",      "vampiric", "heals half damage."],
+		["res://assets/ui/roguelite/icon_execute.png",       "execute",  "2x vs hurt foes!"],
 		["res://assets/ui/roguelite/icon_copy_mirror.png",   "copy die", "copy an ally's die."],
 
 		["res://assets/ui/icons_extra/status_stats/status_poisoned.png",   "poison",  "hurts every turn."],
-		["res://assets/ui/roguelite/icon_shocked.png",                     "shock",   "enemy hits softer."],
-		["res://assets/ui/icons_extra/status_stats/status_ember_ward.png", "ward",    "blocks 1 bad status."],
-		["res://assets/ui/icons_extra/status_stats/status_inspired.png",   "empower", "boosts your next die."],
+		["res://assets/ui/roguelite/icon_shocked.png",                     "shock",   "foe hits softer."],
+		["res://assets/ui/icons_extra/status_stats/status_ember_ward.png", "ward",    "blocks 1 debuff."],
+		["res://assets/ui/icons_extra/status_stats/status_inspired.png",   "empower", "boosts next die."],
 
-		["res://assets/ui/roguelite/icon_lock_padlock.png",  "lock",    "keep die when rolling."],
-		["res://assets/ui/roguelite/icon_undo.png",          "undo",    "take back last move."],
-		["res://assets/ui/roguelite/icon_lethal_skull.png",  "danger!", "this hit will ko hero!"],
-		["res://assets/ui/icons_extra/status_stats/status_hollowed.png", "blank", "miss! reroll or forge it."],
+		["res://assets/ui/roguelite/icon_lock_padlock.png",  "lock",    "keep die on reroll."],
+		["res://assets/ui/roguelite/icon_undo.png",          "undo",    "undo last move."],
+		["res://assets/ui/roguelite/icon_lethal_skull.png",  "danger!", "hit will ko hero!"],
+		["res://assets/ui/icons_extra/status_stats/status_hollowed.png", "blank", "miss! reroll or forge."],
 	]
-	for i in range(items.size()):
-		var col: int = i % 4
-		var row: int = int(i / 4)
-		var it: Array = items[i]
-		var card := _make_card(Vector2(col * 397, 4 + row * 190), Vector2(377, 172))
-		p.add_child(card)
+	for it in items:
+		var card := Panel.new()
+		card.custom_minimum_size = Vector2(283, 118)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.08, 0.07, 0.11, 0.96)
+		sb.border_color = Color(0.46, 0.38, 0.24, 0.90)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		card.add_theme_stylebox_override("panel", sb)
+
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ic.texture = _tex(str(it[0]))
-		ic.position = Vector2(20, 44)
-		ic.size = Vector2(84, 84)
+		ic.position = Vector2(14, 27)
+		ic.size = Vector2(64, 64)
 		card.add_child(ic)
 
-		var tl := _make_lbl(str(it[1]), Vector2(122, 34), Vector2(240, 36), 26, Color(0.98, 0.84, 0.44))
-		card.add_child(tl)
-		var dl := _make_lbl(str(it[2]), Vector2(122, 78), Vector2(240, 74), 21, Color(0.90, 0.88, 0.80))
+		var nm := _make_lbl(str(it[1]), Vector2(90, 18), Vector2(184, 30), 23, Color(0.98, 0.84, 0.44))
+		card.add_child(nm)
+		var dl := _make_lbl(str(it[2]), Vector2(90, 52), Vector2(184, 54), 19, Color(0.90, 0.88, 0.80))
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(dl)
-
-	return p
-
-
-func _build_page_map_forge(parent: Control) -> Control:
-	var p := Control.new()
-	p.set_anchors_preset(Control.PRESET_FULL_RECT)
-	parent.add_child(p)
-
-	# Top Left: Map Screenshot + Simple Caption (2x772 + 24 = 1568px!)
-	var mbox := _make_card(Vector2(0, 4), Vector2(772, 470))
-	p.add_child(mbox)
-	var mshot := TextureRect.new()
-	mshot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mshot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mshot.texture = _tex("res://assets/ui/tutorial/tut_map.png")
-	mshot.position = Vector2(12, 12)
-	mshot.size = Vector2(748, 396)
-	mbox.add_child(mshot)
-	var mcap := _make_lbl("click any glowing gold pin left to right to reach the boss.", Vector2(14, 418), Vector2(744, 40), 21, Color(0.96, 0.84, 0.48))
-	mcap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mbox.add_child(mcap)
-
-	# Top Right: Die-Forge Screenshot + Simple Caption
-	var fbox := _make_card(Vector2(796, 4), Vector2(772, 470))
-	p.add_child(fbox)
-	var fshot := TextureRect.new()
-	fshot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fshot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	fshot.texture = _tex("res://assets/ui/tutorial/tut_forge.png")
-	fshot.position = Vector2(12, 12)
-	fshot.size = Vector2(748, 396)
-	fbox.add_child(fshot)
-	var fcap := _make_lbl("after fights or at a forge, swap weak die faces for strong ones!", Vector2(14, 418), Vector2(744, 40), 21, Color(0.96, 0.84, 0.48))
-	fcap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fbox.add_child(fcap)
-
-	# Bottom: 7 Flush Map Pin Cards (7x212 + 6x14 = 1568px exact!)
-	var pins := [
-		["res://assets/ui/roguelite/pin_skirmish.png",               "fight",      "gold & new die"],
-		["res://assets/ui/roguelite/pin_elite.png",                  "hard fight", "relic & gold"],
-		["res://assets/ui/roguelite/pin_forge.png",                  "die-forge",  "upgrade a die"],
-		["res://assets/ui/roguelite/pin_vault.png",                  "vault",      "free relic"],
-		["res://assets/ui/rpg_systems/map_factions/pin_tavern_safe.png", "tavern", "heal or swap"],
-		["res://assets/ui/roguelite/pin_curio.png",                  "mystery",    "pick a deal"],
-		["res://assets/ui/rpg_systems/map_factions/pin_boss_danger.png", "act boss", "win the act!"],
-	]
-	for i in range(pins.size()):
-		var pi: Array = pins[i]
-		var card := _make_card(Vector2(i * 226, 496), Vector2(212, 252))
-		p.add_child(card)
-		var ic := TextureRect.new()
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = _tex(str(pi[0]))
-		ic.position = Vector2(60, 24)
-		ic.size = Vector2(92, 92)
-		card.add_child(ic)
-
-		var tl := _make_lbl(str(pi[1]), Vector2(10, 132), Vector2(192, 34), 24, Color(0.98, 0.84, 0.44))
-		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.add_child(tl)
-		var dl := _make_lbl(str(pi[2]), Vector2(10, 174), Vector2(192, 58), 20, Color(0.88, 0.86, 0.78))
-		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(dl)
-
-	return p
-
-
-func _show_page(idx: int) -> void:
-	_page_idx = clampi(idx, 0, _pages.size() - 1)
-	for i in range(_pages.size()):
-		_pages[i].visible = (i == _page_idx)
-	for i in range(_tab_btns.size()):
-		var b: TextureButton = _tab_btns[i]
-		var is_act: bool = (i == _page_idx)
-		b.set_meta("_is_act", is_act)
-		b.texture_normal = _tex("res://assets/ui/buttons/%s.png" % ("btn_light_gold_md_menu_260x64" if is_act else "btn_dark_md_menu_260x64"))
-		var lbl: Label = b.get_child(0) as Label
-		if lbl != null:
-			lbl.add_theme_color_override("font_color", Color(0.16, 0.10, 0.04) if is_act else Color(0.95, 0.89, 0.77))
-	_btn_prev.visible = (_page_idx > 0)
-	_page_lbl.text = "%d / %d" % [_page_idx + 1, _pages.size()]
-	if _btn_next_lbl != null:
-		_btn_next_lbl.text = "got it!" if _page_idx == _pages.size() - 1 else "next"
-
-
-func _make_card(pos: Vector2, sz: Vector2) -> Panel:
-	var p := Panel.new()
-	p.position = pos
-	p.size = sz
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.07, 0.11, 0.96)
-	sb.border_color = Color(0.50, 0.40, 0.24, 0.92)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	p.add_theme_stylebox_override("panel", sb)
-	return p
+		grid.add_child(card)
 
 
 func _make_btn(txt: String, pos: Vector2, sz: Vector2, fsz: int) -> TextureButton:
@@ -400,10 +313,7 @@ func _make_btn(txt: String, pos: Vector2, sz: Vector2, fsz: int) -> TextureButto
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(l)
 	b.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.16, 0.10, 0.04)))
-	b.mouse_exited.connect(func() -> void:
-		var is_act: bool = bool(b.get_meta("_is_act")) if b.has_meta("_is_act") else false
-		l.add_theme_color_override("font_color", Color(0.16, 0.10, 0.04) if is_act else Color(0.95, 0.89, 0.77))
-	)
+	b.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77)))
 	return b
 
 
