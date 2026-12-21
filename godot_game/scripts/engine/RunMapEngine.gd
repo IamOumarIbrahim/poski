@@ -8,7 +8,7 @@ extends RefCounted
 const NODE_TYPES := ["skirmish", "elite", "forge", "vault", "tavern", "curio", "boss"]
 
 
-static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerator) -> Dictionary:
+static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerator, excluded_portrait_ids: Array = []) -> Dictionary:
 	var biome_act: int = ((act - 1) % 3) + 1
 	var bg_pool: Array = (RogueliteCatalog.ACT_BACKGROUNDS[biome_act] as Array).duplicate()
 	# Shuffle bg pool deterministically with rng
@@ -29,7 +29,7 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 			var nid: String = "a%d_c%d_r%d" % [act, col, row]
 			var enemies: Array = []
 			if ntype in ["skirmish", "elite", "boss"]:
-				enemies = _pick_encounter_enemies(biome_act, ntype, ascension, rng)
+				enemies = _pick_encounter_enemies(biome_act, ntype, ascension, rng, excluded_portrait_ids)
 			var bg_choice: String = str(bg_pool[bg_cursor % bg_pool.size()])
 			bg_cursor += 1
 			col_nodes.append({
@@ -115,34 +115,54 @@ static func _pick_node_type(col: int, row: int, ascension: int, rng: RandomNumbe
 	return "tavern" if col == 4 else "vault"
 
 
-static func _pick_encounter_enemies(biome_act: int, ntype: String, ascension: int, rng: RandomNumberGenerator) -> Array:
+static func _pick_encounter_enemies(biome_act: int, ntype: String, ascension: int, rng: RandomNumberGenerator, excluded_portrait_ids: Array = []) -> Array:
 	var enemies_cat: Dictionary = RogueliteCatalog.get_enemies()
+	var is_allowed := func(eid: String) -> bool:
+		var e: Dictionary = enemies_cat.get(eid, {})
+		return not excluded_portrait_ids.has(str(e.get("portrait_id", "")))
+
 	if ntype == "boss":
+		var boss_choices: Array = []
 		if biome_act == 1:
-			return ["boss_voss"] if rng.randf() < 0.5 else ["boss_isolde"]
+			boss_choices = [["boss_voss"], ["boss_isolde"]]
 		elif biome_act == 2:
-			return ["boss_python"] if rng.randf() < 0.5 else ["boss_jinn"]
+			boss_choices = [["boss_python"], ["boss_jinn"]]
 		else:
-			var roll: float = rng.randf()
-			var res: Array = []
-			if roll < 0.36:
-				res = ["boss_camille"]
-			elif roll < 0.70:
-				res = ["boss_vorgath"]
-			else:
-				res = ["boss_solenne", "boss_nyxara"]
-			if ascension >= 20 and res.size() < 3:
-				res.append("en_elite_raven")
-			return res
+			boss_choices = [["boss_camille"], ["boss_vorgath"], ["boss_solenne", "boss_nyxara"]]
+		var valid_bosses: Array = []
+		for grp in boss_choices:
+			var ok := true
+			for bid in grp:
+				if not is_allowed.call(str(bid)):
+					ok = false
+					break
+			if ok:
+				valid_bosses.append(grp)
+		if valid_bosses.is_empty():
+			for eid in enemies_cat.keys():
+				if str(enemies_cat[eid]["tier"]) == "boss" and is_allowed.call(str(eid)):
+					valid_bosses.append([str(eid)])
+		var res: Array = (valid_bosses[rng.randi_range(0, valid_bosses.size() - 1)] as Array).duplicate() if not valid_bosses.is_empty() else ["boss_vorgath"]
+		if biome_act == 3 and ascension >= 20 and res.size() < 3 and is_allowed.call("en_elite_raven"):
+			res.append("en_elite_raven")
+		return res
 
 	var normals: Array = []
 	var elites: Array = []
 	for eid in enemies_cat.keys():
 		var e: Dictionary = enemies_cat[eid]
-		if int(e["act"]) == biome_act:
+		if int(e["act"]) == biome_act and is_allowed.call(str(eid)):
 			if str(e["tier"]) == "normal":
 				normals.append(eid)
 			elif str(e["tier"]) == "elite":
+				elites.append(eid)
+	if normals.is_empty():
+		for eid in enemies_cat.keys():
+			if str(enemies_cat[eid]["tier"]) == "normal" and is_allowed.call(str(eid)):
+				normals.append(eid)
+	if elites.is_empty():
+		for eid in enemies_cat.keys():
+			if str(enemies_cat[eid]["tier"]) == "elite" and is_allowed.call(str(eid)):
 				elites.append(eid)
 
 	if ntype == "elite":
@@ -153,12 +173,17 @@ static func _pick_encounter_enemies(biome_act: int, ntype: String, ascension: in
 			out.append(normals[rng.randi_range(0, normals.size() - 1)])
 		return out
 
-	# Skirmish: 2 enemies in Act 1-2, 2-3 in Act 3
+	# Skirmish: 2 enemies in Act 1-2, 2-3 in Act 3 (avoid duplicate foes in same fight when pool allows)
 	var count: int = 2 if (biome_act < 3 or rng.randf() < 0.65) else 3
 	var out2: Array = []
+	var pool_n: Array = normals.duplicate()
 	for _i in range(count):
-		if not normals.is_empty():
-			out2.append(normals[rng.randi_range(0, normals.size() - 1)])
+		if pool_n.is_empty():
+			pool_n = normals.duplicate()
+		if not pool_n.is_empty():
+			var pi: int = rng.randi_range(0, pool_n.size() - 1)
+			out2.append(pool_n[pi])
+			pool_n.remove_at(pi)
 	return out2
 
 

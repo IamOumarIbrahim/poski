@@ -37,6 +37,18 @@ var _btn_undo: TextureButton
 var _btn_end: TextureButton
 var _hint_lbl: Label
 var _portrait_mats: Array[ShaderMaterial] = []
+var _prev_hp_map: Dictionary = {}
+var _prev_combat_key: String = ""
+var _hero_cards: Array[Control] = []
+var _enemy_cards: Array[Control] = []
+var _pulse_boxes: Array[Dictionary] = []
+var _pulse_t: float = 0.0
+var _drag_hero_idx: int = -1
+var _drag_start_pos: Vector2 = Vector2.ZERO
+var _drag_active: bool = false
+var _drag_ghost: Panel = null
+var _drag_ghost_ico: TextureRect = null
+var _drag_ghost_lbl: Label = null
 
 
 func setup(font_alagard: Font, tex_loader: Callable, living_sh: Shader, atmo_sh: Shader) -> void:
@@ -170,7 +182,7 @@ func _build_ui() -> void:
 		"undo", Vector2(ctrl_x, 103), Vector2(332, 74), "undo last die cast (before reroll)"
 	)
 	_btn_undo.pressed.connect(func() -> void:
-		AudioManager.play_sfx("page", 0.05)
+		AudioManager.play_sfx("undo", 0.04)
 		_selected_hero_idx = -1
 		undo_requested.emit()
 	)
@@ -181,11 +193,108 @@ func _build_ui() -> void:
 		"end", Vector2(ctrl_x, 188), Vector2(332, 74), "end turn & resolve enemy intents"
 	)
 	_btn_end.pressed.connect(func() -> void:
-		AudioManager.play_sfx("page", 0.06)
+		AudioManager.play_sfx("end_turn", 0.04)
 		_selected_hero_idx = -1
 		end_turn_requested.emit()
 	)
 	tray.add_child(_btn_end)
+
+	# Floating Drag-and-Drop Ghost Cursor (for dragging Shield/Heal/Strike dice onto targets)
+	_drag_ghost = Panel.new()
+	_drag_ghost.visible = false
+	_drag_ghost.size = Vector2(168, 62)
+	_drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_ghost.z_index = 90
+	var gsb := StyleBoxFlat.new()
+	gsb.bg_color = Color(0.10, 0.08, 0.14, 0.94)
+	gsb.border_color = Color(0.98, 0.86, 0.42, 0.98)
+	gsb.set_border_width_all(2)
+	gsb.set_corner_radius_all(8)
+	_drag_ghost.add_theme_stylebox_override("panel", gsb)
+	_drag_ghost_ico = TextureRect.new()
+	_drag_ghost_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_drag_ghost_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_drag_ghost_ico.position = Vector2(10, 9)
+	_drag_ghost_ico.size = Vector2(44, 44)
+	_drag_ghost_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_ghost.add_child(_drag_ghost_ico)
+	_drag_ghost_lbl = _make_lbl("", Vector2(60, 14), Vector2(100, 34), 20, Color(0.98, 0.92, 0.72))
+	_drag_ghost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_ghost.add_child(_drag_ghost_lbl)
+	add_child(_drag_ghost)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if not _pulse_boxes.is_empty():
+		_pulse_t += delta * 4.2
+		var glow: float = 0.5 + 0.5 * sin(_pulse_t)
+		for entry in _pulse_boxes:
+			var sb: StyleBoxFlat = entry["sb"]
+			var base_col: Color = entry["base"]
+			var hi_col: Color = entry["hi"]
+			if sb != null:
+				sb.border_color = base_col.lerp(hi_col, glow)
+	if _drag_hero_idx >= 0 and _drag_active and _drag_ghost != null:
+		_drag_ghost.global_position = get_global_mouse_position() - Vector2(84, 31)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or _drag_hero_idx < 0:
+		return
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if not _drag_active and mm.position.distance_to(_drag_start_pos) > 14.0:
+			_drag_active = true
+			if _selected_hero_idx != _drag_hero_idx:
+				_selected_hero_idx = _drag_hero_idx
+				refresh(_run_state)
+			if _drag_ghost != null:
+				_drag_ghost.visible = true
+				_drag_ghost.global_position = mm.global_position - Vector2(84, 31)
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed:
+			var dragged_idx: int = _drag_hero_idx
+			var was_dragging: bool = _drag_active
+			_cancel_drag()
+			if was_dragging:
+				_handle_drag_drop(dragged_idx, mb.global_position)
+
+
+func _cancel_drag() -> void:
+	_drag_hero_idx = -1
+	_drag_active = false
+	if _drag_ghost != null:
+		_drag_ghost.visible = false
+
+
+func _handle_drag_drop(hero_idx: int, drop_pos: Vector2) -> void:
+	var c: Dictionary = _run_state.get("combat", {})
+	var heroes: Array = c.get("heroes", [])
+	if hero_idx < 0 or hero_idx >= heroes.size():
+		return
+	var rf: Dictionary = heroes[hero_idx].get("rolled_face", {})
+	var tgt: String = str(rf.get("target", "enemy"))
+	if tgt in ["ally", "all_allies", "self"]:
+		for i in range(_hero_cards.size()):
+			var card := _hero_cards[i]
+			if is_instance_valid(card) and card.get_global_rect().has_point(drop_pos):
+				if tgt == "ally":
+					allocate_requested.emit(hero_idx, "ally", i)
+				else:
+					allocate_requested.emit(hero_idx, tgt, 0)
+				return
+	if tgt in ["enemy", "all_enemies"]:
+		for i in range(_enemy_cards.size()):
+			var card := _enemy_cards[i]
+			if is_instance_valid(card) and card.get_global_rect().has_point(drop_pos):
+				if tgt == "enemy":
+					allocate_requested.emit(hero_idx, "enemy", i)
+				else:
+					allocate_requested.emit(hero_idx, tgt, 0)
+				return
 
 
 func refresh(run_state: Dictionary) -> void:
@@ -197,6 +306,13 @@ func refresh(run_state: Dictionary) -> void:
 	_bg_rect.texture = _tex(RogueliteCatalog.bg_res(str(c.get("bg", "01_cathedral_street.png"))))
 	_turn_lbl.text = str(int(c.get("turn", 1)))
 	_gold_lbl.text = str(int(_run_state.get("gold", 0)))
+
+	# Reset HP animation baselines cleanly when entering a new encounter
+	var c_key: String = "%s_%s_%d" % [str(_run_state.get("run_id", "")), str(_run_state.get("last_node_id", "")), int(c.get("act", 1))]
+	if c_key != _prev_combat_key:
+		_prev_combat_key = c_key
+		_prev_hp_map.clear()
+		_cancel_drag()
 
 	# Validate selected die
 	var heroes: Array = c.get("heroes", [])
@@ -217,18 +333,23 @@ func refresh(run_state: Dictionary) -> void:
 
 	var sel_target_mode: String = ""
 	var sel_kind: String = ""
+	var sel_icon: String = ""
 	if _selected_hero_idx >= 0:
 		var sel_f: Dictionary = heroes[_selected_hero_idx].get("rolled_face", {})
 		sel_target_mode = str(sel_f.get("target", ""))
 		sel_kind = str(sel_f.get("kind", ""))
+		sel_icon = str(sel_f.get("icon", sel_kind))
+		var action_verb: String = sel_kind.replace("_", " ")
 		if sel_target_mode == "enemy":
-			_hint_lbl.text = "target enemy"
+			_hint_lbl.text = "click or drag onto enemy (%s)" % action_verb
 		elif sel_kind == "copy_die":
-			_hint_lbl.text = "target ally die to copy"
+			_hint_lbl.text = "click or drag onto ally to copy die"
 		elif sel_target_mode == "ally":
-			_hint_lbl.text = "target ally"
-		elif sel_target_mode in ["all_enemies", "all_allies", "self"]:
-			_hint_lbl.text = "click die to cast"
+			_hint_lbl.text = "click or drag onto ally (%s)" % action_verb
+		elif sel_target_mode == "self":
+			_hint_lbl.text = "click die to apply (%s)" % action_verb
+		elif sel_target_mode in ["all_enemies", "all_allies"]:
+			_hint_lbl.text = "click die to cast (%s)" % action_verb
 		else:
 			_hint_lbl.text = ""
 	else:
@@ -267,8 +388,11 @@ func refresh(run_state: Dictionary) -> void:
 
 	# Rebuild Portrait Cards & Dice Tray
 	_portrait_mats.clear()
-	_rebuild_heroes(c, sel_target_mode, sel_kind)
-	_rebuild_enemies(c, sel_target_mode)
+	_pulse_boxes.clear()
+	_hero_cards.clear()
+	_enemy_cards.clear()
+	_rebuild_heroes(c, sel_target_mode, sel_kind, sel_icon)
+	_rebuild_enemies(c, sel_target_mode, sel_kind, sel_icon)
 	_rebuild_dice_tray(c)
 
 	var r_left: int = int(c.get("rerolls_left", 0))
@@ -287,7 +411,7 @@ func refresh(run_state: Dictionary) -> void:
 	_btn_undo.modulate = Color.WHITE if can_undo else Color(0.55, 0.55, 0.60, 0.65)
 
 
-func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String) -> void:
+func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, sel_icon: String) -> void:
 	for ch in _heroes_box.get_children():
 		ch.queue_free()
 	var heroes: Array = c.get("heroes", [])
@@ -296,10 +420,12 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String) -
 		var h: Dictionary = heroes[i]
 		var alive: bool = bool(h.get("alive", false))
 		var is_valid_ally_target: bool = (alive and sel_target_mode == "ally" and _selected_hero_idx >= 0)
+		var is_auto_ally_cast: bool = (alive and sel_target_mode in ["all_allies", "self"] and _selected_hero_idx >= 0 and (sel_target_mode == "all_allies" or i == _selected_hero_idx))
 		if is_valid_ally_target and sel_kind == "copy_die":
 			var tgt_kind: String = str(h.get("rolled_face", {}).get("kind", "blank"))
 			if i == _selected_hero_idx or tgt_kind == "blank" or tgt_kind == "copy_die":
 				is_valid_ally_target = false
+		var is_clickable_ally: bool = is_valid_ally_target or is_auto_ally_cast
 		var is_sel_hero: bool = (i == _selected_hero_idx)
 		var prev: Dictionary = previews[i] if i < previews.size() else {}
 		var inc_dmg: int = int(prev.get("after_shield", 0))
@@ -307,16 +433,18 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String) -
 
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(640, 208)
-		card.disabled = not is_valid_ally_target
-		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_valid_ally_target else Control.CURSOR_ARROW
+		card.disabled = not is_clickable_ally
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_clickable_ally else Control.CURSOR_ARROW
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.07, 0.06, 0.09, 0.90) if alive else Color(0.05, 0.04, 0.06, 0.58)
-		sb.border_color = Color(0.42, 0.96, 0.62) if is_valid_ally_target else (Color(0.96, 0.80, 0.36) if is_sel_hero else Color(0.46, 0.38, 0.26))
-		sb.set_border_width_all(3 if (is_valid_ally_target or is_sel_hero) else 2)
+		sb.border_color = Color(0.32, 0.94, 0.66) if is_clickable_ally else (Color(0.96, 0.80, 0.36) if is_sel_hero else Color(0.46, 0.38, 0.26))
+		sb.set_border_width_all(3 if (is_clickable_ally or is_sel_hero) else 2)
 		sb.set_corner_radius_all(8)
-		sb.shadow_color = Color(0, 0, 0, 0.65)
-		sb.shadow_size = 12
+		sb.shadow_color = Color(0.18, 0.82, 0.56, 0.45) if is_clickable_ally else Color(0, 0, 0, 0.65)
+		sb.shadow_size = 16 if is_clickable_ally else 12
 		sb.shadow_offset = Vector2(0, 6)
+		if is_clickable_ally:
+			_pulse_boxes.append({"sb": sb, "base": Color(0.24, 0.78, 0.58), "hi": Color(0.62, 1.0, 0.84)})
 		card.add_theme_stylebox_override("normal", sb)
 		card.add_theme_stylebox_override("disabled", sb)
 		var sbh := sb.duplicate() as StyleBoxFlat
@@ -361,27 +489,13 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String) -
 			wl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(wl)
 
-		# HP Bar + Heart Icon + Shield Icon
-		var hp_bg := ColorRect.new()
-		hp_bg.color = Color(0.14, 0.06, 0.08, 0.95)
-		hp_bg.position = Vector2(286, 52)
-		hp_bg.size = Vector2(228, 26)
-		hp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(hp_bg)
-
-		var hp_ratio: float = clampf(float(int(h["hp"])) / maxf(1.0, float(int(h["hp_max"]))), 0.0, 1.0)
-		var hp_fill := ColorRect.new()
-		hp_fill.color = Color(0.76, 0.20, 0.24, 1.0)
-		hp_fill.position = Vector2(288, 54)
-		hp_fill.size = Vector2(224.0 * hp_ratio, 22)
-		hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(hp_fill)
-
-		var hpl := _make_lbl("%d/%d" % [int(h["hp"]), int(h["hp_max"])], Vector2(286, 52), Vector2(228, 26), 19, Color(0.98, 0.94, 0.88))
-		hpl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hpl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hpl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(hpl)
+		# Animated HP Bar (smooth rising heal / trailing damage transition!) + Shield Icon
+		var h_cur_hp: int = int(h["hp"])
+		var h_max_hp: int = maxi(1, int(h["hp_max"]))
+		var h_key: String = "h_%s" % str(h["id"])
+		var h_prev_hp: int = int(_prev_hp_map.get(h_key, h_cur_hp))
+		_prev_hp_map[h_key] = h_cur_hp
+		_build_animated_hp_bar(card, Vector2(286, 52), Vector2(228, 26), h_prev_hp, h_cur_hp, h_max_hp, Color(0.76, 0.20, 0.24, 1.0))
 
 		if int(h.get("shield", 0)) > 0:
 			card.add_child(_make_ico(_tex("res://assets/ui/rpg_systems/classes_stats/class_vanguard.png"), Vector2(524, 48), Vector2(34, 34), "shield"))
@@ -407,15 +521,25 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String) -
 			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(bl)
 
+		# Clear Visual Target Pill when an ally-targeted die (Shield/Heal/Cleanse/Empower/Copy) is active
+		if is_clickable_ally and not sel_kind.is_empty():
+			var pill_txt: String = ("click -> " + sel_kind.replace("_", " ")) if is_valid_ally_target else ("click -> apply")
+			_add_target_pill(card, Vector2(442, 160), Vector2(186, 36), _tex(RogueliteCatalog.icon_res(sel_icon)), pill_txt, Color(0.10, 0.30, 0.22, 0.95), Color(0.46, 1.0, 0.74))
+
 		var cap_i: int = i
+		var cap_mode: String = sel_target_mode
 		card.pressed.connect(func() -> void:
 			if _selected_hero_idx >= 0:
-				allocate_requested.emit(_selected_hero_idx, "ally", cap_i)
+				if cap_mode == "ally":
+					allocate_requested.emit(_selected_hero_idx, "ally", cap_i)
+				elif cap_mode in ["all_allies", "self"]:
+					allocate_requested.emit(_selected_hero_idx, cap_mode, 0)
 		)
 		_heroes_box.add_child(card)
+		_hero_cards.append(card)
 
 
-func _rebuild_enemies(c: Dictionary, sel_target_mode: String) -> void:
+func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, sel_icon: String) -> void:
 	for ch in _enemies_box.get_children():
 		ch.queue_free()
 	var enemies: Array = c.get("enemies", [])
@@ -423,7 +547,7 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String) -> void:
 	for i in range(enemies.size()):
 		var en: Dictionary = enemies[i]
 		var alive: bool = bool(en.get("alive", false))
-		var is_valid_target: bool = (alive and sel_target_mode == "enemy" and _selected_hero_idx >= 0)
+		var is_valid_target: bool = (alive and sel_target_mode in ["enemy", "all_enemies"] and _selected_hero_idx >= 0)
 
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(640, 208)
@@ -434,9 +558,11 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String) -> void:
 		sb.border_color = Color(0.98, 0.40, 0.36) if is_valid_target else (Color(0.86, 0.28, 0.30) if bool(en.get("is_boss", false)) else Color(0.46, 0.32, 0.32))
 		sb.set_border_width_all(3 if (is_valid_target or bool(en.get("is_boss", false))) else 2)
 		sb.set_corner_radius_all(8)
-		sb.shadow_color = Color(0, 0, 0, 0.65)
-		sb.shadow_size = 12
+		sb.shadow_color = Color(0.88, 0.22, 0.22, 0.42) if is_valid_target else Color(0, 0, 0, 0.65)
+		sb.shadow_size = 16 if is_valid_target else 12
 		sb.shadow_offset = Vector2(0, 6)
+		if is_valid_target:
+			_pulse_boxes.append({"sb": sb, "base": Color(0.88, 0.28, 0.26), "hi": Color(1.0, 0.72, 0.42)})
 		card.add_theme_stylebox_override("normal", sb)
 		card.add_theme_stylebox_override("disabled", sb)
 		var sbh := sb.duplicate() as StyleBoxFlat
@@ -469,26 +595,12 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String) -> void:
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(nm)
 
-		var hp_bg := ColorRect.new()
-		hp_bg.color = Color(0.14, 0.05, 0.07, 0.95)
-		hp_bg.position = Vector2(16, 52)
-		hp_bg.size = Vector2(236, 26)
-		hp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(hp_bg)
-
-		var hp_ratio: float = clampf(float(int(en["hp"])) / maxf(1.0, float(int(en["hp_max"]))), 0.0, 1.0)
-		var hp_fill := ColorRect.new()
-		hp_fill.color = Color(0.84, 0.18, 0.24, 1.0)
-		hp_fill.position = Vector2(18, 54)
-		hp_fill.size = Vector2(232.0 * hp_ratio, 22)
-		hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(hp_fill)
-
-		var hpl := _make_lbl("%d/%d" % [int(en["hp"]), int(en["hp_max"])], Vector2(16, 52), Vector2(236, 26), 19, Color(0.98, 0.94, 0.88))
-		hpl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hpl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hpl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(hpl)
+		var e_cur_hp: int = int(en["hp"])
+		var e_max_hp: int = maxi(1, int(en["hp_max"]))
+		var e_key: String = "e_%s" % str(en["uid"])
+		var e_prev_hp: int = int(_prev_hp_map.get(e_key, e_cur_hp))
+		_prev_hp_map[e_key] = e_cur_hp
+		_build_animated_hp_bar(card, Vector2(16, 52), Vector2(236, 26), e_prev_hp, e_cur_hp, e_max_hp, Color(0.84, 0.18, 0.24, 1.0))
 
 		if int(en.get("shield", 0)) > 0:
 			card.add_child(_make_ico(_tex("res://assets/ui/rpg_systems/classes_stats/class_vanguard.png"), Vector2(262, 48), Vector2(34, 34), "enemy shield"))
@@ -552,12 +664,21 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String) -> void:
 					th_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 					intent_bar.add_child(th_ico)
 
+		if is_valid_target and not sel_kind.is_empty():
+			var e_pill: String = "click -> " + sel_kind.replace("_", " ")
+			_add_target_pill(card, Vector2(376, 160), Vector2(242, 34), _tex(RogueliteCatalog.icon_res(sel_icon)), e_pill, Color(0.32, 0.08, 0.10, 0.94), Color(1.0, 0.56, 0.42))
+
 		var cap_i: int = i
+		var cap_emode: String = sel_target_mode
 		card.pressed.connect(func() -> void:
 			if _selected_hero_idx >= 0:
-				allocate_requested.emit(_selected_hero_idx, "enemy", cap_i)
+				if cap_emode == "enemy":
+					allocate_requested.emit(_selected_hero_idx, "enemy", cap_i)
+				elif cap_emode == "all_enemies":
+					allocate_requested.emit(_selected_hero_idx, "all_enemies", 0)
 		)
 		_enemies_box.add_child(card)
+		_enemy_cards.append(card)
 
 
 func _rebuild_dice_tray(c: Dictionary) -> void:
@@ -601,8 +722,9 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 		lock_btn.disabled = (not alive or used)
 		lock_btn.modulate = Color(1.2, 1.1, 0.6, 1.0) if locked else Color(0.62, 0.62, 0.68, 0.70)
 		var cap_i: int = i
+		var cap_was_locked: bool = locked
 		lock_btn.pressed.connect(func() -> void:
-			AudioManager.play_sfx("click", 0.05)
+			AudioManager.play_sfx("unlock" if cap_was_locked else "lock", 0.04)
 			toggle_lock_requested.emit(cap_i)
 		)
 		holder.add_child(lock_btn)
@@ -649,21 +771,182 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 			kw_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			die_btn.add_child(kw_ico)
 		var short_sub: String = kind.replace("_", " ")
-		var sl := _make_lbl(short_sub, Vector2(146, 110), Vector2(184, 50), 21, Color(0.84, 0.82, 0.76))
-		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var sl := _make_lbl(short_sub, Vector2(146, 98), Vector2(184, 34), 21, Color(0.88, 0.85, 0.78))
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		die_btn.add_child(sl)
 
+		# Clear Action Cue Badge inside each usable die card
 		var cap_target: String = str(rf.get("target", "enemy"))
+		var cap_kind: String = kind
+		var cap_icon: String = str(rf.get("icon", kind))
+		if alive and not used and not is_blank:
+			var cue_txt: String = ""
+			var cue_col: Color = Color(0.96, 0.84, 0.44)
+			if cap_target == "self":
+				cue_txt = "click: self"
+				cue_col = Color(0.56, 0.94, 0.82)
+			elif cap_target == "all_allies":
+				cue_txt = "click: all allies"
+				cue_col = Color(0.56, 0.94, 0.82)
+			elif cap_target == "all_enemies":
+				cue_txt = "click: all foes"
+				cue_col = Color(1.0, 0.62, 0.44)
+			elif cap_target == "ally":
+				cue_txt = "click / drag -> ally"
+				cue_col = Color(0.46, 0.98, 0.68)
+			else:
+				cue_txt = "click / drag -> foe"
+				cue_col = Color(1.0, 0.56, 0.48)
+			var cl := _make_lbl(cue_txt, Vector2(146, 136), Vector2(188, 28), 16, cue_col)
+			cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			die_btn.add_child(cl)
+
+			# Press-and-drag support on targeted dice
+			die_btn.button_down.connect(func() -> void:
+				_drag_hero_idx = cap_i
+				_drag_start_pos = get_viewport().get_mouse_position()
+				_drag_active = false
+				if _drag_ghost_ico != null:
+					_drag_ghost_ico.texture = _tex(RogueliteCatalog.icon_res(cap_icon))
+				if _drag_ghost_lbl != null:
+					_drag_ghost_lbl.text = cap_kind.replace("_", " ")
+			)
+
+		# 1-Click Auto-Apply for self / all_allies / all_enemies / single-valid-target actions!
 		die_btn.pressed.connect(func() -> void:
-			AudioManager.play_sfx("click", 0.05)
+			if _drag_active:
+				return
+			_cancel_drag()
 			if cap_target in ["all_enemies", "all_allies", "self"]:
 				allocate_requested.emit(cap_i, cap_target, 0)
-			else:
-				_selected_hero_idx = cap_i
-				refresh(_run_state)
+				return
+			# Auto-apply if there is literally only 1 valid target (zero extra clicks!)
+			var c_now: Dictionary = _run_state.get("combat", {})
+			if cap_target == "ally":
+				var valid_allies: Array[int] = []
+				var hs: Array = c_now.get("heroes", [])
+				for hi in range(hs.size()):
+					if not bool(hs[hi].get("alive", false)):
+						continue
+					if cap_kind == "copy_die":
+						var tk: String = str(hs[hi].get("rolled_face", {}).get("kind", "blank"))
+						if hi == cap_i or tk == "blank" or tk == "copy_die":
+							continue
+					valid_allies.append(hi)
+				if valid_allies.size() == 1:
+					allocate_requested.emit(cap_i, "ally", valid_allies[0])
+					return
+			elif cap_target == "enemy":
+				var valid_enemies: Array[int] = []
+				var es: Array = c_now.get("enemies", [])
+				for ei in range(es.size()):
+					if bool(es[ei].get("alive", false)):
+						valid_enemies.append(ei)
+				if valid_enemies.size() == 1:
+					allocate_requested.emit(cap_i, "enemy", valid_enemies[0])
+					return
+			AudioManager.play_sfx("click", 0.05)
+			_selected_hero_idx = cap_i
+			refresh(_run_state)
 		)
 		holder.add_child(die_btn)
+
+
+func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp: int, cur_hp: int, max_hp: int, fill_col: Color) -> void:
+	var hp_bg := ColorRect.new()
+	hp_bg.color = Color(0.14, 0.05, 0.07, 0.95)
+	hp_bg.position = pos
+	hp_bg.size = sz
+	hp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(hp_bg)
+
+	var inner_w: float = sz.x - 4.0
+	var inner_h: float = sz.y - 4.0
+	var prev_r: float = clampf(float(prev_hp) / maxf(1.0, float(max_hp)), 0.0, 1.0)
+	var cur_r: float = clampf(float(cur_hp) / maxf(1.0, float(max_hp)), 0.0, 1.0)
+
+	var hp_trail := ColorRect.new()
+	hp_trail.position = Vector2(pos.x + 2.0, pos.y + 2.0)
+	hp_trail.size = Vector2(inner_w * prev_r, inner_h)
+	hp_trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(hp_trail)
+
+	var hp_fill := ColorRect.new()
+	hp_fill.color = fill_col
+	hp_fill.position = Vector2(pos.x + 2.0, pos.y + 2.0)
+	hp_fill.size = Vector2(inner_w * prev_r, inner_h)
+	hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(hp_fill)
+
+	if cur_hp < prev_hp:
+		# Damage transition: crisp fill drop + lingering gold-white ghost trail
+		hp_trail.color = Color(1.0, 0.84, 0.44, 0.95)
+		var tw_f := create_tween()
+		tw_f.tween_property(hp_fill, "size:x", inner_w * cur_r, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		var tw_t := create_tween()
+		tw_t.tween_interval(0.10)
+		tw_t.tween_property(hp_trail, "size:x", inner_w * cur_r, 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5 - 32.0, pos.y - 24.0), "-%d" % (prev_hp - cur_hp), Color(1.0, 0.36, 0.32))
+	elif cur_hp > prev_hp:
+		# Heal transition: emerald target preview + smooth rising fill
+		hp_trail.color = Color(0.32, 0.96, 0.58, 0.95)
+		hp_trail.size.x = inner_w * cur_r
+		var tw_h := create_tween()
+		tw_h.tween_property(hp_fill, "size:x", inner_w * cur_r, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5 - 32.0, pos.y - 24.0), "+%d" % (cur_hp - prev_hp), Color(0.38, 1.0, 0.62))
+	else:
+		hp_trail.visible = false
+		hp_fill.size.x = inner_w * cur_r
+
+	var hpl := _make_lbl("%d/%d" % [cur_hp, max_hp], pos, sz, 19, Color(0.98, 0.94, 0.88))
+	hpl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hpl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hpl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(hpl)
+
+
+func _spawn_hp_delta(parent: Control, pos: Vector2, txt: String, col: Color) -> void:
+	var dl := _make_lbl(txt, pos, Vector2(68, 28), 24, col)
+	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dl.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.04))
+	dl.add_theme_constant_override("outline_size", 5)
+	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dl.z_index = 20
+	parent.add_child(dl)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(dl, "position:y", pos.y - 28.0, 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dl, "modulate:a", 0.0, 0.72).set_delay(0.18)
+	tw.chain().tween_callback(func() -> void:
+		if is_instance_valid(dl):
+			dl.queue_free()
+	)
+
+
+func _add_target_pill(parent: Control, pos: Vector2, sz: Vector2, icon_tex: Texture2D, txt: String, bg_col: Color, border_col: Color) -> void:
+	var pill := Panel.new()
+	pill.position = pos
+	pill.size = sz
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = bg_col
+	psb.border_color = border_col
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(6)
+	pill.add_theme_stylebox_override("panel", psb)
+	var ico := TextureRect.new()
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.texture = icon_tex
+	ico.position = Vector2(6, 4)
+	ico.size = Vector2(sz.y - 8.0, sz.y - 8.0)
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(ico)
+	var lbl := _make_lbl(txt, Vector2(sz.y + 4.0, 4), Vector2(sz.x - sz.y - 8.0, sz.y - 8.0), 16, Color(0.98, 0.96, 0.90))
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.clip_text = true
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(lbl)
+	parent.add_child(pill)
 
 
 func _populate_statuses(row: HBoxContainer, statuses: Dictionary) -> void:

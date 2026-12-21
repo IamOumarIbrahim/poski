@@ -6,6 +6,17 @@ extends Node
 ## 100% native Godot, zero external TTS or sidecar required.
 
 const MUSIC_PATHS := {
+	"01_starting_screen":    "res://assets/audio/music/loops/01_starting_screen_loop.ogg",
+	"02_loading_screen":     "res://assets/audio/music/loops/02_loading_screen_loop.ogg",
+	"03_tavern_camp":        "res://assets/audio/music/loops/03_tavern_camp_loop.ogg",
+	"04_gothic_exploration": "res://assets/audio/music/loops/04_gothic_exploration_loop.ogg",
+	"05_mystery_tension":    "res://assets/audio/music/loops/05_mystery_tension_loop.ogg",
+	"06_boss_showdown":      "res://assets/audio/music/loops/06_boss_showdown_loop.ogg",
+	"07_tragedy_betrayal":   "res://assets/audio/music/loops/07_tragedy_betrayal_loop.ogg",
+	"08_chill_menu":         "res://assets/audio/music/loops/08_chill_menu_loop.ogg",
+}
+
+const MUSIC_FALLBACK_PATHS := {
 	"01_starting_screen":    "res://assets/audio/music/01_starting_screen.mp3",
 	"02_loading_screen":     "res://assets/audio/music/02_loading_screen.ogg",
 	"03_tavern_camp":        "res://assets/audio/music/03_tavern_camp.mp3",
@@ -21,14 +32,96 @@ const MUSIC_TRACK_TRIM_DB := {
 }
 
 const SFX_PATHS := {
-	"click":    "res://assets/audio/sfx/poski_16bit/click.wav",
-	"hover":    "res://assets/audio/sfx/poski_16bit/hover.wav",
-	"page":     "res://assets/audio/sfx/poski_16bit/page.wav",
-	"coin":     "res://assets/audio/sfx/poski_16bit/coin.wav",
-	"dice":     "res://assets/audio/sfx/poski_16bit/dice.wav",
-	"nat20":    "res://assets/audio/sfx/poski_16bit/nat20.wav",
-	"nat1":     "res://assets/audio/sfx/poski_16bit/nat1.wav",
-	"potion":   "res://assets/audio/sfx/poski_16bit/potion.wav",
+	# Classic UI & Dice SFX
+	"click":          "res://assets/audio/sfx/poski_16bit/click.wav",
+	"hover":          "res://assets/audio/sfx/poski_16bit/hover.wav",
+	"page":           "res://assets/audio/sfx/poski_16bit/page.wav",
+	"coin":           "res://assets/audio/sfx/poski_16bit/coin.wav",
+	"dice":           "res://assets/audio/sfx/poski_16bit/dice.wav",
+	"nat20":          "res://assets/audio/sfx/poski_16bit/nat20.wav",
+	"nat1":           "res://assets/audio/sfx/poski_16bit/nat1.wav",
+	"potion":         "res://assets/audio/sfx/poski_16bit/potion.wav",
+	# Combat Die Faces & Mechanics
+	"strike":         "res://assets/audio/sfx/combat/strike.wav",
+	"strike_heavy":   "res://assets/audio/sfx/combat/strike_heavy.wav",
+	"cleave":         "res://assets/audio/sfx/combat/cleave.wav",
+	"execute":        "res://assets/audio/sfx/combat/execute.wav",
+	"ranged":         "res://assets/audio/sfx/combat/ranged.wav",
+	"vampiric":       "res://assets/audio/sfx/combat/vampiric.wav",
+	"shield":         "res://assets/audio/sfx/combat/shield.wav",
+	"shield_all":     "res://assets/audio/sfx/combat/shield_all.wav",
+	"shield_block":   "res://assets/audio/sfx/combat/shield_block.wav",
+	"heal":           "res://assets/audio/sfx/combat/heal.wav",
+	"heal_all":       "res://assets/audio/sfx/combat/heal_all.wav",
+	"poison":         "res://assets/audio/sfx/combat/poison.wav",
+	"poison_tick":    "res://assets/audio/sfx/combat/poison_tick.wav",
+	"shock":          "res://assets/audio/sfx/combat/shock.wav",
+	"empower":        "res://assets/audio/sfx/combat/empower.wav",
+	"cleanse":        "res://assets/audio/sfx/combat/cleanse.wav",
+	"copy_die":       "res://assets/audio/sfx/combat/copy_die.wav",
+	"steal_shield":   "res://assets/audio/sfx/combat/steal_shield.wav",
+	"curse_flip":     "res://assets/audio/sfx/combat/curse_flip.wav",
+	"hollowed":       "res://assets/audio/sfx/combat/hollowed.wav",
+	"blank":          "res://assets/audio/sfx/combat/blank.wav",
+	"ward_block":     "res://assets/audio/sfx/combat/ward_block.wav",
+	# Gendered & Creature Hurt / Death Vocals
+	"hurt_female_1":  "res://assets/audio/sfx/combat/hurt_female_1.wav",
+	"hurt_female_2":  "res://assets/audio/sfx/combat/hurt_female_2.wav",
+	"hurt_female_3":  "res://assets/audio/sfx/combat/hurt_female_3.wav",
+	"death_female":   "res://assets/audio/sfx/combat/death_female.wav",
+	"hurt_male_1":    "res://assets/audio/sfx/combat/hurt_male_1.wav",
+	"hurt_male_2":    "res://assets/audio/sfx/combat/hurt_male_2.wav",
+	"hurt_male_3":    "res://assets/audio/sfx/combat/hurt_male_3.wav",
+	"death_male":     "res://assets/audio/sfx/combat/death_male.wav",
+	"hurt_creature_1":"res://assets/audio/sfx/combat/hurt_creature_1.wav",
+	"hurt_creature_2":"res://assets/audio/sfx/combat/hurt_creature_2.wav",
+	"death_creature": "res://assets/audio/sfx/combat/death_creature.wav",
+	"hurt_ethereal":  "res://assets/audio/sfx/combat/hurt_ethereal.wav",
+	"death_ethereal": "res://assets/audio/sfx/combat/death_ethereal.wav",
+	# Items, Relics, Nodes & Tactical Controls
+	"lock":           "res://assets/audio/sfx/combat/lock.wav",
+	"unlock":         "res://assets/audio/sfx/combat/unlock.wav",
+	"undo":           "res://assets/audio/sfx/combat/undo.wav",
+	"end_turn":       "res://assets/audio/sfx/combat/end_turn.wav",
+	"forge_anvil":    "res://assets/audio/sfx/combat/forge_anvil.wav",
+	"relic_pickup":   "res://assets/audio/sfx/combat/relic_pickup.wav",
+	"tavern_heal":    "res://assets/audio/sfx/combat/tavern_heal.wav",
+	"promote":        "res://assets/audio/sfx/combat/promote.wav",
+	"recruit":        "res://assets/audio/sfx/combat/recruit.wav",
+	"curio":          "res://assets/audio/sfx/combat/curio.wav",
+	"revive":         "res://assets/audio/sfx/combat/revive.wav",
+	"victory":        "res://assets/audio/sfx/combat/victory.wav",
+	"defeat":         "res://assets/audio/sfx/combat/defeat.wav",
+	"coin_pickup":    "res://assets/audio/sfx/combat/coin_pickup.wav",
+	"map_step":       "res://assets/audio/sfx/combat/map_step.wav",
+}
+
+const CHARACTER_VOICE_PROFILE := {
+	"mc_default":        {"kind": "female",   "pitch": 1.05},
+	"feathered_armor":   {"kind": "female",   "pitch": 0.94},
+	"alchemist_boss":    {"kind": "female",   "pitch": 0.96},
+	"gnome_tinkerer":    {"kind": "male",     "pitch": 1.14},
+	"elder_arcanist":    {"kind": "male",     "pitch": 0.90},
+	"fiddlestik":        {"kind": "creature", "pitch": 1.06},
+	"jinn":              {"kind": "creature", "pitch": 0.94},
+	"emerald_sorceress": {"kind": "female",   "pitch": 0.92},
+	"empress":           {"kind": "female",   "pitch": 0.90},
+	"lumi":              {"kind": "ethereal", "pitch": 1.10},
+	"baski":             {"kind": "male",     "pitch": 1.02},
+	"rouge":             {"kind": "female",   "pitch": 1.04},
+	"stephan":           {"kind": "male",     "pitch": 0.96},
+	"sova":              {"kind": "male",     "pitch": 0.98},
+	"celeste":           {"kind": "female",   "pitch": 1.06},
+	"vex":               {"kind": "creature", "pitch": 1.18},
+	"brynn":             {"kind": "male",     "pitch": 0.85},
+	"kora":              {"kind": "female",   "pitch": 1.08},
+	"brigette":          {"kind": "female",   "pitch": 0.93},
+	"eclipse_light":     {"kind": "female",   "pitch": 1.08},
+	"eclipse_shadow":    {"kind": "female",   "pitch": 0.88},
+	"pale_inquisitor":   {"kind": "female",   "pitch": 0.91},
+	"eye_tyrant":        {"kind": "creature", "pitch": 0.78},
+	"spore_empress":     {"kind": "female",   "pitch": 0.89},
+	"shadow_duelist":    {"kind": "male",     "pitch": 0.95},
 }
 
 const SYNTH_SR := 24000
@@ -110,7 +203,7 @@ func _ready() -> void:
 	_blip_player.volume_db = -9.0
 	add_child(_blip_player)
 
-	for i in range(6):
+	for i in range(12):
 		var p := AudioStreamPlayer.new()
 		p.bus = &"SFX"
 		add_child(p)
@@ -231,6 +324,9 @@ func play_music(state_id: String, crossfade_sec: float = 1.4) -> void:
 		return
 	var path: String = MUSIC_PATHS.get(state_id, MUSIC_PATHS["04_gothic_exploration"])
 	var stream := _load_audio_stream(path)
+	if stream == null:
+		var fb_path: String = MUSIC_FALLBACK_PATHS.get(state_id, MUSIC_FALLBACK_PATHS["04_gothic_exploration"])
+		stream = _load_audio_stream(fb_path)
 	if stream == null:
 		return
 	_crossfade_stream(state_id, stream, crossfade_sec)
@@ -404,7 +500,7 @@ static func _floats_to_wav(samples: PackedFloat32Array, sr: int) -> AudioStreamW
 	return wav
 
 
-func play_sfx(sfx_name: String, pitch_jitter: float = 0.05) -> void:
+func play_sfx(sfx_name: String, pitch_jitter: float = 0.05, pitch_mult: float = 1.0) -> void:
 	if not _sfx_cache.has(sfx_name):
 		var p: String = SFX_PATHS.get(sfx_name, "")
 		if p.is_empty():
@@ -416,8 +512,47 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.05) -> void:
 	var player := _sfx_players[_sfx_idx]
 	_sfx_idx = (_sfx_idx + 1) % _sfx_players.size()
 	player.stream = _sfx_cache[sfx_name]
-	player.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
+	player.pitch_scale = clampf(pitch_mult * randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter), 0.65, 1.45)
 	player.play()
+
+
+func play_sfx_delayed(sfx_name: String, delay_sec: float, pitch_jitter: float = 0.05, pitch_mult: float = 1.0) -> void:
+	if delay_sec <= 0.005 or not is_inside_tree():
+		play_sfx(sfx_name, pitch_jitter, pitch_mult)
+		return
+	var t := get_tree().create_timer(delay_sec)
+	t.timeout.connect(func() -> void:
+		if is_inside_tree():
+			play_sfx(sfx_name, pitch_jitter, pitch_mult)
+	)
+
+
+func get_vocal_sfx_for_actor(actor_id: String, reaction_kind: String) -> Dictionary:
+	var prof: Dictionary = CHARACTER_VOICE_PROFILE.get(actor_id, {"kind": "male", "pitch": 1.0})
+	var vkind: String = str(prof.get("kind", "male"))
+	var pitch: float = float(prof.get("pitch", 1.0))
+	var sfx_id: String = ""
+	if reaction_kind == "death":
+		match vkind:
+			"female":   sfx_id = "death_female"
+			"creature": sfx_id = "death_creature"
+			"ethereal": sfx_id = "death_ethereal"
+			_:          sfx_id = "death_male"
+	else:
+		match vkind:
+			"female":   sfx_id = "hurt_female_%d" % randi_range(1, 3)
+			"creature": sfx_id = "hurt_creature_%d" % randi_range(1, 2)
+			"ethereal": sfx_id = "hurt_ethereal"
+			_:          sfx_id = "hurt_male_%d" % randi_range(1, 3)
+	return {"sfx": sfx_id, "pitch": pitch, "kind": vkind}
+
+
+func play_vocal_reaction(actor_id: String, reaction_kind: String = "hurt", delay_sec: float = 0.08) -> void:
+	var info := get_vocal_sfx_for_actor(actor_id, reaction_kind)
+	var sfx_id: String = str(info.get("sfx", ""))
+	if sfx_id.is_empty():
+		return
+	play_sfx_delayed(sfx_id, delay_sec, 0.04, float(info.get("pitch", 1.0)))
 
 
 func set_bus_volume_pct(bus_name: String, pct: float) -> void:

@@ -95,7 +95,7 @@ func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, dai
 		if not leg_pool.is_empty():
 			relics.append(leg_pool[rng.randi_range(0, leg_pool.size() - 1)])
 
-	var act_map: Dictionary = RunMapEngine.generate_act_map(1, asc, rng)
+	var act_map: Dictionary = RunMapEngine.generate_act_map(1, asc, rng, clean_ids)
 	var rid_str: String = "run_%d_%d" % [int(Time.get_unix_time_from_system()), rng.randi_range(1000, 99999)]
 	var run_state := {
 		"run_id": rid_str,
@@ -625,7 +625,10 @@ func advance_after_boss(run_id: String, continue_endless: bool = false) -> Dicti
 	st["act"] = cur_act + 1
 	st["current_col"] = -1
 	st["last_node_id"] = ""
-	st["act_map"] = RunMapEngine.generate_act_map(int(st["act"]), int(st["ascension"]), rng)
+	var cur_squad_ids: Array = []
+	for sh in st["squad"]:
+		cur_squad_ids.append(str(sh["id"]))
+	st["act_map"] = RunMapEngine.generate_act_map(int(st["act"]), int(st["ascension"]), rng, cur_squad_ids)
 	st["status"] = "map"
 	st["pending_modal"] = {}
 	st["rng_state"] = rng.state

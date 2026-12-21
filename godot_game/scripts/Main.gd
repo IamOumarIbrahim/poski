@@ -460,17 +460,24 @@ func _on_run_updated(state: Dictionary) -> void:
 
 
 func _on_combat_events(events: Array) -> void:
+	var action_delay: float = 0.0
+	var vocal_delay: float = 0.09
 	for ev_raw in events:
 		if typeof(ev_raw) != TYPE_DICTIONARY:
 			continue
 		var ev: Dictionary = ev_raw
 		var sfx: String = str(ev.get("sfx", ""))
 		if not sfx.is_empty():
-			AudioManager.play_sfx(sfx, 0.06)
+			AudioManager.play_sfx_delayed(sfx, action_delay, 0.05)
+			action_delay = minf(0.42, action_delay + 0.07)
 		var actor_id: String = str(ev.get("actor_id", ""))
-		if bool(ev.get("motif", false)):
+		var vocal: String = str(ev.get("vocal", ""))
+		if not vocal.is_empty() and not actor_id.is_empty():
+			AudioManager.play_vocal_reaction(actor_id, vocal, vocal_delay)
+			vocal_delay = minf(0.55, vocal_delay + 0.11)
+		elif bool(ev.get("motif", false)) and not actor_id.is_empty():
 			AudioManager.play_character_motif(actor_id)
-		elif not actor_id.is_empty():
+		elif not actor_id.is_empty() and not str(ev.get("bark", "")).is_empty():
 			AudioManager.play_quill_tick(actor_id)
 
 

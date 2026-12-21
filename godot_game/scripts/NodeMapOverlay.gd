@@ -262,7 +262,7 @@ func refresh(run_state: Dictionary) -> void:
 
 			var cap_nid: String = nid
 			btn.pressed.connect(func() -> void:
-				AudioManager.play_sfx("page", 0.05)
+				AudioManager.play_sfx("map_step", 0.05)
 				node_selected.emit(cap_nid)
 			)
 			_map_canvas.add_child(btn)

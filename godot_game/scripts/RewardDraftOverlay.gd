@@ -169,7 +169,7 @@ func _build_forge_and_reward(st: String) -> void:
 			var fb := _make_face_btn(cf, "common", false, Vector2(484, 136))
 			var cap_si: int = si
 			fb.pressed.connect(func() -> void:
-				AudioManager.play_sfx("nat20", 0.05)
+				AudioManager.play_sfx("forge_anvil", 0.05)
 				forge_selected.emit(_forge_offer_idx, _forge_hero_idx, cap_si)
 			)
 			grid.add_child(fb)
@@ -186,7 +186,7 @@ func _build_forge_and_reward(st: String) -> void:
 		var rb := _make_pill(str(r["name"]), _tex(RogueliteCatalog.icon_res(str(r["icon"]))), Vector2(360, 78), str(r["desc"]).to_lower())
 		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rb.pressed.connect(func() -> void:
-			AudioManager.play_sfx("coin", 0.05)
+			AudioManager.play_sfx("relic_pickup", 0.05)
 			relic_selected.emit(rid)
 		)
 		alt_row.add_child(rb)
@@ -195,7 +195,7 @@ func _build_forge_and_reward(st: String) -> void:
 	var sb := _make_pill(skip_txt, _tex("res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png"), Vector2(320, 78), "skip forge")
 	sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sb.pressed.connect(func() -> void:
-		AudioManager.play_sfx("coin", 0.05)
+		AudioManager.play_sfx("coin_pickup", 0.05)
 		skip_or_gold_requested.emit()
 	)
 	alt_row.add_child(sb)
@@ -235,7 +235,7 @@ func _build_vault() -> void:
 		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(dl)
 		card.pressed.connect(func() -> void:
-			AudioManager.play_sfx("nat20", 0.05)
+			AudioManager.play_sfx("relic_pickup", 0.05)
 			relic_selected.emit(rid)
 		)
 		row.add_child(card)
@@ -310,7 +310,8 @@ func _build_tavern() -> void:
 	b_heal.disabled = not can_heal
 	b_heal.modulate = Color.WHITE if can_heal else Color(0.55, 0.55, 0.60, 0.65)
 	b_heal.pressed.connect(func() -> void:
-		AudioManager.play_sfx("potion", 0.05)
+		AudioManager.play_sfx("tavern_heal", 0.04)
+		AudioManager.play_sfx_delayed("heal", 0.14, 0.04)
 		tavern_requested.emit("heal", _tavern_slot_idx, 0)
 	)
 	mid_row.add_child(b_heal)
@@ -320,7 +321,7 @@ func _build_tavern() -> void:
 	b_prom.disabled = not can_prom
 	b_prom.modulate = Color.WHITE if can_prom else Color(0.55, 0.55, 0.60, 0.65)
 	b_prom.pressed.connect(func() -> void:
-		AudioManager.play_sfx("nat20", 0.05)
+		AudioManager.play_sfx("promote", 0.04)
 		tavern_requested.emit("promote", _tavern_slot_idx, 0)
 	)
 	mid_row.add_child(b_prom)
@@ -385,7 +386,7 @@ func _build_tavern() -> void:
 		card.add_child(pas_l)
 		var cap_ri: int = ri
 		card.pressed.connect(func() -> void:
-			AudioManager.play_sfx("nat20", 0.05)
+			AudioManager.play_sfx("recruit", 0.04)
 			AudioManager.play_character_motif(str(rec["id"]))
 			tavern_requested.emit("recruit", _tavern_slot_idx, cap_ri)
 		)
@@ -428,7 +429,7 @@ func _build_curio() -> void:
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_pick else Control.CURSOR_ARROW
 		b.modulate = Color.WHITE if can_pick else Color(0.55, 0.55, 0.60, 0.65)
 		b.pressed.connect(func() -> void:
-			AudioManager.play_sfx("page", 0.05)
+			AudioManager.play_sfx("curio", 0.05)
 			curio_requested.emit(cid)
 		)
 		box.add_child(b)
@@ -472,7 +473,7 @@ func _build_act_victory() -> void:
 			dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(dl)
 			card.pressed.connect(func() -> void:
-				AudioManager.play_sfx("nat20", 0.05)
+				AudioManager.play_sfx("relic_pickup", 0.05)
 				relic_selected.emit(rid)
 			)
 			row.add_child(card)
@@ -491,7 +492,7 @@ func _build_act_victory() -> void:
 	if is_act3:
 		var b_win := _make_pill("claim victory", _tex("res://assets/ui/rpg_systems/inventory_items/item_crimson_crown.png"), Vector2(440, 88), "finish descent & record score")
 		b_win.pressed.connect(func() -> void:
-			AudioManager.play_sfx("nat20", 0.05)
+			AudioManager.play_sfx("victory", 0.04)
 			boss_advance_requested.emit(false)
 		)
 		brow.add_child(b_win)

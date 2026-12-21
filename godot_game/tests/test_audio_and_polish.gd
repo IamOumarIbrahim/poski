@@ -1,0 +1,137 @@
+class_name TestAudioAndPolish
+extends RefCounted
+
+## 1-to-1 V-Model Verification for:
+## 1. Anti-mirror-self enemy spawning across all 25 heroes & all 3 acts
+## 2. All 8 seamless music loops & all 58 registered combat/item/vocal SFX files
+## 3. Gendered/creature hurt & death vocal mapping for 25/25 characters
+## 4. Exact SFX + vocal event emission for every die face mechanic & combat outcome
+
+
+static func run(audio_mgr: Node) -> String:
+	# 1. Anti-mirror-self fight proof (Dr. Voss + Sister Isolde + Solenne cannot fight themselves!)
+	var squad_ids := ["alchemist_boss", "pale_inquisitor", "eclipse_light"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	var heroes_cat := RogueliteCatalog.get_heroes()
+	var enemies_cat := RogueliteCatalog.get_enemies()
+
+	for act in [1, 2, 3]:
+		for trial in range(10):
+			var amap := RunMapEngine.generate_act_map(act, 0, rng, squad_ids)
+			for col in amap["columns"]:
+				for node in col:
+					for eid in node.get("enemies", []):
+						var pid: String = str(enemies_cat[eid]["portrait_id"])
+						if squad_ids.has(pid):
+							return "RunMapEngine spawned mirror enemy %s (portrait %s) in Act %d" % [eid, pid, act]
+
+	# Also prove CombatEngine.start_combat sanitizes even forced mirror enemy lists (e.g. old save / tavern swap)
+	var fake_run := {"act": 1, "ascension": 0, "relics": [], "squad": []}
+	for hid in squad_ids:
+		var tmpl: Dictionary = (heroes_cat[hid] as Dictionary).duplicate(true)
+		tmpl["hp"] = int(tmpl["hp_max"])
+		tmpl["tier"] = 1
+		fake_run["squad"].append(tmpl)
+	var forced_c := CombatEngine.start_combat(fake_run, ["en_plague_brewer", "en_synod_acolyte", "boss_voss"], "boss", "01_cathedral_street.png", rng)
+	for en in forced_c["enemies"]:
+		var ep: String = str(en["portrait_id"])
+		if squad_ids.has(ep):
+			return "CombatEngine.start_combat failed to sanitize mirror enemy portrait %s" % ep
+
+	# 2. Verify all 8 seamless loop OGGs load with loop=true
+	for track_id in audio_mgr.MUSIC_PATHS.keys():
+		var path: String = str(audio_mgr.MUSIC_PATHS[track_id])
+		var st: AudioStream = audio_mgr._load_audio_stream(path)
+		if st == null:
+			return "Failed to load seamless music loop %s (%s)" % [track_id, path]
+		if st is AudioStreamOggVorbis and not (st as AudioStreamOggVorbis).loop:
+			return "Music loop %s does not have loop=true" % track_id
+
+	# 3. Verify all 58 registered SFX WAVs load as valid non-empty AudioStreamWAV
+	var sfx_count: int = 0
+	for sfx_id in audio_mgr.SFX_PATHS.keys():
+		var p: String = str(audio_mgr.SFX_PATHS[sfx_id])
+		var st: AudioStream = audio_mgr._load_audio_stream(p)
+		if st == null or not (st is AudioStreamWAV):
+			return "Failed to load SFX '%s' at %s" % [sfx_id, p]
+		var wav := st as AudioStreamWAV
+		if wav.data.size() < 400:
+			return "SFX '%s' has suspiciously small data (%d bytes)" % [sfx_id, wav.data.size()]
+		sfx_count += 1
+	if sfx_count < 55:
+		return "Expected >=55 registered SFX, found %d" % sfx_count
+
+	# 4. Verify 25/25 characters have valid vocal hurt & death profiles
+	for hid in RogueliteCatalog.HERO_ORDER:
+		if not audio_mgr.CHARACTER_VOICE_PROFILE.has(hid):
+			return "Hero %s missing CHARACTER_VOICE_PROFILE" % hid
+		for rk in ["hurt", "death"]:
+			var info: Dictionary = audio_mgr.get_vocal_sfx_for_actor(hid, rk)
+			var sid: String = str(info.get("sfx", ""))
+			if not audio_mgr.SFX_PATHS.has(sid):
+				return "Hero %s vocal %s resolved to missing SFX '%s'" % [hid, rk, sid]
+
+	# 5. Exercise ALL 16 die faces + shield_block + hurt/death groans + heal + victory
+	var expected_sfx_map := {
+		"strike": "strike",
+		"cleave": "cleave",
+		"execute": "execute",
+		"shield": "shield",
+		"shield_all": "shield_all",
+		"heal": "heal",
+		"heal_all": "heal_all",
+		"poison": "poison",
+		"shock": "shock",
+		"empower": "empower",
+		"cleanse": "cleanse",
+		"reroll": "dice",
+		"copy_die": "copy_die",
+		"steal_shield": "steal_shield",
+		"curse_flip": "curse_flip",
+	}
+	for face_kind in expected_sfx_map.keys():
+		var want_sfx: String = str(expected_sfx_map[face_kind])
+		var test_run := {"act": 1, "ascension": 0, "relics": [], "squad": []}
+		for hid in ["mc_default", "stephan", "celeste"]:
+			var t: Dictionary = (heroes_cat[hid] as Dictionary).duplicate(true)
+			t["hp"] = maxi(1, int(t["hp_max"]) - 8)
+			t["tier"] = 1
+			test_run["squad"].append(t)
+		var c := CombatEngine.start_combat(test_run, ["en_alley_cutthroat", "en_iron_deserter"], "skirmish", "01_cathedral_street.png", rng)
+		c["enemies"][0]["shield"] = 2
+		var tgt_side := "enemy"
+		var tgt_idx := 0
+		var face_tgt := "enemy"
+		if face_kind in ["shield", "heal", "empower", "cleanse", "copy_die"]:
+			tgt_side = "ally"
+			tgt_idx = 1
+			face_tgt = "ally"
+			c["heroes"][1]["rolled_face"] = RogueliteCatalog.face("strike", 4, "slash 4", "enemy")
+		elif face_kind in ["shield_all", "heal_all"]:
+			tgt_side = "all_allies"
+			face_tgt = "all_allies"
+		elif face_kind == "cleave":
+			tgt_side = "all_enemies"
+			face_tgt = "all_enemies"
+		elif face_kind == "reroll":
+			tgt_side = "self"
+			face_tgt = "self"
+		c["heroes"][0]["used"] = false
+		c["heroes"][0]["rolled_face"] = RogueliteCatalog.face(face_kind, 5, face_kind, face_tgt)
+		var res := CombatEngine.allocate_die(c, 0, tgt_side, tgt_idx)
+		if not bool(res.get("ok", false)):
+			return "allocate_die failed for %s: %s" % [face_kind, str(res.get("error", ""))]
+		var found_sfx := false
+		var found_hurt_or_block := false
+		for ev in c.get("events", []):
+			if str(ev.get("sfx", "")) == want_sfx:
+				found_sfx = true
+			if str(ev.get("vocal", "")) in ["hurt", "death"] or str(ev.get("sfx", "")) == "shield_block":
+				found_hurt_or_block = true
+		if not found_sfx:
+			return "Face '%s' did not emit expected SFX '%s' (events=%s)" % [face_kind, want_sfx, str(c.get("events", []))]
+		if face_kind in ["strike", "cleave", "execute", "shock"] and not found_hurt_or_block:
+			return "Damage face '%s' did not emit enemy hurt/death vocal or shield_block" % face_kind
+
+	return ""

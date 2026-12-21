@@ -8,6 +8,7 @@ const T_COMBAT  := preload("res://tests/test_combat_engine.gd")
 const T_MAP     := preload("res://tests/test_run_map_engine.gd")
 const T_META    := preload("res://tests/test_meta_store.gd")
 const T_ENGINE  := preload("res://tests/test_roguelite_engine.gd")
+const T_AUDIO   := preload("res://tests/test_audio_and_polish.gd")
 
 
 func _init() -> void:
@@ -30,6 +31,7 @@ func _run() -> void:
 	if not _assert_ok("RunMapEngine (3x7 DAG, Daily Determinism, Endless)", T_MAP.run()): return
 	if not _assert_ok("MetaStore (Run CRUD, Ascension 0-20, Daily Records)", T_META.run()): return
 	if not _assert_ok("RogueliteEngine (Full 3-Act Victory + Endless Act 4)", T_ENGINE.run()): return
+	if not _assert_ok("Audio & Polish (Zero Mirror Foes, 8 Seamless Loops, 58 SFX, 25 Vocals)", T_AUDIO.run(root.get_node("AudioManager"))): return
 
 	# --- PHASE 2: Full Main.tscn Live UI & Screen Flow Integration ---
 	var packed: PackedScene = load("res://Main.tscn")
