@@ -129,6 +129,8 @@ const SYNTH_SR := 24000
 var _deck_a: AudioStreamPlayer
 var _deck_b: AudioStreamPlayer
 var _motif_player: AudioStreamPlayer
+var _hero_voice_player: AudioStreamPlayer
+var _narrator_player: AudioStreamPlayer
 var _blip_player: AudioStreamPlayer
 var _active_is_a := true
 var _current_track := ""
@@ -137,6 +139,7 @@ var _sfx_idx := 0
 var _sfx_cache: Dictionary = {}
 var _motif_cache: Dictionary = {}
 var _quill_cache: Dictionary = {}
+var _voice_cache: Dictionary = {}
 var _music_base_db := -12.0
 var _is_ducked := false
 var _music_tween: Tween
@@ -145,6 +148,7 @@ var _voice_reverb: AudioEffectReverb
 var _audio_epoch: int = 0
 var _pending_sfx: Array[Dictionary] = []
 var motifs_enabled := true
+var voices_enabled := true
 var quill_ticks_enabled := true
 
 
@@ -162,7 +166,7 @@ func stop_all() -> void:
 	if _duck_tween != null:
 		_duck_tween.kill()
 		_duck_tween = null
-	for p in [_deck_a, _deck_b, _motif_player, _blip_player]:
+	for p in [_deck_a, _deck_b, _motif_player, _hero_voice_player, _narrator_player, _blip_player]:
 		if p != null:
 			p.stop()
 			p.stream = null
@@ -174,6 +178,7 @@ func stop_all() -> void:
 	_sfx_cache.clear()
 	_motif_cache.clear()
 	_quill_cache.clear()
+	_voice_cache.clear()
 
 
 func _ready() -> void:
@@ -185,9 +190,9 @@ func _ready() -> void:
 	var v_idx: int = AudioServer.get_bus_index("Voice")
 	if v_idx >= 0:
 		_voice_reverb = AudioEffectReverb.new()
-		_voice_reverb.room_size = 0.42
-		_voice_reverb.damping = 0.50
-		_voice_reverb.wet = 0.18
+		_voice_reverb.room_size = 0.28
+		_voice_reverb.damping = 0.55
+		_voice_reverb.wet = 0.07
 		AudioServer.add_bus_effect(v_idx, _voice_reverb)
 
 	_deck_a = AudioStreamPlayer.new()
@@ -200,7 +205,19 @@ func _ready() -> void:
 
 	_motif_player = AudioStreamPlayer.new()
 	_motif_player.bus = &"Voice"
+	_motif_player.volume_db = -3.0
 	add_child(_motif_player)
+
+	# All voiced hero lines (-15.0 LUFS) + narrator/cutscenes (-16.0 LUFS) route through the single "Voice" bus at matched loudness!
+	_hero_voice_player = AudioStreamPlayer.new()
+	_hero_voice_player.bus = &"Voice"
+	_hero_voice_player.volume_db = -1.0
+	add_child(_hero_voice_player)
+
+	_narrator_player = AudioStreamPlayer.new()
+	_narrator_player.bus = &"Voice"
+	_narrator_player.volume_db = 0.0
+	add_child(_narrator_player)
 
 	_blip_player = AudioStreamPlayer.new()
 	_blip_player.bus = &"Voice"
@@ -558,6 +575,52 @@ func get_vocal_sfx_for_actor(actor_id: String, reaction_kind: String) -> Diction
 			"ethereal": sfx_id = "hurt_ethereal"
 			_:          sfx_id = "hurt_male_%d" % randi_range(1, 3)
 	return {"sfx": sfx_id, "pitch": pitch, "kind": vkind}
+
+
+func play_hero_voice(hero_id: String, line_key: String, force: bool = false) -> void:
+	if not voices_enabled or _hero_voice_player == null or hero_id.is_empty() or line_key.is_empty():
+		return
+	if not force and (_hero_voice_player.playing or (_narrator_player != null and _narrator_player.playing)):
+		return
+	var ckey: String = "hero:%s:%s" % [hero_id, line_key]
+	if not _voice_cache.has(ckey):
+		var res_p: String = "res://assets/audio/voices/heroes/%s/%s.wav" % [hero_id, line_key]
+		var st := _load_audio_stream(res_p)
+		if st == null:
+			return
+		_voice_cache[ckey] = st
+	if force and _narrator_player != null and _narrator_player.playing:
+		_narrator_player.stop()
+	_hero_voice_player.stop()
+	_hero_voice_player.stream = _voice_cache[ckey]
+	_hero_voice_player.play()
+
+
+func play_narrator(stinger_key: String, force: bool = false) -> void:
+	if not voices_enabled or _narrator_player == null or stinger_key.is_empty():
+		return
+	if not force and _narrator_player.playing:
+		return
+	var ckey: String = "narr:%s" % stinger_key
+	if not _voice_cache.has(ckey):
+		var res_p: String = "res://assets/audio/voices/narrator/%s.wav" % stinger_key
+		var st := _load_audio_stream(res_p)
+		if st == null:
+			return
+		_voice_cache[ckey] = st
+	if force and _hero_voice_player != null and _hero_voice_player.playing:
+		_hero_voice_player.stop()
+	_narrator_player.stop()
+	_narrator_player.stream = _voice_cache[ckey]
+	_narrator_player.play()
+
+
+func stop_voices() -> void:
+	if _hero_voice_player != null:
+		_hero_voice_player.stop()
+	if _narrator_player != null:
+		_narrator_player.stop()
+	stop_motif()
 
 
 func play_vocal_reaction(actor_id: String, reaction_kind: String = "hurt", delay_sec: float = 0.08) -> void:

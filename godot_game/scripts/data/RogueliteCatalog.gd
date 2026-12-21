@@ -34,6 +34,8 @@ const ICON_PATHS := {
 	"cursed":       "ui/icons_extra/status_stats/status_cursed.png",
 	"wounded":      "ui/roguelite/icon_lethal_skull.png",
 	"gold":         "ui/rpg_systems/map_factions/hud_gold_coin.png",
+	"hp":           "ui/rpg_systems/classes_stats/stat_con.png",
+	"vampiric":     "ui/roguelite/icon_vampiric.png",
 }
 
 static func face(kind: String, val: int, lbl: String, target: String, kw: String = "", icon_key: String = "") -> Dictionary:
@@ -64,6 +66,102 @@ static func ui_icon_res(name_key: String, fallback_rel: String) -> String:
 	if FileAccess.file_exists(ProjectSettings.globalize_path(p)):
 		return p
 	return "res://assets/" + fallback_rel
+
+
+const INLINE_ICON_TOKENS := [
+	{"pat": "ember ward",  "icon": "ember_ward"},
+	{"pat": "copy die",    "icon": "copy_die"},
+	{"pat": "curse-flips", "icon": "curse_flip"},
+	{"pat": "curse flips", "icon": "curse_flip"},
+	{"pat": "curse-flip",  "icon": "curse_flip"},
+	{"pat": "heal faces",  "icon": "heal", "suffix": " faces"},
+	{"pat": "& heal",      "icon": "heal", "prefix": "& "},
+	{"pat": "max hp",      "icon": "hp",   "prefix": "max "},
+	{"pat": "hp",          "icon": "hp"},
+	{"pat": "shields",     "icon": "shield"},
+	{"pat": "shield",      "icon": "shield"},
+	{"pat": "gold",        "icon": "gold"},
+	{"pat": "poisoned",    "icon": "poison"},
+	{"pat": "poison",      "icon": "poison"},
+	{"pat": "shocked",     "icon": "shock"},
+	{"pat": "shock",       "icon": "shock"},
+	{"pat": "lightning",   "icon": "shock"},
+	{"pat": "empower",     "icon": "empower"},
+	{"pat": "cleansing",   "icon": "cleanse"},
+	{"pat": "cleanse",     "icon": "cleanse"},
+	{"pat": "blessed",     "icon": "cleanse"},
+	{"pat": "rerolls",     "icon": "reroll"},
+	{"pat": "reroll",      "icon": "reroll"},
+	{"pat": "hollowed",    "icon": "blank"},
+	{"pat": "blank",       "icon": "blank"},
+	{"pat": "strikes",     "icon": "strike"},
+	{"pat": "strike",      "icon": "strike"},
+	{"pat": "attacks",     "icon": "strike"},
+	{"pat": "attack",      "icon": "strike"},
+	{"pat": "cleaves",     "icon": "cleave"},
+	{"pat": "cleave",      "icon": "cleave"},
+	{"pat": "execute",     "icon": "execute"},
+	{"pat": "vampiric",    "icon": "vampiric"},
+	{"pat": "cantrip",     "icon": "cantrip"},
+	{"pat": "copy",        "icon": "copy_die"},
+]
+
+
+static func _is_word_char(ch: String) -> bool:
+	if ch.is_empty():
+		return false
+	var c: int = ch.unicode_at(0)
+	return (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or (c >= 48 and c <= 57) or ch == "_"
+
+
+static func populate_icon_richtext(rtl: RichTextLabel, raw_text: String, tex_loader: Callable, font: Font, font_size: int, col: Color, icon_px: int = 24, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> void:
+	rtl.clear()
+	rtl.bbcode_enabled = false
+	rtl.scroll_active = false
+	rtl.fit_content = false
+	rtl.add_theme_font_override("normal_font", font)
+	rtl.add_theme_font_size_override("normal_font_size", font_size)
+	rtl.add_theme_color_override("default_color", col)
+	rtl.push_paragraph(align)
+
+	var s: String = raw_text.to_lower()
+	var n: int = s.length()
+	var i: int = 0
+	var buf: String = ""
+	while i < n:
+		var matched: Dictionary = {}
+		var prev_ok: bool = (i == 0) or not _is_word_char(s.substr(i - 1, 1))
+		if prev_ok:
+			for tok in INLINE_ICON_TOKENS:
+				var pat: String = str(tok["pat"])
+				var plen: int = pat.length()
+				if i + plen <= n and s.substr(i, plen) == pat:
+					var next_ok: bool = (i + plen == n) or not _is_word_char(s.substr(i + plen, 1))
+					if next_ok:
+						matched = tok
+						break
+		if not matched.is_empty():
+			var pre: String = str(matched.get("prefix", ""))
+			var suf: String = str(matched.get("suffix", ""))
+			if not pre.is_empty():
+				buf += pre
+			if not buf.is_empty():
+				rtl.add_text(buf)
+				buf = ""
+			var tex: Texture2D = tex_loader.call(icon_res(str(matched["icon"])))
+			if tex != null:
+				rtl.add_image(tex, icon_px, icon_px, Color.WHITE, INLINE_ALIGNMENT_CENTER)
+			else:
+				rtl.add_text(str(matched["pat"]))
+			if not suf.is_empty():
+				buf += suf
+			i += str(matched["pat"]).length()
+		else:
+			buf += s.substr(i, 1)
+			i += 1
+	if not buf.is_empty():
+		rtl.add_text(buf)
+	rtl.pop()
 
 static func portrait_res(char_id: String, expr: String = "calm") -> String:
 	var e: String = expr if EXPRESSIONS.has(expr) else "calm"

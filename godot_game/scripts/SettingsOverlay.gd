@@ -64,10 +64,10 @@ func _build_ui() -> void:
 	panel.add_child(title)
 
 	var buses := [
-		{"bus": "Master", "label": "master volume",      "default": 45.0, "y": 118.0},
-		{"bus": "Music",  "label": "music volume",       "default": 1.0,  "y": 212.0},
-		{"bus": "Voice",  "label": "motifs & cutscenes", "default": 65.0, "y": 306.0},
-		{"bus": "SFX",    "label": "sound effects",      "default": 38.0, "y": 400.0},
+		{"bus": "Master", "label": "master volume", "default": 45.0, "y": 118.0},
+		{"bus": "Music",  "label": "music volume",  "default": 1.0,  "y": 212.0},
+		{"bus": "Voice",  "label": "voice volume",  "default": 65.0, "y": 306.0},
+		{"bus": "SFX",    "label": "sound effects", "default": 38.0, "y": 400.0},
 	]
 	for b in buses:
 		_add_gothic_slider(panel, str(b["label"]), str(b["bus"]), float(b["default"]), float(b["y"]))
@@ -98,7 +98,7 @@ func _build_ui() -> void:
 	)
 	panel.add_child(_living_btn)
 
-	_add_lbl(panel, "character motifs", Vector2(70, 580), 26, Color(0.94, 0.88, 0.76))
+	_add_lbl(panel, "voice acting", Vector2(70, 580), 26, Color(0.94, 0.88, 0.76))
 	_voice_btn = TextureButton.new()
 	_voice_btn.ignore_texture_size = true
 	_voice_btn.stretch_mode = TextureButton.STRETCH_SCALE
@@ -118,8 +118,9 @@ func _build_ui() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_voice_enabled = not _voice_enabled
 		AudioManager.motifs_enabled = _voice_enabled
+		AudioManager.voices_enabled = _voice_enabled
 		if not _voice_enabled:
-			AudioManager.stop_motif()
+			AudioManager.stop_voices()
 		_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _voice_enabled else "toggle_track_off"))
 		_voice_knob.position.x = 56.0 if _voice_enabled else 8.0
 	)

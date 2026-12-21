@@ -224,4 +224,44 @@ static func run(audio_mgr: Node) -> String:
 	if int(audio_mgr._audio_epoch) <= ep_before:
 		return "Regression: AudioManager.stop_all() did not bump _audio_epoch!"
 
+	# 8. Verify all 166 Eleven v4 Voicelines (150 hero lines + 12 narrator stingers + 4 cutscene narrations)
+	#    exist, parse cleanly as valid PCM WAVs, and route uniformly to the adjustable Voice bus!
+	var voice_slots := ["select", "attack", "crit", "defend", "hurt", "blank"]
+	for hid in RogueliteCatalog.HERO_ORDER:
+		for sl in voice_slots:
+			var vp: String = ProjectSettings.globalize_path("res://assets/audio/voices/heroes/%s/%s.wav" % [hid, sl])
+			if not FileAccess.file_exists(vp):
+				return "Missing hero voiceline WAV: %s/%s.wav" % [hid, sl]
+			var vf := FileAccess.open(vp, FileAccess.READ)
+			var vw: AudioStreamWAV = audio_mgr.parse_wav_bytes(vf.get_buffer(vf.get_length()))
+			if vw == null or vw.data.size() < 4000:
+				return "Corrupt/empty hero voiceline WAV: %s/%s.wav" % [hid, sl]
+
+	var narr_keys := [
+		"eclipse_turns", "total_umbra", "total_radiance", "twilight_surge",
+		"hollowed", "overclock", "victory", "defeat", "descend", "vault", "forge", "tavern",
+	]
+	for nk in narr_keys:
+		var np: String = ProjectSettings.globalize_path("res://assets/audio/voices/narrator/%s.wav" % nk)
+		if not FileAccess.file_exists(np):
+			return "Missing narrator stinger WAV: %s.wav" % nk
+		var nf := FileAccess.open(np, FileAccess.READ)
+		var nw: AudioStreamWAV = audio_mgr.parse_wav_bytes(nf.get_buffer(nf.get_length()))
+		if nw == null or nw.data.size() < 8000:
+			return "Corrupt/empty narrator stinger WAV: %s.wav" % nk
+
+	for cid in ["prologue", "act2", "act3", "act4"]:
+		var cp: String = ProjectSettings.globalize_path("res://assets/cutscenes/%s_narration.wav" % cid)
+		if not FileAccess.file_exists(cp):
+			return "Missing cutscene narration WAV: %s_narration.wav" % cid
+		var cf := FileAccess.open(cp, FileAccess.READ)
+		var cw: AudioStreamWAV = audio_mgr.parse_wav_bytes(cf.get_buffer(cf.get_length()))
+		if cw == null or cw.data.size() < 100000:
+			return "Corrupt/empty cutscene narration WAV: %s_narration.wav" % cid
+
+	if audio_mgr._hero_voice_player == null or audio_mgr._narrator_player == null:
+		return "AudioManager missing dedicated _hero_voice_player or _narrator_player!"
+	if audio_mgr._hero_voice_player.bus != &"Voice" or audio_mgr._narrator_player.bus != &"Voice":
+		return "Voice players must route to Godot's adjustable Voice bus!"
+
 	return ""

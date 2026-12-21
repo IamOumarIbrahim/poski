@@ -21,7 +21,7 @@ var _tavern_slot_idx: int = 0
 
 var _frame: Panel
 var _title_lbl: Label
-var _sub_lbl: Label
+var _sub_rtl: RichTextLabel
 var _content: Control
 
 
@@ -49,16 +49,15 @@ func _build_ui() -> void:
 	_frame.size = Vector2(1560, 924)
 	add_child(_frame)
 
-	_title_lbl = _make_lbl("spoils", Vector2(36, 22), Vector2(1100, 48), 40, Color(0.96, 0.82, 0.44))
+	_title_lbl = _make_lbl("spoils", Vector2(36, 22), Vector2(1060, 48), 40, Color(0.96, 0.82, 0.44))
 	_frame.add_child(_title_lbl)
 
-	_sub_lbl = _make_lbl("", Vector2(1140, 28), Vector2(384, 38), 26, Color(1.0, 0.86, 0.36))
-	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_frame.add_child(_sub_lbl)
+	_sub_rtl = _make_icon_rtl("", Vector2(1100, 28), Vector2(424, 40), 26, Color(1.0, 0.86, 0.36), 26, HORIZONTAL_ALIGNMENT_RIGHT)
+	_frame.add_child(_sub_rtl)
 
 	_content = Control.new()
 	_content.position = Vector2(36, 86)
-	_content.size = Vector2(1488, 812)
+	_content.size = Vector2(1488, 816)
 	_frame.add_child(_content)
 
 
@@ -72,7 +71,11 @@ func refresh(run_state: Dictionary) -> void:
 	for c in _content.get_children():
 		c.queue_free()
 
-	_sub_lbl.text = "%dg  |  score %d" % [int(_run_state.get("gold", 0)), int(_run_state.get("score", 0))]
+	RogueliteCatalog.populate_icon_richtext(
+		_sub_rtl,
+		"gold %d  |  score %d" % [int(_run_state.get("gold", 0)), int(_run_state.get("score", 0))],
+		_tex_loader, _font, 26, Color(1.0, 0.86, 0.36), 26, HORIZONTAL_ALIGNMENT_RIGHT
+	)
 	match st:
 		"reward", "forge":
 			_build_forge_and_reward(st)
@@ -92,17 +95,20 @@ func _build_forge_and_reward(st: String) -> void:
 	var pm: Dictionary = _run_state.get("pending_modal", {})
 	var offers: Array = pm.get("offers", pm.get("forge_offers", []))
 	var relic_offers: Array = pm.get("relic_offers", [])
-	_title_lbl.text = "die-forge" if st == "forge" else ("victory (+%dg) - draft 1" % int(pm.get("gold_gained", 0)))
+	_title_lbl.text = "die-forge" if st == "forge" else ("victory (+%d gold)" % int(pm.get("gold_gained", 0)))
 	if _forge_offer_idx >= offers.size():
 		_forge_offer_idx = 0
 	var squad: Array = _run_state.get("squad", [])
 	if _forge_hero_idx >= squad.size():
 		_forge_hero_idx = 0
 
-	# Top row: 3 Forgeable Die Faces to pick from
+	# STEP 1: Pick a new face (ONLY the active pick gets a bright gold border; rarity is a small corner tag!)
+	var step1_lbl := _make_lbl("1. pick a new face", Vector2(0, 0), Vector2(620, 28), 22, Color(0.98, 0.84, 0.44))
+	_content.add_child(step1_lbl)
+
 	var offer_row := HBoxContainer.new()
-	offer_row.position = Vector2(0, 6)
-	offer_row.size = Vector2(1488, 174)
+	offer_row.position = Vector2(0, 32)
+	offer_row.size = Vector2(1488, 152)
 	offer_row.add_theme_constant_override("separation", 20)
 	_content.add_child(offer_row)
 
@@ -110,7 +116,7 @@ func _build_forge_and_reward(st: String) -> void:
 		var f: Dictionary = offers[i]["face"]
 		var rar: String = str(offers[i].get("rarity", "common"))
 		var is_sel: bool = (i == _forge_offer_idx)
-		var b := _make_face_btn(f, rar, is_sel, Vector2(482, 168))
+		var b := _make_face_btn(f, rar, is_sel, Vector2(482, 150), true)
 		var cap_i: int = i
 		b.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click", 0.05)
@@ -119,30 +125,41 @@ func _build_forge_and_reward(st: String) -> void:
 		)
 		offer_row.add_child(b)
 
-	# Middle Left: Pick which Hero's die to edit
+	# STEP 2: Pick which Hero's die to upgrade
+	var step2_lbl := _make_lbl("2. pick a hero", Vector2(0, 198), Vector2(620, 28), 22, Color(0.98, 0.84, 0.44))
+	_content.add_child(step2_lbl)
+
 	var hero_row := HBoxContainer.new()
-	hero_row.position = Vector2(0, 200)
-	hero_row.size = Vector2(1488, 108)
-	hero_row.add_theme_constant_override("separation", 18)
+	hero_row.position = Vector2(0, 230)
+	hero_row.size = Vector2(1488, 94)
+	hero_row.add_theme_constant_override("separation", 20)
 	_content.add_child(hero_row)
+
 	for hi in range(squad.size()):
 		var h: Dictionary = squad[hi]
 		var is_sh: bool = (hi == _forge_hero_idx)
 		var hb := Button.new()
-		hb.custom_minimum_size = Vector2(482, 100)
+		hb.custom_minimum_size = Vector2(482, 92)
 		hb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_style_card(hb, is_sh)
 		var pt := TextureRect.new()
 		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pt.texture = _tex(RogueliteCatalog.portrait_res(str(h["id"]), "smile" if is_sh else "calm"))
-		pt.position = Vector2(10, 10)
-		pt.size = Vector2(114, 80)
+		pt.position = Vector2(10, 8)
+		pt.size = Vector2(104, 76)
 		pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(pt)
-		var hl := _make_lbl("%s (t%d)" % [str(h["name"]).split(",")[0], int(h.get("tier", 1))], Vector2(138, 28), Vector2(320, 44), 26, Color(0.98, 0.86, 0.48) if is_sh else Color(0.90, 0.86, 0.78))
+		var h_short: String = str(h["name"]).split(",")[0]
+		var tier_n: int = int(h.get("tier", 1))
+		var h_txt: String = ("%s t%d" % [h_short, tier_n]) if tier_n > 1 else h_short
+		var hl := _make_lbl(h_txt, Vector2(126, 12), Vector2(342, 34), 25, Color(0.98, 0.86, 0.48) if is_sh else Color(0.92, 0.88, 0.80))
+		hl.clip_text = true
 		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hb.add_child(hl)
+		var hp_rtl := _make_icon_rtl("hp %d/%d" % [int(h["hp"]), int(h["hp_max"])], Vector2(126, 48), Vector2(200, 32), 20, Color(0.96, 0.56, 0.52), 22, HORIZONTAL_ALIGNMENT_LEFT)
+		hp_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(hp_rtl)
 		var cap_hi: int = hi
 		hb.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click", 0.05)
@@ -151,23 +168,24 @@ func _build_forge_and_reward(st: String) -> void:
 		)
 		hero_row.add_child(hb)
 
-	# Middle Bottom: 6 Current Faces of Selected Hero — click ANY slot to replace!
-	var flbl := _make_lbl("click a face to overwrite:", Vector2(0, 322), Vector2(600, 32), 22, Color(0.86, 0.82, 0.72))
-	_content.add_child(flbl)
+	# STEP 3: Click one of the selected hero's 6 faces to overwrite it with Step 1's pick!
+	var sel_hero_nm: String = str(squad[_forge_hero_idx]["name"]).split(",")[0].to_lower() if _forge_hero_idx < squad.size() else "hero"
+	var step3_lbl := _make_lbl("3. click one of %s's faces to replace it" % sel_hero_nm, Vector2(0, 336), Vector2(1100, 28), 22, Color(0.98, 0.84, 0.44))
+	_content.add_child(step3_lbl)
 
 	var grid := GridContainer.new()
 	grid.columns = 3
-	grid.position = Vector2(0, 362)
-	grid.size = Vector2(1488, 300)
-	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 16)
+	grid.position = Vector2(0, 368)
+	grid.size = Vector2(1488, 276)
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 14)
 	_content.add_child(grid)
 
 	if _forge_hero_idx < squad.size():
 		var cur_faces: Array = squad[_forge_hero_idx]["faces"]
 		for si in range(6):
 			var cf: Dictionary = cur_faces[si]
-			var fb := _make_face_btn(cf, "common", false, Vector2(484, 136))
+			var fb := _make_face_btn(cf, "common", false, Vector2(482, 130), false)
 			var cap_si: int = si
 			fb.pressed.connect(func() -> void:
 				AudioManager.play_sfx("forge_anvil", 0.05)
@@ -175,30 +193,67 @@ func _build_forge_and_reward(st: String) -> void:
 			)
 			grid.add_child(fb)
 
-	# Bottom Row: Alternative Relic Claim(s) OR Gold/Skip — crisp centered proportions, zero stretched pixel borders!
+	# CLEARLY SEPARATED BOTTOM STRIP: "or take instead:" (Relic with live inline description OR Bonus Gold+HP / Skip)
+	var sep := ColorRect.new()
+	sep.color = Color(0.46, 0.38, 0.26, 0.55)
+	sep.position = Vector2(40, 662)
+	sep.size = Vector2(1408, 2)
+	_content.add_child(sep)
+
+	var bonus_g: int = int(pm.get("bonus_gold", 0))
+	var alt_hdr_txt: String = "or skip forging and take:" if (not relic_offers.is_empty() or bonus_g > 0) else "or:"
+	var alt_hdr := _make_lbl(alt_hdr_txt, Vector2(0, 672), Vector2(1488, 28), 21, Color(0.84, 0.80, 0.70))
+	alt_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_content.add_child(alt_hdr)
+
 	var alt_row := HBoxContainer.new()
-	alt_row.position = Vector2(0, 706)
-	alt_row.size = Vector2(1488, 84)
+	alt_row.position = Vector2(0, 708)
+	alt_row.size = Vector2(1488, 98)
 	alt_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	alt_row.add_theme_constant_override("separation", 24)
 	_content.add_child(alt_row)
 
 	for r in relic_offers:
 		var rid: String = str(r["id"])
-		var rb := _make_pill(str(r["name"]), _tex(RogueliteCatalog.icon_res(str(r["icon"]))), Vector2(380, 76), str(r["desc"]).to_lower())
+		var rb := Button.new()
+		rb.custom_minimum_size = Vector2(560, 94)
+		rb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_style_card(rb, false)
+		var rico := TextureRect.new()
+		rico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		rico.texture = _tex(RogueliteCatalog.icon_res(str(r["icon"])))
+		rico.position = Vector2(14, 15)
+		rico.size = Vector2(64, 64)
+		rico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rb.add_child(rico)
+		var rnm := _make_lbl(str(r["name"]), Vector2(90, 8), Vector2(456, 30), 23, Color(0.98, 0.84, 0.44))
+		rnm.clip_text = true
+		rnm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rb.add_child(rnm)
+		var rdesc := _make_icon_rtl(str(r["desc"]), Vector2(90, 38), Vector2(456, 52), 18, Color(0.90, 0.88, 0.82), 20, HORIZONTAL_ALIGNMENT_LEFT)
+		rdesc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rb.add_child(rdesc)
 		rb.pressed.connect(func() -> void:
 			AudioManager.play_sfx("relic_pickup", 0.05)
 			relic_selected.emit(rid)
 		)
 		alt_row.add_child(rb)
 
-	var skip_txt: String = "+%dg & +4 hp" % int(pm.get("bonus_gold", 0)) if int(pm.get("bonus_gold", 0)) > 0 else "skip"
-	var sb := _make_pill(skip_txt, _tex("res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png"), Vector2(360, 76), "skip forge")
-	sb.pressed.connect(func() -> void:
-		AudioManager.play_sfx("coin_pickup", 0.05)
-		skip_or_gold_requested.emit()
-	)
-	alt_row.add_child(sb)
+	if bonus_g > 0:
+		var sb := _make_icon_pill("+%d gold   +4 hp" % bonus_g, Vector2(360, 94 if not relic_offers.is_empty() else 80), "skip forging for gold and healing")
+		sb.pressed.connect(func() -> void:
+			AudioManager.play_sfx("coin_pickup", 0.05)
+			skip_or_gold_requested.emit()
+		)
+		alt_row.add_child(sb)
+	else:
+		var sb := _make_pill("skip forge", _tex(RogueliteCatalog.ui_icon_res("icon_next_arrow", "ui/controls/icons/btn_next_normal.png")), Vector2(320, 78), "leave without forging")
+		sb.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click", 0.05)
+			skip_or_gold_requested.emit()
+		)
+		alt_row.add_child(sb)
 
 
 func _build_vault() -> void:
@@ -229,8 +284,7 @@ func _build_vault() -> void:
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(nm)
-		var dl := _make_wrapped_lbl(str(r["desc"]), Vector2(36, 254), Vector2(408, 134), 21, Color(0.88, 0.85, 0.78))
-		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var dl := _make_icon_rtl(str(r["desc"]), Vector2(30, 250), Vector2(420, 140), 22, Color(0.90, 0.87, 0.80), 24, HORIZONTAL_ALIGNMENT_CENTER)
 		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(dl)
 		card.pressed.connect(func() -> void:
@@ -281,7 +335,7 @@ func _build_tavern() -> void:
 		var nm := _make_lbl("%s (t%d)" % [str(h["name"]).split(",")[0], int(h.get("tier", 1))], Vector2(194, 24), Vector2(276, 36), 25, Color(0.96, 0.84, 0.48))
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(nm)
-		var hp_l := _make_lbl("%d/%d hp" % [int(h["hp"]), int(h["hp_max"])], Vector2(194, 72), Vector2(270, 34), 22, Color(0.96, 0.50, 0.48))
+		var hp_l := _make_icon_rtl("hp %d/%d" % [int(h["hp"]), int(h["hp_max"])], Vector2(194, 70), Vector2(270, 38), 23, Color(0.96, 0.50, 0.48), 24, HORIZONTAL_ALIGNMENT_LEFT)
 		hp_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(hp_l)
 		var cap_hi: int = hi
@@ -378,14 +432,13 @@ func _build_tavern() -> void:
 			fi.texture = _tex(RogueliteCatalog.icon_res(str(f["icon"])))
 			fi.tooltip_text = str(f["label"]).to_lower()
 			strip.add_child(fi)
-		var pas_l := _make_wrapped_lbl(str(rec["passive"]["desc"]), Vector2(28, 326), Vector2(426, 68), 18, Color(0.84, 0.86, 0.78))
-		pas_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pas_l := _make_icon_rtl(str(rec["passive"]["desc"]), Vector2(24, 322), Vector2(434, 76), 19, Color(0.86, 0.88, 0.80), 21, HORIZONTAL_ALIGNMENT_CENTER)
 		pas_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(pas_l)
 		var cap_ri: int = ri
 		card.pressed.connect(func() -> void:
 			AudioManager.play_sfx("recruit", 0.04)
-			AudioManager.play_character_motif(str(rec["id"]))
+			AudioManager.play_hero_voice(str(rec["id"]), "select", true)
 			tavern_requested.emit("recruit", _tavern_slot_idx, cap_ri)
 		)
 		rrow.add_child(card)
@@ -402,8 +455,7 @@ func _build_curio() -> void:
 	pt.size = Vector2(520, 320)
 	_content.add_child(pt)
 
-	var dl := _make_wrapped_lbl(str(curio.get("desc", "")), Vector2(140, 354), Vector2(1208, 86), 26, Color(0.92, 0.88, 0.78))
-	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var dl := _make_icon_rtl(str(curio.get("desc", "")), Vector2(140, 354), Vector2(1208, 86), 26, Color(0.92, 0.88, 0.78), 26, HORIZONTAL_ALIGNMENT_CENTER)
 	_content.add_child(dl)
 
 	var box := VBoxContainer.new()
@@ -464,8 +516,7 @@ func _build_act_victory() -> void:
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(nm)
-			var dl := _make_wrapped_lbl(str(r["desc"]), Vector2(36, 224), Vector2(408, 120), 21, Color(0.88, 0.85, 0.78))
-			dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var dl := _make_icon_rtl(str(r["desc"]), Vector2(30, 220), Vector2(416, 130), 22, Color(0.90, 0.87, 0.80), 24, HORIZONTAL_ALIGNMENT_CENTER)
 			dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(dl)
 			card.pressed.connect(func() -> void:
@@ -540,25 +591,25 @@ func _build_run_end(is_victory: bool) -> void:
 	_content.add_child(b_home)
 
 
-func _make_face_btn(f: Dictionary, rarity: String, selected: bool, sz: Vector2) -> Button:
+func _make_face_btn(f: Dictionary, rarity: String, selected: bool, sz: Vector2, show_rarity_tag: bool = false) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = sz
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_style_card(b, selected, rarity)
+	_style_card(b, selected)
 	b.tooltip_text = "%s (%s)" % [str(f.get("label", "")).to_lower(), str(f.get("target", "")).replace("_", " ")]
 
 	var ico := TextureRect.new()
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ico.texture = _tex(RogueliteCatalog.icon_res(str(f.get("icon", f.get("kind", "strike")))))
-	ico.position = Vector2(18, (sz.y - 84.0) * 0.5)
-	ico.size = Vector2(84, 84)
+	ico.position = Vector2(18, (sz.y - 80.0) * 0.5)
+	ico.size = Vector2(80, 80)
 	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(ico)
 
 	var fkind: String = str(f.get("kind", ""))
 	var v_s: String = "-" if (int(f.get("value", 0)) <= 0 or fkind == "copy_die") else str(int(f.get("value", 0)))
-	var vl := _make_lbl(v_s, Vector2(118, 16), Vector2(120, 56), 46, Color(0.98, 0.88, 0.48))
+	var vl := _make_lbl(v_s, Vector2(114, 14), Vector2(120, 52), 44, Color(0.98, 0.88, 0.48))
 	vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(vl)
 
@@ -568,30 +619,65 @@ func _make_face_btn(f: Dictionary, rarity: String, selected: bool, sz: Vector2) 
 		kw_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		kw_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		kw_ic.texture = _tex("res://assets/ui/roguelite/icon_%s.png" % kw)
-		kw_ic.position = Vector2(sz.x - 50.0, 12)
-		kw_ic.size = Vector2(36, 36)
+		kw_ic.position = Vector2(sz.x - 48.0, 12)
+		kw_ic.size = Vector2(34, 34)
 		kw_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(kw_ic)
-	var sl := _make_lbl(fkind.replace("_", " "), Vector2(118, 76), Vector2(sz.x - 134.0, 48), 21, Color(0.86, 0.84, 0.78))
+
+	if show_rarity_tag and rarity in ["rare", "legendary"]:
+		var rcol: Color = Color(0.98, 0.78, 0.30) if rarity == "legendary" else Color(0.56, 0.86, 1.0)
+		var rlbl := _make_lbl(rarity, Vector2(sz.x - 132.0, sz.y - 30.0), Vector2(118, 22), 17, rcol)
+		rlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		rlbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(rlbl)
+
+	var sl := _make_lbl(fkind.replace("_", " "), Vector2(114, 70), Vector2(sz.x - 130.0, 46), 21, Color(0.86, 0.84, 0.78))
 	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(sl)
 	return b
 
 
-func _style_card(b: Button, highlight: bool, rarity: String = "common") -> void:
+func _style_card(b: Button, highlight: bool) -> void:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.13, 0.08, 0.96) if highlight else Color(0.08, 0.08, 0.11, 0.94)
-	var bcol: Color = Color(0.98, 0.82, 0.36) if highlight else (Color(0.96, 0.72, 0.24) if rarity == "legendary" else (Color(0.46, 0.82, 0.96) if rarity == "rare" else Color(0.44, 0.36, 0.26)))
-	sb.border_color = bcol
+	sb.bg_color = Color(0.18, 0.14, 0.08, 0.96) if highlight else Color(0.08, 0.08, 0.11, 0.94)
+	sb.border_color = Color(0.98, 0.82, 0.36) if highlight else Color(0.42, 0.35, 0.26)
 	sb.set_border_width_all(3 if highlight else 2)
 	sb.set_corner_radius_all(8)
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("disabled", sb)
 	var sbh := sb.duplicate() as StyleBoxFlat
+	sbh.bg_color = Color(0.16, 0.13, 0.09, 0.96)
 	sbh.border_color = Color(1.0, 0.90, 0.56)
 	b.add_theme_stylebox_override("hover", sbh)
 	b.add_theme_stylebox_override("pressed", sbh)
+
+
+func _make_icon_rtl(raw_text: String, pos: Vector2, sz: Vector2, fsz: int, col: Color, icon_px: int = 24, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> RichTextLabel:
+	var rtl := RichTextLabel.new()
+	rtl.position = pos
+	rtl.size = sz
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	RogueliteCatalog.populate_icon_richtext(rtl, raw_text, _tex_loader, _font, fsz, col, icon_px, align)
+	return rtl
+
+
+func _make_icon_pill(raw_text: String, sz: Vector2, tip: String) -> TextureButton:
+	var b := TextureButton.new()
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
+	b.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
+	b.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
+	b.custom_minimum_size = sz
+	b.size = sz
+	b.tooltip_text = tip
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var rtl := _make_icon_rtl(raw_text, Vector2(18, (sz.y - 34.0) * 0.5), Vector2(sz.x - 36.0, 38), 24, Color(0.95, 0.89, 0.77), 26, HORIZONTAL_ALIGNMENT_CENTER)
+	b.add_child(rtl)
+	b.mouse_entered.connect(func() -> void: rtl.add_theme_color_override("default_color", Color(0.16, 0.10, 0.04)))
+	b.mouse_exited.connect(func() -> void: rtl.add_theme_color_override("default_color", Color(0.95, 0.89, 0.77)))
+	return b
 
 
 func _make_pill(txt: String, ico_tex: Texture2D, sz: Vector2, tip: String) -> TextureButton:

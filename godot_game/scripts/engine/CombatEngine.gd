@@ -230,15 +230,17 @@ static func _shift_eclipse(combat: Dictionary, delta: int) -> void:
 	combat["eclipse"] = new_e
 	if old_e != 0 and new_e == 0:
 		combat["counters"]["next_die_bonus"] = int(combat["counters"].get("next_die_bonus", 0)) + 2
-		_emit_ev(combat, "", "smile", "", "empower", false)
+		_emit_ev(combat, "", "smile", "", "empower", false, "", "", "twilight_surge")
 		_emit_fx(combat, {"type": "callout", "text": "twilight surge: next die +2!", "color": "gold"})
 	elif new_e == -2 and old_e != -2:
+		_emit_ev(combat, "", "aggression", "", "", false, "", "", "total_umbra")
 		_emit_fx(combat, {"type": "callout", "text": "total umbra: all attacks +3!", "color": "crimson"})
 	elif new_e == 2 and old_e != 2:
+		_emit_ev(combat, "", "smile", "", "", false, "", "", "total_radiance")
 		_emit_fx(combat, {"type": "callout", "text": "total radiance: +2 shield & heal!", "color": "cyan"})
 
 
-static func _emit_ev(combat: Dictionary, actor_id: String, expr: String, bark: String, sfx: String = "", motif: bool = false, vocal: String = "") -> void:
+static func _emit_ev(combat: Dictionary, actor_id: String, expr: String, bark: String, sfx: String = "", motif: bool = false, vocal: String = "", voice_line: String = "", narrator: String = "") -> void:
 	(combat["events"] as Array).append({
 		"actor_id": actor_id,
 		"expr": expr,
@@ -246,6 +248,8 @@ static func _emit_ev(combat: Dictionary, actor_id: String, expr: String, bark: S
 		"sfx": sfx,
 		"motif": motif,
 		"vocal": vocal,
+		"voice_line": voice_line,
+		"narrator": narrator,
 	})
 
 
@@ -257,7 +261,7 @@ static func _set_hero_expr(combat: Dictionary, h: Dictionary, expr: String, bark
 		b = str(hcat.get("barks", {}).get(bark_key, ""))
 	if not b.is_empty():
 		h["bark"] = b
-	_emit_ev(combat, str(h["id"]), expr, b, sfx, false)
+	_emit_ev(combat, str(h["id"]), expr, b, sfx, false, "", bark_key)
 
 
 static func _roll_enemy_intents(combat: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -327,6 +331,7 @@ static func _roll_hero_dice(combat: Dictionary, rng: RandomNumberGenerator, only
 			h["statuses"]["hollowed"] = int(h["statuses"]["hollowed"]) - 1
 			rf = RogueliteCatalog.face("blank", 0, "hollowed!", "self")
 			_set_hero_expr(combat, h, "sadness", "", "my die went hollow!", "hollowed")
+			_emit_ev(combat, "", "sadness", "", "", false, "", "", "hollowed")
 		h["rolled_face"] = rf
 		h["used"] = false
 
@@ -509,7 +514,7 @@ static func reroll_dice(combat: Dictionary, rng: RandomNumberGenerator) -> Dicti
 		if str(hh["id"]) != "pale_inquisitor":
 			hh["statuses"]["hollowed"] = int(hh["statuses"].get("hollowed", 0)) + 1
 		_set_hero_expr(combat, hh, "aggression", "", "hollow overclock +2!", "hollowed")
-		_emit_ev(combat, str(hh["id"]), "discomfort", "", "", false, "hurt")
+		_emit_ev(combat, str(hh["id"]), "discomfort", "", "", false, "hurt", "", "overclock")
 		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": pick_hi, "style": "hollow", "dmg": 2})
 		_emit_fx(combat, {"type": "buff", "side": "hero", "idx": pick_hi, "style": "empower", "val": 2})
 		_emit_fx(combat, {"type": "callout", "text": "hollow overclock: +2 power / -2 hp!", "color": "crimson"})

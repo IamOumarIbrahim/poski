@@ -46,6 +46,7 @@ var _toast_box: VBoxContainer
 var current_screen: String = "title"
 var _last_act_seen: int = 0
 var _last_loading_idx: int = -1
+var _last_narrator_key: String = ""
 var _cutscene_return_screen: String = "title"
 
 
@@ -367,6 +368,8 @@ func show_screen(sname: String) -> void:
 
 func _on_start_run_requested(hero_ids: Array, asc: int, is_daily: bool) -> void:
 	_last_act_seen = 0
+	_last_narrator_key = ""
+	AudioManager.play_narrator("descend", true)
 	_run_with_loading(func() -> void:
 		GameClient.create_run(hero_ids, asc, is_daily)
 	)
@@ -439,9 +442,10 @@ func _on_run_updated(state: Dictionary) -> void:
 		var ntype: String = str(c.get("node_type", "skirmish"))
 		if ntype == "boss":
 			AudioManager.play_music("06_boss_showdown", 1.2)
-			var enemies: Array = c.get("enemies", [])
-			if not enemies.is_empty():
-				AudioManager.play_character_motif(str(enemies[0].get("portrait_id", "empress")))
+			var bkey: String = "boss_%s_%s_%d" % [str(state.get("run_id", "")), str(state.get("last_node_id", "")), act]
+			if bkey != _last_narrator_key:
+				_last_narrator_key = bkey
+				AudioManager.play_narrator("eclipse_turns")
 		else:
 			AudioManager.play_music("04_gothic_exploration" if act == 1 else ("05_mystery_tension" if act == 2 else "07_tragedy_betrayal"), 1.2)
 	elif st == "map":
@@ -456,6 +460,20 @@ func _on_run_updated(state: Dictionary) -> void:
 			show_screen("map")
 		map_overlay.refresh(state)
 		reward_overlay.refresh(state)
+		var mkey: String = "%s_%s_%d_%s" % [str(state.get("run_id", "")), str(state.get("last_node_id", "")), act, st]
+		if mkey != _last_narrator_key:
+			_last_narrator_key = mkey
+			match st:
+				"vault":
+					AudioManager.play_narrator("vault", true)
+				"forge":
+					AudioManager.play_narrator("forge", true)
+				"tavern":
+					AudioManager.play_narrator("tavern", true)
+				"victory", "act_victory":
+					AudioManager.play_narrator("victory", true)
+				"defeat":
+					AudioManager.play_narrator("defeat", true)
 		if st == "tavern":
 			AudioManager.play_music("03_tavern_camp", 1.2)
 
@@ -463,6 +481,8 @@ func _on_run_updated(state: Dictionary) -> void:
 func _on_combat_events(events: Array) -> void:
 	var action_delay: float = 0.0
 	var vocal_delay: float = 0.09
+	var spoke_narrator: bool = false
+	var spoke_hero: bool = false
 	for ev_raw in events:
 		if typeof(ev_raw) != TYPE_DICTIONARY:
 			continue
@@ -471,7 +491,15 @@ func _on_combat_events(events: Array) -> void:
 		if not sfx.is_empty():
 			AudioManager.play_sfx_delayed(sfx, action_delay, 0.05)
 			action_delay = minf(0.42, action_delay + 0.07)
+		var narr: String = str(ev.get("narrator", ""))
+		if not narr.is_empty() and not spoke_narrator:
+			AudioManager.play_narrator(narr)
+			spoke_narrator = true
 		var actor_id: String = str(ev.get("actor_id", ""))
+		var vline: String = str(ev.get("voice_line", ""))
+		if not vline.is_empty() and not actor_id.is_empty() and not spoke_hero and not spoke_narrator:
+			AudioManager.play_hero_voice(actor_id, vline)
+			spoke_hero = true
 		var vocal: String = str(ev.get("vocal", ""))
 		if not vocal.is_empty() and not actor_id.is_empty():
 			AudioManager.play_vocal_reaction(actor_id, vocal, vocal_delay)

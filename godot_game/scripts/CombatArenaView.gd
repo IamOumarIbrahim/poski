@@ -52,7 +52,7 @@ var _drag_ghost_ico: TextureRect = null
 var _drag_ghost_lbl: Label = null
 var _eclipse_panel: Panel = null
 var _eclipse_pips: Array[Panel] = []
-var _eclipse_lbl: Label = null
+var _eclipse_lbl: RichTextLabel = null
 var _callout_box: VBoxContainer = null
 
 
@@ -192,8 +192,9 @@ func _build_ui() -> void:
 		pip_row.add_child(pp)
 		_eclipse_pips.append(pp)
 
-	_eclipse_lbl = _make_lbl("twilight balance", Vector2(12, 46), Vector2(424, 24), 17, Color(0.96, 0.86, 0.52))
-	_eclipse_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_eclipse_lbl = RichTextLabel.new()
+	_eclipse_lbl.position = Vector2(12, 44)
+	_eclipse_lbl.size = Vector2(424, 28)
 	_eclipse_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_eclipse_panel.add_child(_eclipse_lbl)
 
@@ -1076,22 +1077,25 @@ func _update_eclipse_bar(eclipse_val: int, next_bonus: int) -> void:
 		pl.add_theme_color_override("font_color", Color(0.06, 0.04, 0.06) if is_act else Color(0.68, 0.65, 0.60))
 
 	var bonus_tag: String = ("  |  next die +%d" % next_bonus) if next_bonus > 0 else ""
+	var e_txt: String = "twilight balance" + bonus_tag
+	var e_col: Color = Color(0.98, 0.86, 0.46)
 	match eclipse_val:
 		-2:
-			_eclipse_lbl.text = "total umbra: all attacks +3" + bonus_tag
-			_eclipse_lbl.add_theme_color_override("font_color", Color(1.0, 0.44, 0.44))
+			e_txt = "total umbra: all attacks +3" + bonus_tag
+			e_col = Color(1.0, 0.44, 0.44)
 		-1:
-			_eclipse_lbl.text = "dusk: defend -> twilight +2" + bonus_tag
-			_eclipse_lbl.add_theme_color_override("font_color", Color(0.84, 0.66, 0.98))
+			e_txt = "dusk: shield -> twilight +2" + bonus_tag
+			e_col = Color(0.84, 0.66, 0.98)
 		0:
-			_eclipse_lbl.text = "twilight balance" + bonus_tag
-			_eclipse_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.46))
+			e_txt = "twilight balance" + bonus_tag
+			e_col = Color(0.98, 0.86, 0.46)
 		1:
-			_eclipse_lbl.text = "dawn: attack -> twilight +2" + bonus_tag
-			_eclipse_lbl.add_theme_color_override("font_color", Color(0.62, 0.90, 1.0))
+			e_txt = "dawn: attack -> twilight +2" + bonus_tag
+			e_col = Color(0.62, 0.90, 1.0)
 		2:
-			_eclipse_lbl.text = "total radiance: +2 shield & heal" + bonus_tag
-			_eclipse_lbl.add_theme_color_override("font_color", Color(0.46, 0.98, 0.96))
+			e_txt = "total radiance: +2 shield & heal" + bonus_tag
+			e_col = Color(0.46, 0.98, 0.96)
+	RogueliteCatalog.populate_icon_richtext(_eclipse_lbl, e_txt, _tex_loader, _font, 17, e_col, 19, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _play_fx_events(fx_list: Array) -> void:
