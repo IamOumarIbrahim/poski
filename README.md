@@ -2,14 +2,13 @@
 
 # POSKI
 
-**A Dark Gothic Pixel-Art Tactical Portrait-Combat Dice-Allocation Roguelite**
+**A dark-gothic tactical dice-building roguelite in pure Godot 4.8**
 
-*Slice & Dice* × *Darkest Dungeon* × *Slay the Spire* — built **100% standalone in native Godot 4.8 (GDScript)**.
+*Slice & Dice* × *Darkest Dungeon* × *Slay the Spire*
 
-[![Engine](https://img.shields.io/badge/Godot-4.8%20(Pure%20GDScript)-478CBF?logo=godotengine&logoColor=white)](#architecture)
-[![Tests](https://img.shields.io/badge/V--Model%20Tests-9%2F9%20Passing-2ea44f)](CONTRIBUTING.md)
-[![License](https://img.shields.io/badge/Code%20License-MIT-d4af37)](LICENSE)
-[![Contributions](https://img.shields.io/badge/PRs-Welcome-8b5cf6)](CONTRIBUTING.md)
+[![Godot 4.8](https://img.shields.io/badge/Godot-4.8%20GDScript-478CBF?logo=godotengine&logoColor=white)](#project-layout)
+[![License: MIT](https://img.shields.io/badge/License-MIT-d4af37)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-8b5cf6)](CONTRIBUTING.md)
 
 <br/>
 
@@ -19,36 +18,36 @@
 
 ---
 
-> **Forge your dice. Read the intent. Outsmart the Eclipse.**
+> **Forge your dice. Read the threat. Survive the Eclipse.**
 >
-> Pick any **3 of 25 heroes** — all unlocked from Day 1 — roll their **custom 6-sided Ability Dice**, lock & reroll under pressure, allocate attacks/shields/combos with anti-scum Undo, and rewrite your heroes' dice faces at the **Die-Forge** across a 3-Act branching descent and an optional **Endless Loop (Act 4+)**.
+> Build a party of 3 from 25 heroes, roll their custom 6-sided ability dice, lock & reroll under fire, and rewrite weak die faces at the Die-Forge across a 3-Act gothic descent and Endless mode.
 
 ---
 
-## Live Gameplay Showcase
+## Screenshots
 
-### Portrait-Combat Arena — Living Expressions, Telegraphed Intents & Custom Dice
-Every enemy telegraphs its exact target and damage visually (`[Icon] Value -> [Target Portrait]` or `-> all`), while hero cards surface live unblocked damage and crimson **Lethal Skull** alerts. Every cast snaps hero and boss portraits across **12 live expressions** with punchy 3–5 word combat barks.
+### Portrait Combat
+Enemies telegraph who they're about to hit — red skulls warn when a hero won't survive the turn. Portraits snap across 12 live expressions as dice land.
 
 ![POSKI Boss Portrait-Combat Arena](docs/screenshots/04_portrait_combat.jpg)
 
-### 25/25 Heroes Unlocked Day 1 — Sandbox Squad Select & 6-Face Die Inspector
-Zero meta-grind walls. Filter all 25 heroes by role (`striker`, `warden`, `arcanist`, `mender`, `trickster`), inspect every hero's passive and 6 custom die faces at a glance, pair lore allies to activate **8 Duo Synergies**, or jump straight into today's seeded **Daily Eclipse** challenge.
+### Party & Custom Dice
+25 heroes with distinct passives, custom 6-face dice, and pair synergies.
 
 ![POSKI 25-Hero Squad Select](docs/screenshots/02_squad_select.jpg)
 
-### 3-Act × 7-Column Parchment Map & Die-Forge Buildcraft
-Chart your path across **Skirmishes**, **Elites**, **Die-Forges**, **Relic Vaults**, **Hearth Taverns**, **Mystery Curios**, and **Act Bosses** over a hand-crafted gothic map — then overwrite any of your heroes' 6 die faces with rare/legendary forged abilities (`execute`, `copy die`, `cantrip`, `vampiric`, `cleave`).
+### Branching Map & Die-Forge
+Pick your route across fights, vaults, taverns, curios, and bosses — then overwrite any hero's die faces with stronger abilities.
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/03_node_map.jpg" alt="3x7 Parchment Node Map" />
-      <p align="center"><em>Branching 3×7 Parchment Map with glowing gold paths & bespoke pins</em></p>
+      <img src="docs/screenshots/03_node_map.jpg" alt="Branching Parchment Map" />
+      <p align="center"><em>3-Act branching map</em></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/05_die_forge.jpg" alt="Post-Combat Reward & Die-Forge" />
-      <p align="center"><em>Post-Combat Spoils & 6-Face Die-Forge Editor</em></p>
+      <img src="docs/screenshots/05_die_forge.jpg" alt="Die-Forge Editor" />
+      <p align="center"><em>6-face Die-Forge & post-combat draft</em></p>
     </td>
   </tr>
 </table>
@@ -57,89 +56,62 @@ Chart your path across **Skirmishes**, **Elites**, **Die-Forges**, **Relic Vault
 
 ## Highlights
 
-- **25 Heroes (Unlocked Day 1)** — each with a custom 6-sided Ability Die.
-- **Tactical Dice Combat** — lock, reroll, undo, telegraphed intents & lethal alerts.
-- **Endless Replayability** — Daily Eclipse seeds, Ascension 0–20 & Endless Act 4+.
-- **Die-Forge & Relics** — 30 forgeable faces, 24 relics, 8 duo synergies & 48 pixel arenas.
-- **Standalone Godot 4.8** — pure GDScript, zero dependencies, adaptive music & 25 character motifs.
+- **25 Heroes, Custom Dice** — every hero rolls a bespoke 6-sided ability die.
+- **Readable Tactics** — lock, reroll, undo, telegraphed intents, and live lethal warnings.
+- **Built to Replay** — seeded Daily Eclipse runs, Ascension 0–20, and Endless mode.
+- **Deep Buildcraft** — 30 forgeable faces, 24 relics, 8 duo synergies, and 48 pixel arenas.
+- **Zero-Dependency Godot 4.8** — pure GDScript, adaptive music, and 25 synthesized character motifs.
 
 ---
 
-## Quickstart
+## Run Locally
 
-### Prerequisites
-- **Godot 4.8** (Standard or .NET build) in your `PATH` or `~/.local/bin/godot` (override with `POSKI_GODOT_BIN=/path/to/godot`).
-- **Game Assets (`godot_game/assets/`):** Art, portrait sheets, backgrounds, fonts, and audio are kept out of git (`.gitignore`) to keep the repository lightweight. Drop your asset pack (or symlink your local art vault) into `godot_game/assets/`.
+Requires **Godot 4.8** (`godot` in `PATH` or `~/.local/bin/godot`) and the game asset pack placed/symlinked at `godot_game/assets/`.
 
-### Launch the Game
 ```bash
 git clone https://github.com/IamOumarIbrahim/poski.git
 cd poski
-./play.sh
-```
-
-### Open in the Godot Editor
-```bash
-./play.sh --editor
+./play.sh            # launch the game
+./play.sh --editor   # open in Godot Editor
 ```
 
 ---
 
-## Architecture
+## Project Layout
 
-Everything in `godot_game/` follows a strict separation between **pure deterministic engine logic** (`RefCounted` classes with zero UI coupling) and **reactive 1920×1080 UI overlays**:
+Pure game logic lives in decoupled engine scripts (`scripts/engine/`); all UI lives in standalone overlays.
 
 ```text
 poski/
-├── play.sh                                 # One-command launcher (game or --editor)
-├── CONTRIBUTING.md                         # Contributor & modding guide
-├── LICENSE                                 # MIT License (code)
-├── docs/screenshots/                       # Live 1920x1080 captures
+├── play.sh
+├── CONTRIBUTING.md
+├── LICENSE
 └── godot_game/
-    ├── Main.tscn & project.godot           # Standalone Godot 4.8 entry point
-    ├── autoload/
-    │   ├── GameClient.gd                   # In-process reactive signal facade
-    │   └── AudioManager.gd                 # Dual-deck adaptive music + 25 synth motifs + SFX
+    ├── Main.tscn & project.godot
+    ├── autoload/         # GameClient, AudioManager (adaptive music + synth motifs)
     ├── scripts/
-    │   ├── data/RogueliteCatalog.gd        # 25 heroes, dice, duos, relics, forge faces, foes, mods
-    │   ├── engine/
-    │   │   ├── CombatEngine.gd             # Pure deterministic combat, cantrips, undo, previews
-    │   │   ├── RunMapEngine.gd             # Seeded 3x7 DAG generator & reward drafts
-    │   │   ├── MetaStore.gd                # Atomic JSON save CRUD, Ascension 0-20 & Daily records
-    │   │   └── RogueliteEngine.gd          # Full run state-machine orchestrator
-    │   ├── Main.gd                         # Screen router & painterly loading transitions
-    │   ├── SquadSelectOverlay.gd           # 25-hero sandbox picker & 6-face die inspector
-    │   ├── NodeMapOverlay.gd               # Interactive parchment 3x7 DAG map
-    │   ├── CombatArenaView.gd              # Living-portrait arena & custom ability dice tray
-    │   ├── RewardDraftOverlay.gd           # Die-Forge, Vault, Tavern, Curio, Victory & Endless
-    │   ├── GalleryOverlay.gd               # Cutscenes, paintings & Daily/Ascension records
-    │   ├── SaveSlotsOverlay.gd             # Run archive CRUD
-    │   ├── SettingsOverlay.gd              # Audio bus sliders & live toggles
-    │   └── CutscenePlayerOverlay.gd        # 28-frame illustrated voiced cutscene player
-    ├── shaders/
-    │   ├── living_portrait.gdshader        # Subtle breathing & cloth motion on portraits
-    │   └── atmosphere_overlay.gdshader     # Crisp dark vignette & 1px rising embers
-    └── tests/                              # 1-to-1 V-Model headless test modules
+    │   ├── data/         # RogueliteCatalog (heroes, dice, relics, foes, modifiers)
+    │   ├── engine/       # CombatEngine, RunMapEngine, MetaStore, RogueliteEngine
+    │   └── *Overlay.gd   # Squad, Map, CombatArena, RewardDraft, Tutorial, Gallery, Saves, Settings
+    ├── shaders/          # Living portraits & gothic vignette/embers
+    └── tests/            # Headless automated test suite
 ```
 
 ---
 
-## Contribute, Mod & Extend
+## Contribute & Mod
 
-Contributions are warmly welcome — whether you want to balance dice math, add new relics and curios, design new Daily Modifiers, improve combat juice/animations, or expand the moddable catalog!
+PRs and forks are welcome. The catalog and combat engine are designed to be easy to extend:
 
-**Great first PR ideas:**
-- **Add new Relics, Forge Faces, or Mystery Curios** in `scripts/data/RogueliteCatalog.gd` + matching handlers in `CombatEngine.gd` / `RogueliteEngine.gd`.
-- **Design new Daily Eclipse Modifiers or Duo Synergies** for fresh daily puzzles.
-- **Add Combat Juice & Micro-Animations** (floating damage numbers, dice roll tumble tweens, hit-stop flashes) in `CombatArenaView.gd`.
-- **Keyboard & Gamepad Navigation** (silent hotkeys for die selection, lock, reroll, undo, end turn).
-- **Custom Drop-In Character Themes:** Drop any `<hero_id>.ogg` into `godot_game/assets/audio/music/themes/` and `AudioManager.gd` automatically crossfades to it.
+- Add new **Relics, Forge Faces, Curios, or Daily Modifiers** in `scripts/data/RogueliteCatalog.gd`.
+- Add **combat polish** (floating numbers, dice roll animations, keyboard/gamepad shortcuts) in `CombatArenaView.gd`.
+- Drop custom `<hero_id>.ogg` tracks into `godot_game/assets/audio/music/themes/` for automatic character themes.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for the setup checklist, V-Model testing expectations, and PR workflow — or open an Issue to pitch an idea!
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, or open an Issue with an idea.
 
 ---
 
 ## License
 
-All source code, GDScript engine modules, UI overlays, shaders, and test suites in this repository are released under the **[MIT License](LICENSE)**.  
-Original artwork, portrait sheets, cutscenes, and music assets are excluded from git (`.gitignore`) and retain their respective creators' rights and licenses.
+Code, shaders, and tests are licensed under the **[MIT License](LICENSE)**.  
+Game art, portraits, cutscenes, and audio assets live outside git (`.gitignore`) under their respective licenses.
