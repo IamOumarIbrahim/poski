@@ -367,14 +367,28 @@ static func _trigger_cantrip(combat: Dictionary, h: Dictionary, rf: Dictionary) 
 		_check_victory(combat)
 
 
+static func effective_enemy_intent_value(combat: Dictionary, en: Dictionary) -> int:
+	var it: Dictionary = en.get("intent", {})
+	if it.is_empty():
+		return 0
+	var kind: String = str(it.get("kind", ""))
+	var shock_pen: int = 2 if _has_hero(combat, "eclipse_shadow") else 1
+	var ecl: int = int(combat.get("eclipse", 0))
+	var val: int = maxi(1, int(it.get("value", 0)) - (shock_pen if int(en.get("statuses", {}).get("shock", 0)) > 0 else 0))
+	if kind in ["attack", "attack_all", "shock", "hollow"] and ecl == -2:
+		val += 3
+	elif kind in ["shield", "heal_self"] and ecl == 2:
+		val += 2
+	return val
+
+
 static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Dictionary) -> int:
 	var kind: String = str(rf["kind"])
-	if kind == "blank" or kind == "copy_die":
+	if kind == "blank" or kind == "copy_die" or kind == "reroll":
 		return int(rf.get("value", 0))
 	var val: int = int(rf.get("value", 0))
 	var tier_bonus: int = maxi(0, int(h.get("tier", 1)) - 1)
-	if kind != "reroll":
-		val += tier_bonus
+	val += tier_bonus
 	var st: Dictionary = h["statuses"]
 	var bless_mult: int = 2 if _has_hero(combat, "elder_arcanist") else 1
 	val += int(st.get("blessed", 0)) * bless_mult
@@ -457,6 +471,13 @@ static func reroll_dice(combat: Dictionary, rng: RandomNumberGenerator) -> Dicti
 	var h_max: int = int(combat.get("hollow_rerolls_max", 3))
 	if is_hollow_overclock and h_used >= h_max:
 		return {"ok": false, "error": "Max Hollow Overclocks reached this turn"}
+	var eligible_hollow_idxs: Array[int] = []
+	if is_hollow_overclock:
+		for hi in unlocked_idxs:
+			if int(combat["heroes"][hi]["hp"]) > 2:
+				eligible_hollow_idxs.append(hi)
+		if eligible_hollow_idxs.is_empty():
+			return {"ok": false, "error": "Too wounded for Hollow Overclock (need > 2 HP)"}
 
 	combat["events"] = []
 	combat["fx_events"] = []
@@ -472,9 +493,16 @@ static func reroll_dice(combat: Dictionary, rng: RandomNumberGenerator) -> Dicti
 	rng.state = int(combat.get("rng_state", rng.state))
 	_roll_hero_dice(combat, rng, true)
 
-	# Hollowing Overclock: push-your-luck reroll grants +2 Empower this turn at the price of 2 direct HP + 1 Hollowed!
+	# Hollowing Overclock: push-your-luck reroll grants +2 Empower this turn at the real price of 2 direct HP + 1 Hollowed!
+	# Prefer a hero whose newly rolled die is still usable (never waste +2 on a spent cantrip or blank!)
 	if is_hollow_overclock:
-		var pick_hi: int = unlocked_idxs[rng.randi_range(0, unlocked_idxs.size() - 1)]
+		var usable_hollow: Array[int] = []
+		for hi in eligible_hollow_idxs:
+			var ch: Dictionary = combat["heroes"][hi]
+			if bool(ch["alive"]) and not bool(ch["used"]) and str(ch.get("rolled_face", {}).get("kind", "blank")) != "blank":
+				usable_hollow.append(hi)
+		var pick_pool: Array[int] = usable_hollow if not usable_hollow.is_empty() else eligible_hollow_idxs
+		var pick_hi: int = pick_pool[rng.randi_range(0, pick_pool.size() - 1)]
 		var hh: Dictionary = combat["heroes"][pick_hi]
 		hh["hp"] = maxi(1, int(hh["hp"]) - 2)
 		hh["statuses"]["empower"] = int(hh["statuses"].get("empower", 0)) + 2
@@ -583,9 +611,10 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	var kw: String = str(rf.get("keyword", ""))
 	_emit_fx(combat, {"type": "lunge", "side": "hero", "idx": hero_idx})
 
-	# Consume one-shot turn bonuses
-	combat["counters"]["next_die_bonus"] = 0
-	h["statuses"]["empower"] = 0
+	# Consume one-shot turn bonuses ONLY on real value-scaling dice (preserve for copy_die & reroll!)
+	if kind != "copy_die" and kind != "reroll":
+		combat["counters"]["next_die_bonus"] = 0
+		h["statuses"]["empower"] = 0
 	combat["counters"]["casts_turn"] = int(combat["counters"]["casts_turn"]) + 1
 	h["used"] = true
 	h["locked"] = false
@@ -952,8 +981,6 @@ static func compute_incoming_preview(combat: Dictionary) -> Array:
 	for i in range((combat["heroes"] as Array).size()):
 		var h: Dictionary = combat["heroes"][i]
 		out.append({"damage": 0, "after_shield": 0, "lethal": false, "poison_tick": int(h["statuses"].get("poison", 0))})
-	var shock_pen: int = 2 if _has_hero(combat, "eclipse_shadow") else 1
-	var umbra_bonus: int = 3 if int(combat.get("eclipse", 0)) == -2 else 0
 	for en in combat["enemies"]:
 		if not bool(en["alive"]):
 			continue
@@ -961,9 +988,7 @@ static func compute_incoming_preview(combat: Dictionary) -> Array:
 		if it.is_empty():
 			continue
 		var kind: String = str(it.get("kind", ""))
-		var val: int = maxi(1, int(it.get("value", 0)) - (shock_pen if int(en["statuses"].get("shock", 0)) > 0 else 0))
-		if kind in ["attack", "attack_all", "shock", "hollow"]:
-			val += umbra_bonus
+		var val: int = effective_enemy_intent_value(combat, en)
 		if kind in ["attack", "shock", "hollow"]:
 			var ti: int = int(it.get("target_hero_idx", 0))
 			if ti < 0 or ti >= out.size() or not bool(combat["heroes"][ti]["alive"]):
@@ -1031,21 +1056,19 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 		if it.is_empty():
 			continue
 		var kind: String = str(it.get("kind", ""))
-		var val: int = maxi(1, int(it.get("value", 0)) - (shock_pen if int(en["statuses"].get("shock", 0)) > 0 else 0))
-		if kind in ["attack", "attack_all", "shock", "hollow"]:
-			val += umbra_bonus
+		var val: int = effective_enemy_intent_value(combat, en)
 		en["statuses"]["shock"] = 0
 		var e_pid: String = str(en.get("portrait_id", ""))
 		_emit_fx(combat, {"type": "lunge", "side": "enemy", "idx": ei})
 
 		if kind == "shield":
-			en["shield"] = int(en["shield"]) + val + rad_bonus
+			en["shield"] = int(en["shield"]) + val
 			_emit_ev(combat, e_pid, "calm", "", "shield", false)
-			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "shield", "val": val + rad_bonus})
+			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "shield", "val": val})
 		elif kind == "heal_self":
-			en["hp"] = mini(int(en["hp_max"]), int(en["hp"]) + val + rad_bonus)
+			en["hp"] = mini(int(en["hp_max"]), int(en["hp"]) + val)
 			_emit_ev(combat, e_pid, "smile", "", "heal", false)
-			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": val + rad_bonus})
+			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": val})
 		elif kind == "attack":
 			var ti: int = int(it.get("target_hero_idx", 0))
 			_emit_ev(combat, e_pid, "aggression", "", "strike_heavy" if val >= 9 else "strike", false)

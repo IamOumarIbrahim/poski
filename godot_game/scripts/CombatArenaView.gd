@@ -46,6 +46,7 @@ var _pulse_t: float = 0.0
 var _drag_hero_idx: int = -1
 var _drag_start_pos: Vector2 = Vector2.ZERO
 var _drag_active: bool = false
+var _suppress_next_die_press: bool = false
 var _drag_ghost: Panel = null
 var _drag_ghost_ico: TextureRect = null
 var _drag_ghost_lbl: Label = null
@@ -321,7 +322,13 @@ func _input(event: InputEvent) -> void:
 			var was_dragging: bool = _drag_active
 			_cancel_drag()
 			if was_dragging:
+				_suppress_next_die_press = true
+				call_deferred("_clear_drag_suppress")
 				_handle_drag_drop(dragged_idx, mb.global_position)
+
+
+func _clear_drag_suppress() -> void:
+	_suppress_next_die_press = false
 
 
 func _cancel_drag() -> void:
@@ -338,19 +345,29 @@ func _handle_drag_drop(hero_idx: int, drop_pos: Vector2) -> void:
 		return
 	var rf: Dictionary = heroes[hero_idx].get("rolled_face", {})
 	var tgt: String = str(rf.get("target", "enemy"))
+	var kind: String = str(rf.get("kind", "blank"))
 	if tgt in ["ally", "all_allies", "self"]:
 		for i in range(_hero_cards.size()):
 			var card := _hero_cards[i]
 			if is_instance_valid(card) and card.get_global_rect().has_point(drop_pos):
+				if not bool(heroes[i].get("alive", false)):
+					return
 				if tgt == "ally":
+					if kind == "copy_die":
+						var tk: String = str(heroes[i].get("rolled_face", {}).get("kind", "blank"))
+						if i == hero_idx or tk == "blank" or tk == "copy_die":
+							return
 					allocate_requested.emit(hero_idx, "ally", i)
 				else:
 					allocate_requested.emit(hero_idx, tgt, 0)
 				return
 	if tgt in ["enemy", "all_enemies"]:
+		var enemies: Array = c.get("enemies", [])
 		for i in range(_enemy_cards.size()):
 			var card := _enemy_cards[i]
 			if is_instance_valid(card) and card.get_global_rect().has_point(drop_pos):
+				if i < enemies.size() and not bool(enemies[i].get("alive", false)):
+					return
 				if tgt == "enemy":
 					allocate_requested.emit(hero_idx, "enemy", i)
 				else:
@@ -468,11 +485,13 @@ func refresh(run_state: Dictionary) -> void:
 	var h_used: int = int(c.get("counters", {}).get("hollow_rerolls_turn", 0))
 	var h_max: int = int(c.get("hollow_rerolls_max", 3))
 	var has_rerollable: bool = false
+	var has_hollow_eligible: bool = false
 	for hh in heroes:
 		if bool(hh.get("alive", false)) and not bool(hh.get("used", false)) and not bool(hh.get("locked", false)):
 			has_rerollable = true
-			break
-	var is_hollow_mode: bool = (r_left <= 0 and has_rerollable and h_used < h_max)
+			if int(hh.get("hp", 0)) > 2:
+				has_hollow_eligible = true
+	var is_hollow_mode: bool = (r_left <= 0 and has_rerollable and has_hollow_eligible and h_used < h_max)
 	var can_reroll: bool = (r_left > 0 and has_rerollable) or is_hollow_mode
 	if is_hollow_mode:
 		_reroll_lbl.text = "hollow +2"
@@ -718,11 +737,13 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, 
 			card.add_child(intent_bar)
 
 			var ikind: String = str(it.get("kind", "attack"))
-			var ival: int = int(it.get("value", 0))
+			var raw_val: int = int(it.get("value", 0))
+			var ival: int = CombatEngine.effective_enemy_intent_value(c, en)
 			var i_ico := _intent_icon_tex(ikind)
 			intent_bar.add_child(_make_ico(i_ico, Vector2(12, 10), Vector2(44, 44), str(it.get("label", ikind))))
 
-			var ivl := _make_lbl(str(ival), Vector2(64, 12), Vector2(64, 40), 34, Color(1.0, 0.44, 0.40) if ikind in ["attack", "attack_all", "shock", "hollow"] else Color(0.62, 0.90, 1.0))
+			var iv_col := Color(1.0, 0.24, 0.24) if (ival > raw_val and ikind in ["attack", "attack_all", "shock", "hollow"]) else (Color(0.58, 0.88, 1.0) if (ival < raw_val and ikind in ["attack", "attack_all", "shock", "hollow"]) else (Color(1.0, 0.44, 0.40) if ikind in ["attack", "attack_all", "shock", "hollow"] else Color(0.62, 0.90, 1.0)))
+			var ivl := _make_lbl(str(ival), Vector2(64, 12), Vector2(64, 40), 34, iv_col)
 			ivl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			intent_bar.add_child(ivl)
 
@@ -905,7 +926,7 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 
 		# 1-Click Auto-Apply for self / all_allies / all_enemies / single-valid-target actions!
 		die_btn.pressed.connect(func() -> void:
-			if _drag_active:
+			if _drag_active or _suppress_next_die_press:
 				return
 			_cancel_drag()
 			if cap_target in ["all_enemies", "all_allies", "self"]:
@@ -977,14 +998,14 @@ func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp:
 		var tw_t := create_tween()
 		tw_t.tween_interval(0.10)
 		tw_t.tween_property(hp_trail, "size:x", inner_w * cur_r, 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5 - 32.0, pos.y - 24.0), "-%d" % (prev_hp - cur_hp), Color(1.0, 0.36, 0.32))
+		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5, pos.y - 24.0), "-%d" % (prev_hp - cur_hp), Color(1.0, 0.36, 0.32))
 	elif cur_hp > prev_hp:
 		# Heal transition: emerald target preview + smooth rising fill
 		hp_trail.color = Color(0.32, 0.96, 0.58, 0.95)
 		hp_trail.size.x = inner_w * cur_r
 		var tw_h := create_tween()
 		tw_h.tween_property(hp_fill, "size:x", inner_w * cur_r, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5 - 32.0, pos.y - 24.0), "+%d" % (cur_hp - prev_hp), Color(0.38, 1.0, 0.62))
+		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5, pos.y - 24.0), "+%d" % (cur_hp - prev_hp), Color(0.38, 1.0, 0.62))
 	else:
 		hp_trail.visible = false
 		hp_fill.size.x = inner_w * cur_r
@@ -997,7 +1018,7 @@ func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp:
 
 
 func _spawn_hp_delta(parent: Control, pos: Vector2, txt: String, col: Color) -> void:
-	var dl := _make_lbl(txt, pos, Vector2(68, 28), 24, col)
+	var dl := _make_lbl(txt, Vector2(pos.x - 110.0, pos.y), Vector2(220, 30), 23, col)
 	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dl.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.04))
 	dl.add_theme_constant_override("outline_size", 5)
@@ -1101,10 +1122,9 @@ func _play_fx_events(fx_list: Array) -> void:
 		var card := arr[idx]
 		if ftype == "lunge":
 			var dir: float = 28.0 if side == "hero" else -28.0
-			var orig_x: float = card.position.x
 			var tw := create_tween()
-			tw.tween_property(card, "position:x", orig_x + dir, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.tween_property(card, "position:x", orig_x, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "position:x", dir, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		elif ftype == "hit":
 			var style: String = str(fx.get("style", "slash"))
 			var fcol := Color(1.0, 0.24, 0.22, 0.52)
@@ -1115,13 +1135,12 @@ func _play_fx_events(fx_list: Array) -> void:
 				"hollow":  fcol = Color(0.86, 0.16, 0.42, 0.58)
 				"execute": fcol = Color(1.0, 0.88, 0.82, 0.72)
 			_flash_card_overlay(card, fcol, 0.34)
-			var orig_x: float = card.position.x
 			var tw := create_tween()
-			tw.tween_property(card, "position:x", orig_x + 14.0, 0.045)
-			tw.tween_property(card, "position:x", orig_x - 11.0, 0.045)
-			tw.tween_property(card, "position:x", orig_x + 7.0, 0.045)
-			tw.tween_property(card, "position:x", orig_x - 4.0, 0.045)
-			tw.tween_property(card, "position:x", orig_x, 0.05)
+			tw.tween_property(card, "position:x", 14.0, 0.045)
+			tw.tween_property(card, "position:x", -11.0, 0.045)
+			tw.tween_property(card, "position:x", 7.0, 0.045)
+			tw.tween_property(card, "position:x", -4.0, 0.045)
+			tw.tween_property(card, "position:x", 0.0, 0.05)
 		elif ftype == "buff":
 			var bstyle: String = str(fx.get("style", "shield"))
 			var bval: int = int(fx.get("val", 0))
@@ -1150,7 +1169,8 @@ func _play_fx_events(fx_list: Array) -> void:
 					btxt = "revived!"
 					tcol = Color(1.0, 0.94, 0.58)
 			_flash_card_overlay(card, bcol, 0.42)
-			_spawn_hp_delta(card, Vector2(360, 108), btxt, tcol)
+			var bx: float = 430.0 if side == "hero" else 145.0
+			_spawn_hp_delta(card, Vector2(bx, 102.0), btxt, tcol)
 
 
 func _flash_card_overlay(card: Control, col: Color, dur: float) -> void:

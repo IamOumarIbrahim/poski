@@ -171,4 +171,57 @@ static func run(audio_mgr: Node) -> String:
 	if int(ce["heroes"][2]["hp"]) != hp_pre_h - 2 or int(ce["heroes"][2]["statuses"]["empower"]) < 2 or int(ce["heroes"][2]["statuses"]["hollowed"]) < 1:
 		return "Hollowing Overclock did not apply -2 HP, +2 empower, +1 hollowed"
 
+	# 7. ADVERSARIAL REGRESSION PROOFS (All 6 bugs caught in post-build audit!)
+	# 7a. Honest enemy intent math matches Total Umbra (+3), Shock (-1), and Total Radiance (+2)
+	ce["eclipse"] = -2
+	ce["enemies"][0]["alive"] = true
+	ce["enemies"][0]["statuses"]["shock"] = 0
+	ce["enemies"][0]["intent"] = {"kind": "attack", "value": 6, "target_hero_idx": 0}
+	if CombatEngine.effective_enemy_intent_value(ce, ce["enemies"][0]) != 9:
+		return "Regression: effective_enemy_intent_value missed Total Umbra +3 (got %d)" % CombatEngine.effective_enemy_intent_value(ce, ce["enemies"][0])
+	ce["enemies"][0]["statuses"]["shock"] = 1
+	if CombatEngine.effective_enemy_intent_value(ce, ce["enemies"][0]) != 8:
+		return "Regression: effective_enemy_intent_value missed Shock -1 (got %d)" % CombatEngine.effective_enemy_intent_value(ce, ce["enemies"][0])
+	ce["eclipse"] = 2
+	ce["enemies"][0]["statuses"]["shock"] = 0
+	ce["enemies"][0]["intent"] = {"kind": "shield", "value": 5, "target_hero_idx": 0}
+	if CombatEngine.effective_enemy_intent_value(ce, ce["enemies"][0]) != 7:
+		return "Regression: effective_enemy_intent_value missed Total Radiance +2 shield"
+
+	# 7b. 1-HP Free Hollow Overclock exploit MUST be rejected when all unlocked heroes have hp <= 2!
+	ce["rerolls_left"] = 0
+	ce["counters"]["hollow_rerolls_turn"] = 0
+	for hh in ce["heroes"]:
+		hh["hp"] = 2
+		hh["used"] = false
+		hh["locked"] = false
+	var low_hp_hr := CombatEngine.reroll_dice(ce, rng)
+	if bool(low_hp_hr.get("ok", false)):
+		return "Regression: Hollow Overclock allowed free +2 power exploit at <= 2 HP!"
+
+	# 7c. Twilight Surge (+2 next_die_bonus) MUST NOT boost reroll faces or get wiped by copy_die / reroll!
+	ce["eclipse"] = 0
+	ce["counters"]["next_die_bonus"] = 2
+	ce["heroes"][0]["hp"] = 20
+	ce["heroes"][0]["used"] = false
+	ce["heroes"][0]["statuses"]["empower"] = 2
+	ce["heroes"][0]["rolled_face"] = RogueliteCatalog.face("reroll", 1, "step +1r", "self")
+	if CombatEngine._effective_face_value(ce, ce["heroes"][0], ce["heroes"][0]["rolled_face"]) != 1:
+		return "Regression: Twilight/Empower inflated reroll die value above 1!"
+	CombatEngine.allocate_die(ce, 0, "self", 0)
+	if int(ce["counters"]["next_die_bonus"]) != 2 or int(ce["heroes"][0]["statuses"]["empower"]) != 2:
+		return "Regression: Casting reroll consumed next_die_bonus or empower!"
+	ce["heroes"][0]["used"] = false
+	ce["heroes"][0]["rolled_face"] = RogueliteCatalog.face("copy_die", 1, "mirror", "ally")
+	ce["heroes"][1]["rolled_face"] = RogueliteCatalog.face("strike", 4, "slash 4", "enemy")
+	CombatEngine.allocate_die(ce, 0, "ally", 1)
+	if int(ce["counters"]["next_die_bonus"]) != 2 or int(ce["heroes"][0]["statuses"]["empower"]) != 2:
+		return "Regression: Casting copy_die wiped next_die_bonus or empower before copied die could use it!"
+
+	# 7d. AudioManager.stop_all() increments _audio_epoch to cancel stale delayed SFX
+	var ep_before: int = int(audio_mgr._audio_epoch)
+	audio_mgr.stop_all()
+	if int(audio_mgr._audio_epoch) <= ep_before:
+		return "Regression: AudioManager.stop_all() did not bump _audio_epoch!"
+
 	return ""

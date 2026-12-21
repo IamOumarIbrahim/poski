@@ -142,6 +142,7 @@ var _is_ducked := false
 var _music_tween: Tween
 var _duck_tween: Tween
 var _voice_reverb: AudioEffectReverb
+var _audio_epoch: int = 0
 var motifs_enabled := true
 var quill_ticks_enabled := true
 
@@ -152,6 +153,7 @@ func _exit_tree() -> void:
 
 
 func stop_all() -> void:
+	_audio_epoch += 1
 	if _music_tween != null:
 		_music_tween.kill()
 		_music_tween = null
@@ -520,9 +522,10 @@ func play_sfx_delayed(sfx_name: String, delay_sec: float, pitch_jitter: float = 
 	if delay_sec <= 0.005 or not is_inside_tree():
 		play_sfx(sfx_name, pitch_jitter, pitch_mult)
 		return
+	var epoch: int = _audio_epoch
 	var t := get_tree().create_timer(delay_sec)
 	t.timeout.connect(func() -> void:
-		if is_inside_tree():
+		if epoch == _audio_epoch and is_inside_tree():
 			play_sfx(sfx_name, pitch_jitter, pitch_mult)
 	)
 
