@@ -372,6 +372,86 @@ static func _trigger_cantrip(combat: Dictionary, h: Dictionary, rf: Dictionary) 
 		_check_victory(combat)
 
 
+static func eclipse_delta_for_face(rf: Dictionary) -> int:
+	var kind: String = str(rf.get("kind", "blank"))
+	if kind in ["strike", "cleave", "execute", "poison", "shock", "steal_shield", "curse_flip"]:
+		return -1
+	if kind in ["shield", "shield_all", "heal", "heal_all", "empower", "cleanse"]:
+		return 1
+	return 0
+
+
+static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx: int) -> Dictionary:
+	var heroes: Array = combat.get("heroes", [])
+	var enemies: Array = combat.get("enemies", [])
+	if hero_idx < 0 or hero_idx >= heroes.size() or enemy_idx < 0 or enemy_idx >= enemies.size():
+		return {}
+	var h: Dictionary = heroes[hero_idx]
+	var en: Dictionary = enemies[enemy_idx]
+	if not bool(h.get("alive", false)) or not bool(en.get("alive", false)):
+		return {}
+	var rf: Dictionary = h.get("rolled_face", {})
+	var kind: String = str(rf.get("kind", "blank"))
+	var kw: String = str(rf.get("keyword", ""))
+	var val: int = _effective_face_value(combat, h, rf)
+	var raw_dmg: int = 0
+	var pierce: bool = false
+	var is_exec_2x: bool = false
+	var sh_now: int = int(en.get("shield", 0))
+	var en_hp: int = int(en.get("hp", 0))
+	var en_max: int = maxi(1, int(en.get("hp_max", 1)))
+
+	if kind == "strike":
+		raw_dmg = val
+		if _has_relic(combat, "relic_iron_dagger") and int(combat["counters"].get("strikes_combat", 0)) == 0:
+			raw_dmg += 3
+		if str(h["id"]) == "baski" and int(combat["counters"].get("strikes_turn", 0)) == 0 and sh_now > 0:
+			raw_dmg += 2
+		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
+			raw_dmg += 2
+		if _has_duo(combat, "duo_sanctum_guard") and kw == "ranged" and not bool(combat["counters"].get("night_watch_used", false)):
+			raw_dmg += 2
+		pierce = (kw == "ranged" or str(h["id"]) == "sova")
+	elif kind == "cleave":
+		raw_dmg = val
+		if _has_duo(combat, "duo_sanctum_guard") and not bool(combat["counters"].get("night_watch_used", false)):
+			raw_dmg += 2
+		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
+			raw_dmg += 2
+	elif kind == "execute":
+		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
+		is_exec_2x = (float(en_hp) <= float(en_max) * thresh)
+		raw_dmg = val * 2 if is_exec_2x else val
+		pierce = (kw == "ranged" or str(h["id"]) == "sova")
+	elif kind == "shock":
+		raw_dmg = val
+	elif kind == "steal_shield":
+		var stolen: int = mini(sh_now, val)
+		sh_now -= stolen
+		raw_dmg = maxi(1, val - stolen)
+	elif kind == "curse_flip":
+		raw_dmg = val + (2 if str(h["id"]) == "eye_tyrant" else 0)
+	elif kind == "poison":
+		if str(h["id"]) == "emerald_sorceress" and int(en["statuses"].get("ember_ward", 0)) == 0:
+			raw_dmg = 1
+			pierce = true
+
+	var eff_dmg: int = raw_dmg
+	if eff_dmg > 0 and int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
+		eff_dmg += 1
+	var hp_dmg: int = eff_dmg if pierce else maxi(0, eff_dmg - sh_now)
+	var lethal: bool = (hp_dmg >= en_hp and hp_dmg > 0)
+	return {
+		"kind": kind,
+		"val": val,
+		"raw_dmg": eff_dmg,
+		"hp_dmg": hp_dmg,
+		"pierce": pierce,
+		"execute_2x": is_exec_2x,
+		"lethal": lethal,
+	}
+
+
 static func effective_enemy_intent_value(combat: Dictionary, en: Dictionary) -> int:
 	var it: Dictionary = en.get("intent", {})
 	if it.is_empty():

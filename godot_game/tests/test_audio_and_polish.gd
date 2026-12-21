@@ -276,4 +276,133 @@ static func run(audio_mgr: Node) -> String:
 		return "Regression: Voice bus AudioServer volume_db did not track slider percentage!"
 	audio_mgr.apply_audio_settings(orig_audio)
 
+	# 9. Strict Single-Speaker Rule + Fair Randomization across multi-target abilities
+	var aoeh_events := [
+		{"actor_id": "mc_default", "voice_line": "hurt", "vocal": "hurt"},
+		{"actor_id": "feathered_armor", "voice_line": "hurt", "vocal": "hurt"},
+		{"actor_id": "celeste", "voice_line": "hurt", "vocal": "hurt"},
+	]
+	var seen_aoe_heroes: Dictionary = {}
+	var srng := RandomNumberGenerator.new()
+	srng.seed = 9001
+	for _t in range(45):
+		var sp: Dictionary = audio_mgr.pick_single_combat_speaker(aoeh_events, srng)
+		if str(sp.get("type", "")) != "hero":
+			return "pick_single_combat_speaker should return 'hero' for multi-hero hurt batch, got %s" % str(sp)
+		seen_aoe_heroes[str(sp.get("actor_id", ""))] = true
+	if seen_aoe_heroes.size() < 3:
+		return "pick_single_combat_speaker failed to randomize fairly across all 3 hurt heroes (seen=%s)" % str(seen_aoe_heroes.keys())
+
+	var aoee_events := [
+		{"actor_id": "en_1", "vocal": "hurt"},
+		{"actor_id": "en_2", "vocal": "hurt"},
+		{"actor_id": "en_3", "vocal": "hurt"},
+	]
+	var seen_aoe_foes: Dictionary = {}
+	for _t in range(45):
+		var sp: Dictionary = audio_mgr.pick_single_combat_speaker(aoee_events, srng)
+		if str(sp.get("type", "")) != "vocal":
+			return "pick_single_combat_speaker should return 'vocal' for multi-enemy hurt batch, got %s" % str(sp)
+		seen_aoe_foes[str(sp.get("actor_id", ""))] = true
+	if seen_aoe_foes.size() < 3:
+		return "pick_single_combat_speaker failed to randomize fairly across all 3 hurt enemies (seen=%s)" % str(seen_aoe_foes.keys())
+
+	var mixed_events := [
+		{"actor_id": "mc_default", "voice_line": "crit"},
+		{"actor_id": "en_1", "vocal": "death"},
+		{"narrator": "total_umbra"},
+	]
+	var sp_mix: Dictionary = audio_mgr.pick_single_combat_speaker(mixed_events, srng)
+	if str(sp_mix.get("type", "")) != "narrator" or str(sp_mix.get("key", "")) != "total_umbra":
+		return "pick_single_combat_speaker should prioritize narrator without overlap, got %s" % str(sp_mix)
+
+	# 9b. Live AudioManager 1-speaker mutex + Rapid-Play Cooldowns (global 2.8s, actor 6s, same-line 14s)
+	var prev_ve: bool = audio_mgr.voices_enabled
+	audio_mgr.voices_enabled = true
+	audio_mgr.stop_voices()
+	audio_mgr.reset_voice_cooldowns()
+	audio_mgr._clock_override_sec = 100.0
+	audio_mgr.play_hero_voice("mc_default", "attack", true)
+	if audio_mgr.active_speaker_count() > 1:
+		return "AudioManager allowed >1 concurrent speaker after play_hero_voice!"
+	audio_mgr.play_hero_voice("stephan", "crit", false)
+	audio_mgr.play_narrator("total_umbra", false)
+	audio_mgr.play_vocal_reaction("celeste", "hurt", 0.0, false)
+	if audio_mgr.active_speaker_count() > 1:
+		return "AudioManager allowed >1 concurrent speaker on non-forced calls!"
+	# Rapid play 1.0s later (even if previous line finished): global cooldown MUST silence rapid chatter!
+	audio_mgr.stop_voices()
+	audio_mgr._clock_override_sec = 101.0
+	var sp_fast: Dictionary = audio_mgr.pick_single_combat_speaker(aoeh_events, srng, audio_mgr)
+	if not sp_fast.is_empty():
+		return "Rapid-play global cooldown (2.8s) failed to silence quick chatter at +1.0s: %s" % str(sp_fast)
+	# At +3.5s: global cooldown expired, but mc_default is still on 6.0s actor cooldown -> MUST pick another hero!
+	audio_mgr._clock_override_sec = 103.5
+	for _k in range(15):
+		var sp_rot: Dictionary = audio_mgr.pick_single_combat_speaker(aoeh_events, srng, audio_mgr)
+		if str(sp_rot.get("actor_id", "")) == "mc_default" or sp_rot.is_empty():
+			return "Actor cooldown (6.0s) failed to rotate speaker away from mc_default at +3.5s: %s" % str(sp_rot)
+	# At +8.0s: actor cooldown expired, mc_default can speak "defend", but "attack" is still on 14.0s same-line cooldown!
+	audio_mgr._clock_override_sec = 108.0
+	if not audio_mgr.is_voice_on_cooldown("hero", "mc_default", "attack", false):
+		return "Same-line cooldown (14.0s) expired too early at +8.0s!"
+	if audio_mgr.is_voice_on_cooldown("hero", "mc_default", "defend", false):
+		return "Different line ('defend') for mc_default should be available at +8.0s!"
+	# Forced narrator preemption cleanly stops prior hero voice
+	audio_mgr._clock_override_sec = 120.0
+	audio_mgr.play_hero_voice("mc_default", "attack", true)
+	audio_mgr.play_narrator("total_umbra", true)
+	if audio_mgr.active_speaker_count() > 1 or audio_mgr._hero_voice_player.playing:
+		return "AudioManager forced narrator did not cleanly preempt hero voice!"
+	audio_mgr.stop_voices()
+	audio_mgr.reset_voice_cooldowns()
+	audio_mgr._clock_override_sec = -1.0
+	if audio_mgr.is_anyone_speaking() or audio_mgr.active_speaker_count() != 0:
+		return "AudioManager.stop_voices() did not clear all speakers!"
+	audio_mgr.voices_enabled = prev_ve
+
+	# 10. Eclipse delta preview & Enemy Damage/Execute/Lethal preview parity with CombatEngine.allocate_die
+	if CombatEngine.eclipse_delta_for_face(RogueliteCatalog.face("strike", 5, "strike", "enemy")) != -1:
+		return "eclipse_delta_for_face(strike) must be -1"
+	if CombatEngine.eclipse_delta_for_face(RogueliteCatalog.face("shield", 5, "shield", "ally")) != 1:
+		return "eclipse_delta_for_face(shield) must be +1"
+	if CombatEngine.eclipse_delta_for_face(RogueliteCatalog.face("reroll", 1, "reroll", "self")) != 0:
+		return "eclipse_delta_for_face(reroll) must be 0"
+
+	var prev_run := {"act": 1, "ascension": 0, "relics": ["relic_iron_dagger"], "squad": []}
+	for hid in ["mc_default", "sova", "celeste"]:
+		var tp: Dictionary = (heroes_cat[hid] as Dictionary).duplicate(true)
+		tp["hp"] = int(tp["hp_max"])
+		tp["tier"] = 1
+		prev_run["squad"].append(tp)
+	var cp := CombatEngine.start_combat(prev_run, ["en_alley_cutthroat", "en_iron_deserter"], "skirmish", "01_cathedral_street.png", rng)
+	cp["eclipse"] = -2 # Total Umbra (+3 damage)
+	cp["enemies"][0]["hp"] = 10
+	cp["enemies"][0]["hp_max"] = 20
+	cp["enemies"][0]["shield"] = 4
+	cp["heroes"][0]["used"] = false
+	cp["heroes"][0]["rolled_face"] = RogueliteCatalog.face("strike", 5, "strike 5", "enemy")
+	# Expected: 5 + 3 (Umbra) + 3 (Iron Dagger) = 11 raw; 11 - 4 shield = 7 hp_dmg, non-lethal (10 hp)
+	var p1 := CombatEngine.preview_attack_on_enemy(cp, 0, 0)
+	if int(p1.get("raw_dmg", -1)) != 11 or int(p1.get("hp_dmg", -1)) != 7 or bool(p1.get("lethal", true)):
+		return "preview_attack_on_enemy strike mismatch: %s" % str(p1)
+	var hp_before_p1: int = int(cp["enemies"][0]["hp"])
+	CombatEngine.allocate_die(cp, 0, "enemy", 0)
+	if hp_before_p1 - int(cp["enemies"][0]["hp"]) != int(p1["hp_dmg"]):
+		return "preview_attack_on_enemy strike hp_dmg (%d) disagreed with actual allocate_die (%d)!" % [int(p1["hp_dmg"]), hp_before_p1 - int(cp["enemies"][0]["hp"])]
+
+	# Sova Execute 2x + Pierce vs shielded <=50% HP enemy -> lethal!
+	cp["enemies"][1]["hp"] = 10
+	cp["enemies"][1]["hp_max"] = 20
+	cp["enemies"][1]["shield"] = 8
+	cp["heroes"][1]["used"] = false
+	cp["heroes"][1]["rolled_face"] = RogueliteCatalog.face("execute", 4, "exec 4", "enemy")
+	# Expected: (4 + 3 Umbra) * 2 = 14 raw, pierce=true (Sova) -> 14 hp_dmg >= 10 -> lethal!
+	var p2 := CombatEngine.preview_attack_on_enemy(cp, 1, 1)
+	if not bool(p2.get("execute_2x", false)) or not bool(p2.get("pierce", false)) or int(p2.get("hp_dmg", -1)) != 14 or not bool(p2.get("lethal", false)):
+		return "preview_attack_on_enemy Sova execute mismatch: %s" % str(p2)
+	CombatEngine.allocate_die(cp, 1, "enemy", 1)
+	if bool(cp["enemies"][1]["alive"]):
+		return "preview_attack_on_enemy predicted lethal execute, but enemy survived!"
+
 	return ""

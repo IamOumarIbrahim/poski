@@ -8,6 +8,7 @@ extends Control
 signal node_selected(node_id: String)
 signal settings_requested()
 signal title_requested()
+signal help_requested()
 
 var _font: Font
 var _tex_loader: Callable
@@ -19,6 +20,7 @@ var _party_row: HBoxContainer
 var _relic_row: HBoxContainer
 var _map_canvas: Control
 var _node_positions: Dictionary = {}
+var _hero_die_popup: Panel = null
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -89,9 +91,16 @@ func _build_ui() -> void:
 
 	_party_row = HBoxContainer.new()
 	_party_row.position = Vector2(890, 12)
-	_party_row.size = Vector2(730, 48)
-	_party_row.add_theme_constant_override("separation", 18)
+	_party_row.size = Vector2(690, 48)
+	_party_row.add_theme_constant_override("separation", 14)
 	hud.add_child(_party_row)
+
+	var btn_help := _make_text_sq_btn("?", Vector2(1606, 10), Vector2(52, 52), "how to play & icon guide")
+	btn_help.pressed.connect(func() -> void:
+		AudioManager.play_sfx("page", 0.05)
+		help_requested.emit()
+	)
+	hud.add_child(btn_help)
 
 	var btn_title := _make_sq_btn(_tex(RogueliteCatalog.ui_icon_res("icon_back_arrow", "ui/controls/icons/btn_back_normal.png")), Vector2(1672, 10), Vector2(52, 52), "main menu")
 	btn_title.pressed.connect(func() -> void:
@@ -100,12 +109,29 @@ func _build_ui() -> void:
 	)
 	hud.add_child(btn_title)
 
-	var btn_set := _make_sq_btn(_tex(RogueliteCatalog.ui_icon_res("icon_settings_gear", "ui/controls/icons/icon_settings_normal.png")), Vector2(1738, 10), Vector2(52, 52), "settings")
+	var btn_set := _make_sq_btn(_tex(RogueliteCatalog.ui_icon_res("icon_settings_gear", "ui/controls/icons/icon_settings_normal.png")), Vector2(1738, 10), Vector2(52, 52), "settings (esc)")
 	btn_set.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		settings_requested.emit()
 	)
 	hud.add_child(btn_set)
+
+	# Hover Hero Die & Passive Inspector Popover (hover any hero pill in top HUD to plan Forge vs Vault paths!)
+	_hero_die_popup = Panel.new()
+	_hero_die_popup.visible = false
+	_hero_die_popup.position = Vector2(536, 104)
+	_hero_die_popup.size = Vector2(848, 344)
+	_hero_die_popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_die_popup.z_index = 20
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.06, 0.05, 0.09, 0.97)
+	psb.border_color = Color(0.96, 0.80, 0.38, 0.98)
+	psb.set_border_width_all(3)
+	psb.set_corner_radius_all(10)
+	psb.shadow_color = Color(0.0, 0.0, 0.0, 0.85)
+	psb.shadow_size = 24
+	_hero_die_popup.add_theme_stylebox_override("panel", psb)
+	add_child(_hero_die_popup)
 
 	# Interactive DAG Canvas
 	_map_canvas = Control.new()
@@ -162,23 +188,40 @@ func refresh(run_state: Dictionary) -> void:
 	else:
 		_asc_lbl.text = "asc %d" % int(_run_state.get("ascension", 0))
 
-	# Party mini-pills (Portrait + Heart + HP)
+	# Party mini-pills (Hover any hero portrait to inspect their Passive & all 6 Die Faces!)
+	if _hero_die_popup != null:
+		_hero_die_popup.visible = false
 	for c in _party_row.get_children():
 		c.queue_free()
 	for h in _run_state.get("squad", []):
+		var pill_btn := Button.new()
+		pill_btn.flat = true
+		pill_btn.custom_minimum_size = Vector2(164, 46)
+		pill_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
+		pill_btn.tooltip_text = "hover to inspect %s's passive & 6 die faces" % str(h["name"]).split(",")[0].to_lower()
+		var cap_h: Dictionary = h
+		pill_btn.mouse_entered.connect(func() -> void: _show_hero_die_popup(cap_h))
+		pill_btn.mouse_exited.connect(func() -> void:
+			if _hero_die_popup != null:
+				_hero_die_popup.visible = false
+		)
 		var pill := HBoxContainer.new()
+		pill.set_anchors_preset(Control.PRESET_FULL_RECT)
 		pill.add_theme_constant_override("separation", 6)
-		pill.tooltip_text = "%s (tier %d)" % [str(h["name"]).to_lower(), int(h.get("tier", 1))]
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill_btn.add_child(pill)
 		var pt := TextureRect.new()
 		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pt.custom_minimum_size = Vector2(56, 44)
 		pt.texture = _tex(RogueliteCatalog.portrait_res(str(h["id"]), "calm"))
+		pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.add_child(pt)
 		var hl := _make_lbl("%d/%d" % [int(h["hp"]), int(h["hp_max"])], Vector2.ZERO, Vector2(90, 44), 20, Color(0.96, 0.56, 0.52))
 		hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.add_child(hl)
-		_party_row.add_child(pill)
+		_party_row.add_child(pill_btn)
 
 	# Relic Icons
 	for c in _relic_row.get_children():
@@ -235,7 +278,7 @@ func refresh(run_state: Dictionary) -> void:
 			btn.pivot_offset = Vector2(sz * 0.5, sz * 0.5)
 			btn.disabled = not is_reach
 			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_reach else Control.CURSOR_ARROW
-			btn.tooltip_text = ntype
+			btn.tooltip_text = _node_tooltip(ntype, int(_run_state.get("act", 1)))
 			btn.modulate = Color(1.18, 1.12, 0.96, 1.0) if is_reach else (Color(0.60, 0.92, 0.66, 0.85) if is_clear else Color(0.62, 0.62, 0.68, 0.72))
 
 			var pin := TextureRect.new()
@@ -341,3 +384,145 @@ func _make_sq_btn(tex: Texture2D, pos: Vector2, sz: Vector2, tip: String) -> Tex
 	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(ico)
 	return b
+
+
+func _make_text_sq_btn(txt: String, pos: Vector2, sz: Vector2, tip: String) -> TextureButton:
+	var b := TextureButton.new()
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.texture_normal = _tex("res://assets/ui/buttons/btn_dark_xs_square_64x64.png")
+	b.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_xs_square_64x64.png")
+	b.position = pos
+	b.size = sz
+	b.tooltip_text = tip
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var l := Label.new()
+	l.text = txt
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", _font)
+	l.add_theme_font_size_override("font_size", 28)
+	l.add_theme_color_override("font_color", Color(0.96, 0.84, 0.46))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+	b.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.16, 0.10, 0.04)))
+	b.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.96, 0.84, 0.46)))
+	return b
+
+
+func _show_hero_die_popup(h: Dictionary) -> void:
+	if _hero_die_popup == null or h.is_empty():
+		return
+	for ch in _hero_die_popup.get_children():
+		ch.queue_free()
+	var hid: String = str(h.get("id", "mc_default"))
+	var hcat: Dictionary = RogueliteCatalog.get_heroes().get(hid, {})
+	var pas: Dictionary = hcat.get("passive", {})
+
+	var pt := TextureRect.new()
+	pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pt.texture = _tex(RogueliteCatalog.portrait_res(hid, "calm"))
+	pt.position = Vector2(22, 20)
+	pt.size = Vector2(142, 100)
+	pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_die_popup.add_child(pt)
+	var pfr := TextureRect.new()
+	pfr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pfr.stretch_mode = TextureRect.STRETCH_SCALE
+	pfr.texture = _tex("res://assets/ui/frames/frame_portrait.png")
+	pfr.position = Vector2(18, 16)
+	pfr.size = Vector2(150, 108)
+	pfr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_die_popup.add_child(pfr)
+
+	var t_n: int = int(h.get("tier", 1))
+	var nm_txt: String = "%s  (%s%s)" % [str(h.get("name", hid)).split(",")[0], str(hcat.get("role", "")), (" - tier %d" % t_n) if t_n > 1 else ""]
+	_hero_die_popup.add_child(_make_lbl(nm_txt, Vector2(184, 16), Vector2(510, 34), 28, Color(0.98, 0.84, 0.44)))
+
+	var hp_ico := TextureRect.new()
+	hp_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hp_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hp_ico.texture = _tex("res://assets/ui/rpg_systems/classes_stats/stat_con.png")
+	hp_ico.position = Vector2(726, 18)
+	hp_ico.size = Vector2(28, 28)
+	hp_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_die_popup.add_child(hp_ico)
+	var hp_lbl := _make_lbl("%d/%d" % [int(h.get("hp", 0)), int(h.get("hp_max", 0))], Vector2(758, 18), Vector2(72, 30), 23, Color(0.96, 0.68, 0.64))
+	hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hero_die_popup.add_child(hp_lbl)
+
+	var pas_lbl := _make_lbl("%s: %s" % [str(pas.get("name", "passive")), str(pas.get("desc", ""))], Vector2(184, 54), Vector2(640, 68), 21, Color(0.90, 0.90, 0.82))
+	pas_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hero_die_popup.add_child(pas_lbl)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.position = Vector2(20, 134)
+	grid.size = Vector2(808, 190)
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_die_popup.add_child(grid)
+
+	for f in h.get("faces", hcat.get("faces", [])):
+		var tile := Panel.new()
+		tile.custom_minimum_size = Vector2(260, 86)
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tsb := StyleBoxFlat.new()
+		tsb.bg_color = Color(0.10, 0.09, 0.13, 0.94)
+		tsb.border_color = Color(0.46, 0.38, 0.26)
+		tsb.set_border_width_all(1)
+		tsb.set_corner_radius_all(6)
+		tile.add_theme_stylebox_override("panel", tsb)
+
+		var ico := TextureRect.new()
+		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ico.texture = _tex(RogueliteCatalog.icon_res(str(f.get("icon", f.get("kind", "strike")))))
+		ico.position = Vector2(12, 13)
+		ico.size = Vector2(60, 60)
+		ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(ico)
+
+		var fkind: String = str(f.get("kind", "blank"))
+		var fv: int = int(f.get("value", 0))
+		var v_txt: String = "-" if (fv <= 0 or fkind == "copy_die") else str(fv)
+		tile.add_child(_make_lbl(v_txt, Vector2(84, 8), Vector2(80, 38), 34, Color(0.98, 0.86, 0.46)))
+		var fl := _make_lbl(fkind.replace("_", " "), Vector2(84, 48), Vector2(166, 28), 19, Color(0.88, 0.86, 0.78))
+		fl.clip_text = true
+		tile.add_child(fl)
+		var kw: String = str(f.get("keyword", ""))
+		if kw in ["cantrip", "vampiric", "cleave"]:
+			var kw_ic := TextureRect.new()
+			kw_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			kw_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			kw_ic.texture = _tex("res://assets/ui/roguelite/icon_%s.png" % kw)
+			kw_ic.position = Vector2(222, 8)
+			kw_ic.size = Vector2(28, 28)
+			kw_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(kw_ic)
+		grid.add_child(tile)
+
+	_hero_die_popup.visible = true
+
+
+static func _node_tooltip(ntype: String, act_num: int) -> String:
+	match ntype:
+		"skirmish": return "skirmish: fight enemies for gold and a die face upgrade or relic"
+		"elite":    return "elite: tougher fight for bonus gold, 2 relic choices, and a die upgrade"
+		"forge":    return "die-forge: replace 1 face on any hero's die with a stronger face"
+		"vault":    return "relic vault: claim 1 free gothic passive relic"
+		"tavern":   return "hearth tavern: heal all 3 heroes, promote a hero (+1 all dice & +4 max hp), or recruit"
+		"curio":    return "mystery curio: encounter an event with risk-and-reward choices"
+		"boss":
+			var bname: String = "act %d boss" % act_num
+			if act_num == 1:
+				bname = "act 1 boss — defeat to unlock act 2 & a boss relic!"
+			elif act_num == 2:
+				bname = "act 2 boss — defeat to unlock act 3 & a boss relic!"
+			elif act_num == 3:
+				bname = "final act 3 boss — defeat to claim victory (or enter endless act 4+)!"
+			return bname
+		_:          return ntype

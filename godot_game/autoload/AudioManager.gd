@@ -125,12 +125,17 @@ const CHARACTER_VOICE_PROFILE := {
 }
 
 const SYNTH_SR := 24000
+const VOICE_GLOBAL_COOLDOWN_SEC := 2.8
+const VOICE_ACTOR_COOLDOWN_SEC := 6.0
+const VOICE_LINE_COOLDOWN_SEC := 14.0
+const VOICE_VOCAL_COOLDOWN_SEC := 3.5
 
 var _deck_a: AudioStreamPlayer
 var _deck_b: AudioStreamPlayer
 var _motif_player: AudioStreamPlayer
 var _hero_voice_player: AudioStreamPlayer
 var _narrator_player: AudioStreamPlayer
+var _vocal_sfx_player: AudioStreamPlayer
 var _blip_player: AudioStreamPlayer
 var _active_is_a := true
 var _current_track := ""
@@ -147,6 +152,11 @@ var _duck_tween: Tween
 var _voice_reverb: AudioEffectReverb
 var _audio_epoch: int = 0
 var _pending_sfx: Array[Dictionary] = []
+var _pending_vocal: Dictionary = {}
+var _last_any_voice_sec: float = -999.0
+var _voice_actor_cd: Dictionary = {}
+var _voice_line_cd: Dictionary = {}
+var _clock_override_sec: float = -1.0
 var motifs_enabled := true
 var voices_enabled := true
 var quill_ticks_enabled := true
@@ -161,13 +171,15 @@ func _exit_tree() -> void:
 func stop_all() -> void:
 	_audio_epoch += 1
 	_pending_sfx.clear()
+	_pending_vocal.clear()
+	reset_voice_cooldowns()
 	if _music_tween != null:
 		_music_tween.kill()
 		_music_tween = null
 	if _duck_tween != null:
 		_duck_tween.kill()
 		_duck_tween = null
-	for p in [_deck_a, _deck_b, _motif_player, _hero_voice_player, _narrator_player, _blip_player]:
+	for p in [_deck_a, _deck_b, _motif_player, _hero_voice_player, _narrator_player, _vocal_sfx_player, _blip_player]:
 		if p != null:
 			p.stop()
 			p.stream = null
@@ -220,6 +232,12 @@ func _ready() -> void:
 	_narrator_player.bus = &"Voice"
 	_narrator_player.volume_db = 0.0
 	add_child(_narrator_player)
+
+	# Single dedicated vocal-reaction channel (for enemy/death groans) governed by the exact same 1-speaker mutex!
+	_vocal_sfx_player = AudioStreamPlayer.new()
+	_vocal_sfx_player.bus = &"Voice"
+	_vocal_sfx_player.volume_db = -2.0
+	add_child(_vocal_sfx_player)
 
 	_blip_player = AudioStreamPlayer.new()
 	_blip_player.bus = &"Voice"
@@ -540,6 +558,12 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.05, pitch_mult: float = 
 
 
 func _process(delta: float) -> void:
+	if not _pending_vocal.is_empty():
+		_pending_vocal["t"] = float(_pending_vocal["t"]) - delta
+		if float(_pending_vocal["t"]) <= 0.0:
+			var pv: Dictionary = _pending_vocal.duplicate()
+			_pending_vocal.clear()
+			_play_vocal_now(str(pv.get("sfx", "")), float(pv.get("pitch", 1.0)), bool(pv.get("force", false)), str(pv.get("actor_id", "")), str(pv.get("kind", "hurt")))
 	if _pending_sfx.is_empty():
 		return
 	var i: int = _pending_sfx.size() - 1
@@ -579,10 +603,79 @@ func get_vocal_sfx_for_actor(actor_id: String, reaction_kind: String) -> Diction
 	return {"sfx": sfx_id, "pitch": pitch, "kind": vkind}
 
 
+func _now_sec() -> float:
+	if _clock_override_sec >= 0.0:
+		return _clock_override_sec
+	return float(Time.get_ticks_msec()) * 0.001
+
+
+func reset_voice_cooldowns() -> void:
+	_last_any_voice_sec = -999.0
+	_voice_actor_cd.clear()
+	_voice_line_cd.clear()
+
+
+func is_voice_on_cooldown(vtype: String, actor_id: String, key: String, force: bool = false) -> bool:
+	var now: float = _now_sec()
+	if force:
+		if vtype == "hero" and key == "select":
+			var skey: String = "hero:%s:%s" % [actor_id, key]
+			return (now - float(_voice_line_cd.get(skey, -999.0))) < 0.65
+		return false
+	if (now - _last_any_voice_sec) < VOICE_GLOBAL_COOLDOWN_SEC:
+		return true
+	if vtype == "narrator":
+		var nkey: String = "narr:%s" % key
+		return (now - float(_voice_line_cd.get(nkey, -999.0))) < VOICE_LINE_COOLDOWN_SEC
+	if vtype == "hero":
+		var lkey: String = "hero:%s:%s" % [actor_id, key]
+		if (now - float(_voice_line_cd.get(lkey, -999.0))) < VOICE_LINE_COOLDOWN_SEC:
+			return true
+		if (now - float(_voice_actor_cd.get(actor_id, -999.0))) < VOICE_ACTOR_COOLDOWN_SEC:
+			return true
+		return false
+	if vtype == "vocal":
+		var vkey: String = "vocal:%s:%s" % [actor_id, key]
+		return (now - float(_voice_line_cd.get(vkey, -999.0))) < VOICE_VOCAL_COOLDOWN_SEC
+	return false
+
+
+func _mark_voice_played(vtype: String, actor_id: String, key: String) -> void:
+	var now: float = _now_sec()
+	_last_any_voice_sec = now
+	if vtype == "narrator":
+		_voice_line_cd["narr:%s" % key] = now
+	elif vtype == "hero":
+		_voice_actor_cd[actor_id] = now
+		_voice_line_cd["hero:%s:%s" % [actor_id, key]] = now
+	elif vtype == "vocal":
+		_voice_actor_cd[actor_id] = now
+		_voice_line_cd["vocal:%s:%s" % [actor_id, key]] = now
+
+
+func is_anyone_speaking() -> bool:
+	return ((_hero_voice_player != null and _hero_voice_player.playing)
+		or (_narrator_player != null and _narrator_player.playing)
+		or (_vocal_sfx_player != null and _vocal_sfx_player.playing))
+
+
+func active_speaker_count() -> int:
+	var n: int = 0
+	if _hero_voice_player != null and _hero_voice_player.playing:
+		n += 1
+	if _narrator_player != null and _narrator_player.playing:
+		n += 1
+	if _vocal_sfx_player != null and _vocal_sfx_player.playing:
+		n += 1
+	return n
+
+
 func play_hero_voice(hero_id: String, line_key: String, force: bool = false) -> void:
 	if not voices_enabled or _hero_voice_player == null or hero_id.is_empty() or line_key.is_empty():
 		return
-	if not force and (_hero_voice_player.playing or (_narrator_player != null and _narrator_player.playing)):
+	if is_voice_on_cooldown("hero", hero_id, line_key, force):
+		return
+	if not force and (is_anyone_speaking() or not _pending_vocal.is_empty()):
 		return
 	var ckey: String = "hero:%s:%s" % [hero_id, line_key]
 	if not _voice_cache.has(ckey):
@@ -591,9 +684,9 @@ func play_hero_voice(hero_id: String, line_key: String, force: bool = false) -> 
 		if st == null:
 			return
 		_voice_cache[ckey] = st
-	if force and _narrator_player != null and _narrator_player.playing:
-		_narrator_player.stop()
-	_hero_voice_player.stop()
+	if force:
+		stop_voices()
+	_mark_voice_played("hero", hero_id, line_key)
 	_hero_voice_player.stream = _voice_cache[ckey]
 	_hero_voice_player.play()
 
@@ -601,7 +694,9 @@ func play_hero_voice(hero_id: String, line_key: String, force: bool = false) -> 
 func play_narrator(stinger_key: String, force: bool = false) -> void:
 	if not voices_enabled or _narrator_player == null or stinger_key.is_empty():
 		return
-	if not force and _narrator_player.playing:
+	if is_voice_on_cooldown("narrator", "", stinger_key, force):
+		return
+	if not force and (is_anyone_speaking() or not _pending_vocal.is_empty()):
 		return
 	var ckey: String = "narr:%s" % stinger_key
 	if not _voice_cache.has(ckey):
@@ -610,27 +705,116 @@ func play_narrator(stinger_key: String, force: bool = false) -> void:
 		if st == null:
 			return
 		_voice_cache[ckey] = st
-	if force and _hero_voice_player != null and _hero_voice_player.playing:
-		_hero_voice_player.stop()
-	_narrator_player.stop()
+	if force:
+		stop_voices()
+	_mark_voice_played("narrator", "", stinger_key)
 	_narrator_player.stream = _voice_cache[ckey]
 	_narrator_player.play()
 
 
 func stop_voices() -> void:
+	_pending_vocal.clear()
 	if _hero_voice_player != null:
 		_hero_voice_player.stop()
 	if _narrator_player != null:
 		_narrator_player.stop()
+	if _vocal_sfx_player != null:
+		_vocal_sfx_player.stop()
 	stop_motif()
 
 
-func play_vocal_reaction(actor_id: String, reaction_kind: String = "hurt", delay_sec: float = 0.08) -> void:
+func _play_vocal_now(sfx_id: String, pitch: float, force: bool = false, actor_id: String = "", reaction_kind: String = "hurt") -> void:
+	if not voices_enabled or _vocal_sfx_player == null or sfx_id.is_empty():
+		return
+	if not force and is_anyone_speaking():
+		return
+	if not _sfx_cache.has(sfx_id):
+		var p: String = SFX_PATHS.get(sfx_id, "")
+		if p.is_empty():
+			return
+		var st := _load_audio_stream(p)
+		if st == null:
+			return
+		_sfx_cache[sfx_id] = st
+	if force:
+		stop_voices()
+	_mark_voice_played("vocal", actor_id, reaction_kind)
+	_vocal_sfx_player.stream = _sfx_cache[sfx_id]
+	_vocal_sfx_player.pitch_scale = clampf(pitch * randf_range(0.96, 1.04), 0.65, 1.45)
+	_vocal_sfx_player.play()
+
+
+func play_vocal_reaction(actor_id: String, reaction_kind: String = "hurt", delay_sec: float = 0.08, force: bool = false) -> void:
+	if not voices_enabled:
+		return
+	if is_voice_on_cooldown("vocal", actor_id, reaction_kind, force):
+		return
+	if not force and (is_anyone_speaking() or not _pending_vocal.is_empty()):
+		return
 	var info := get_vocal_sfx_for_actor(actor_id, reaction_kind)
 	var sfx_id: String = str(info.get("sfx", ""))
 	if sfx_id.is_empty():
 		return
-	play_sfx_delayed(sfx_id, delay_sec, 0.04, float(info.get("pitch", 1.0)))
+	if delay_sec <= 0.005 or not is_inside_tree():
+		_play_vocal_now(sfx_id, float(info.get("pitch", 1.0)), force, actor_id, reaction_kind)
+		return
+	_pending_vocal = {"sfx": sfx_id, "pitch": float(info.get("pitch", 1.0)), "t": delay_sec, "force": force, "actor_id": actor_id, "kind": reaction_kind}
+
+
+static func pick_single_combat_speaker(events: Array, rng: RandomNumberGenerator = null, audio_mgr: Node = null) -> Dictionary:
+	## Strict Single-Speaker Selector for any combat event batch:
+	## Picks AT MOST ONE speaker per ability/turn batch, skips speakers currently on cooldown
+	## during rapid play, and randomizes fairly when multiple heroes or enemies are affected.
+	var narrators: Array[String] = []
+	var hero_lines: Array[Dictionary] = []
+	var seen_hero: Dictionary = {}
+	var death_vocals: Array[Dictionary] = []
+	var hurt_vocals: Array[Dictionary] = []
+	var seen_vocal: Dictionary = {}
+
+	for ev_raw in events:
+		if typeof(ev_raw) != TYPE_DICTIONARY:
+			continue
+		var ev: Dictionary = ev_raw
+		var narr: String = str(ev.get("narrator", ""))
+		if not narr.is_empty() and not narrators.has(narr):
+			if audio_mgr == null or not audio_mgr.is_voice_on_cooldown("narrator", "", narr, false):
+				narrators.append(narr)
+		var aid: String = str(ev.get("actor_id", ""))
+		var vl: String = str(ev.get("voice_line", ""))
+		if not aid.is_empty() and not vl.is_empty():
+			var hkey: String = "%s:%s" % [aid, vl]
+			if not seen_hero.has(hkey):
+				seen_hero[hkey] = true
+				if audio_mgr == null or not audio_mgr.is_voice_on_cooldown("hero", aid, vl, false):
+					hero_lines.append({"actor_id": aid, "line": vl})
+		var voc: String = str(ev.get("vocal", ""))
+		if not aid.is_empty() and not voc.is_empty():
+			var vkey: String = "%s:%s" % [aid, voc]
+			if not seen_vocal.has(vkey):
+				seen_vocal[vkey] = true
+				if audio_mgr == null or not audio_mgr.is_voice_on_cooldown("vocal", aid, voc, false):
+					if voc == "death":
+						death_vocals.append({"actor_id": aid, "vocal": voc})
+					else:
+						hurt_vocals.append({"actor_id": aid, "vocal": voc})
+
+	if not narrators.is_empty():
+		var idx: int = rng.randi_range(0, narrators.size() - 1) if rng != null else (randi() % narrators.size())
+		return {"type": "narrator", "key": narrators[idx]}
+	if not hero_lines.is_empty():
+		var idx: int = rng.randi_range(0, hero_lines.size() - 1) if rng != null else (randi() % hero_lines.size())
+		var pick: Dictionary = hero_lines[idx]
+		return {"type": "hero", "actor_id": str(pick["actor_id"]), "line": str(pick["line"])}
+	if not death_vocals.is_empty():
+		var idx: int = rng.randi_range(0, death_vocals.size() - 1) if rng != null else (randi() % death_vocals.size())
+		var pick: Dictionary = death_vocals[idx]
+		return {"type": "vocal", "actor_id": str(pick["actor_id"]), "vocal": str(pick["vocal"])}
+	if not hurt_vocals.is_empty():
+		var idx: int = rng.randi_range(0, hurt_vocals.size() - 1) if rng != null else (randi() % hurt_vocals.size())
+		var pick: Dictionary = hurt_vocals[idx]
+		return {"type": "vocal", "actor_id": str(pick["actor_id"]), "vocal": str(pick["vocal"])}
+	return {}
 
 
 func set_bus_volume_pct(bus_name: String, pct: float) -> void:

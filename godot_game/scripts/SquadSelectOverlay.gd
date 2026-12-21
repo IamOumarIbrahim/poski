@@ -8,6 +8,7 @@ extends Control
 
 signal start_run_requested(hero_ids: Array, ascension: int, is_daily: bool)
 signal back_requested()
+signal help_requested()
 
 const ROLES := [
 	{"id": "all",       "tip": "all heroes", "icon": "ui/rpg_systems/map_factions/hud_xp_star.png"},
@@ -30,6 +31,7 @@ var _daily_info: Dictionary = {}
 
 var _roster_grid: GridContainer
 var _role_btns: Dictionary = {}
+var _role_lbl: Label
 var _squad_row: HBoxContainer
 var _duo_row: HBoxContainer
 var _inspect_portrait: TextureRect
@@ -96,6 +98,16 @@ func _build_ui() -> void:
 	)
 	add_child(btn_back)
 
+	var btn_help := _make_pill_btn("?", null, Vector2(116, 28), Vector2(56, 56), "how to play & icon guide", 28)
+	btn_help.pressed.connect(func() -> void:
+		AudioManager.play_sfx("page", 0.05)
+		help_requested.emit()
+	)
+	add_child(btn_help)
+
+	_role_lbl = _make_lbl("filter: all heroes", Vector2(190, 38), Vector2(420, 36), 24, Color(0.88, 0.84, 0.72))
+	add_child(_role_lbl)
+
 	# Mode Toggle Pills (Standard vs Daily Eclipse) — Top-Right Corner flush with right panels (x=1872)
 	_daily_badge_lbl = _make_lbl("", Vector2(980, 36), Vector2(442, 38), 22, Color(0.96, 0.72, 0.44))
 	_daily_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -135,6 +147,16 @@ func _build_ui() -> void:
 		)
 		role_bar.add_child(rb)
 		_role_btns[rid] = rb
+
+	var btn_starter := _make_pill_btn("starter 3", _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png")), Vector2(544, 102), Vector2(190, 56), "pick a balanced beginner squad: kaelia (striker) + morgana (warden) + celeste (mender)")
+	btn_starter.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click", 0.05)
+		_selected = ["mc_default", "feathered_armor", "celeste"]
+		_inspected_id = "mc_default"
+		AudioManager.play_hero_voice("mc_default", "select", true)
+		_refresh_all()
+	)
+	add_child(btn_starter)
 
 	var btn_rand := _make_pill_btn("randomize", _tex(RogueliteCatalog.ui_icon_res("icon_random", "ui/controls/icons/icon_d20_die.png")), Vector2(746, 102), Vector2(210, 56), "roll 3 random heroes")
 	btn_rand.pressed.connect(func() -> void:
@@ -331,9 +353,12 @@ func _refresh_all() -> void:
 
 
 func _refresh_role_btns() -> void:
-	for rid in _role_btns.keys():
+	for r in ROLES:
+		var rid: String = str(r["id"])
+		if rid == _role_filter and _role_lbl != null:
+			_role_lbl.text = "filter: " + str(r["tip"])
 		var b: TextureButton = _role_btns[rid]
-		b.modulate = Color(1.18, 1.08, 0.85, 1.0) if (str(rid) == _role_filter) else Color(0.72, 0.72, 0.78, 0.85)
+		b.modulate = Color(1.18, 1.08, 0.85, 1.0) if (rid == _role_filter) else Color(0.72, 0.72, 0.78, 0.85)
 
 
 func _refresh_roster() -> void:

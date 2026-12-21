@@ -62,6 +62,7 @@ func _ready() -> void:
 	squad_overlay = SquadSelectOverlay.new()
 	squad_overlay.setup(font_alagard, Callable(self, "_load_tex"))
 	squad_overlay.back_requested.connect(func() -> void: show_screen("title"))
+	squad_overlay.help_requested.connect(func() -> void: tutorial_overlay.open_tutorial(0))
 	squad_overlay.start_run_requested.connect(_on_start_run_requested)
 	add_child(squad_overlay)
 
@@ -78,6 +79,7 @@ func _ready() -> void:
 			GameClient.enter_node(rid, nid)
 	)
 	map_overlay.settings_requested.connect(func() -> void: settings_overlay.visible = true)
+	map_overlay.help_requested.connect(func() -> void: tutorial_overlay.open_tutorial(0))
 	map_overlay.title_requested.connect(func() -> void: show_screen("title"))
 	add_child(map_overlay)
 
@@ -99,6 +101,7 @@ func _ready() -> void:
 		GameClient.combat_end_turn(str(GameClient.current_state.get("run_id", "")))
 	)
 	combat_view.settings_requested.connect(func() -> void: settings_overlay.visible = true)
+	combat_view.help_requested.connect(func() -> void: tutorial_overlay.open_tutorial(0))
 	add_child(combat_view)
 
 	reward_overlay = RewardDraftOverlay.new()
@@ -171,7 +174,12 @@ func _ready() -> void:
 
 	tutorial_overlay = TutorialOverlay.new()
 	tutorial_overlay.setup(font_alagard, Callable(self, "_load_tex"))
-	tutorial_overlay.close_requested.connect(func() -> void: show_screen("title"))
+	tutorial_overlay.z_index = 80
+	tutorial_overlay.close_requested.connect(func() -> void:
+		tutorial_overlay.visible = false
+		if current_screen == "tutorial":
+			show_screen("title")
+	)
 	add_child(tutorial_overlay)
 
 	cutscene_overlay = CutscenePlayerOverlay.new()
@@ -212,10 +220,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kev := event as InputEventKey
 		if kev.keycode == KEY_ESCAPE:
-			if settings_overlay.visible:
+			if tutorial_overlay.visible:
+				tutorial_overlay.visible = false
+				if current_screen == "tutorial":
+					show_screen("title")
+			elif settings_overlay.visible:
 				settings_overlay.visible = false
-			elif current_screen == "tutorial":
-				show_screen("title")
 			elif current_screen in ["title", "map", "combat"]:
 				settings_overlay.visible = true
 
@@ -482,10 +492,6 @@ func _on_run_updated(state: Dictionary) -> void:
 
 func _on_combat_events(events: Array) -> void:
 	var action_delay: float = 0.0
-	var vocal_delay: float = 0.09
-	var spoke_narrator: bool = false
-	var spoke_hero: bool = false
-	var voiced_hurt_actor: String = ""
 	for ev_raw in events:
 		if typeof(ev_raw) != TYPE_DICTIONARY:
 			continue
@@ -494,28 +500,16 @@ func _on_combat_events(events: Array) -> void:
 		if not sfx.is_empty():
 			AudioManager.play_sfx_delayed(sfx, action_delay, 0.05)
 			action_delay = minf(0.42, action_delay + 0.07)
-		var narr: String = str(ev.get("narrator", ""))
-		if not narr.is_empty() and not spoke_narrator:
-			AudioManager.play_narrator(narr)
-			spoke_narrator = true
-		var actor_id: String = str(ev.get("actor_id", ""))
-		var vline: String = str(ev.get("voice_line", ""))
-		if not vline.is_empty() and not actor_id.is_empty() and not spoke_hero and not spoke_narrator:
-			AudioManager.play_hero_voice(actor_id, vline)
-			spoke_hero = true
-			if vline == "hurt":
-				voiced_hurt_actor = actor_id
-		var vocal: String = str(ev.get("vocal", ""))
-		if not vocal.is_empty() and not actor_id.is_empty():
-			# Skip redundant generic hurt groan when this exact hero just spoke their full voiced hurt line!
-			if vocal == "hurt" and actor_id == voiced_hurt_actor:
-				continue
-			AudioManager.play_vocal_reaction(actor_id, vocal, vocal_delay)
-			vocal_delay = minf(0.55, vocal_delay + 0.11)
-		elif bool(ev.get("motif", false)) and not actor_id.is_empty():
-			AudioManager.play_character_motif(actor_id)
-		elif not actor_id.is_empty() and not str(ev.get("bark", "")).is_empty():
-			AudioManager.play_quill_tick(actor_id)
+
+	# Strictly ONE speaker per ability/event batch, respecting rapid-play cooldowns and randomizing across multi-target hits!
+	var speaker: Dictionary = AudioManager.pick_single_combat_speaker(events, null, AudioManager)
+	var stype: String = str(speaker.get("type", ""))
+	if stype == "narrator":
+		AudioManager.play_narrator(str(speaker["key"]), false)
+	elif stype == "hero":
+		AudioManager.play_hero_voice(str(speaker["actor_id"]), str(speaker["line"]), false)
+	elif stype == "vocal":
+		AudioManager.play_vocal_reaction(str(speaker["actor_id"]), str(speaker["vocal"]), 0.09, false)
 
 
 func _spawn_toast(msg: String, col: Color) -> void:

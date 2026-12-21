@@ -170,8 +170,17 @@ func _build_forge_and_reward(st: String) -> void:
 
 	# STEP 3: Click one of the selected hero's 6 faces to overwrite it with Step 1's pick!
 	var sel_hero_nm: String = str(squad[_forge_hero_idx]["name"]).split(",")[0].to_lower() if _forge_hero_idx < squad.size() else "hero"
-	var step3_lbl := _make_lbl("3. click one of %s's faces to replace it" % sel_hero_nm, Vector2(0, 336), Vector2(1100, 28), 22, Color(0.98, 0.84, 0.44))
+	var step3_lbl := _make_lbl("3. click one of %s's faces to replace it" % sel_hero_nm, Vector2(0, 336), Vector2(620, 28), 22, Color(0.98, 0.84, 0.44))
 	_content.add_child(step3_lbl)
+
+	if _forge_hero_idx < squad.size():
+		var sh_id: String = str(squad[_forge_hero_idx].get("id", ""))
+		var sh_pas: Dictionary = RogueliteCatalog.get_heroes().get(sh_id, {}).get("passive", {})
+		var pas_txt: String = "passive: %s" % str(sh_pas.get("desc", "")).to_lower()
+		var pas_hint := _make_lbl(pas_txt, Vector2(620, 338), Vector2(868, 26), 19, Color(0.76, 0.90, 0.84))
+		pas_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pas_hint.clip_text = true
+		_content.add_child(pas_hint)
 
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -394,6 +403,13 @@ func _build_tavern() -> void:
 		tavern_requested.emit("leave", 0, 0)
 	)
 	mid_row.add_child(b_leave)
+
+	# Crystal-clear 1-line captions directly beneath each Tavern action so players know Promote gives +1 ALL dice & +4 max HP!
+	var sub_caps := ["heals all 3 heroes", "+1 to all 6 die faces & +4 max hp", "return to the map"]
+	for ci in range(3):
+		var cl := _make_lbl(sub_caps[ci], Vector2(ci * 503.0, 272), Vector2(482, 24), 18, Color(0.78, 0.82, 0.76))
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_content.add_child(cl)
 
 	# Bottom: 3 Free Recruit Swaps (replace selected squad slot)
 	var rlbl := _make_lbl("swap selected hero with a recruit:", Vector2(0, 304), Vector2(700, 32), 22, Color(0.86, 0.82, 0.72))
