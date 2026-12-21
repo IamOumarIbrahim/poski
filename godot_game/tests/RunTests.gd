@@ -125,6 +125,6 @@ func _run() -> void:
 		am.stop_all()
 	print("ALL POSKI ROGUELITE V-MODEL TESTS PASSED!")
 	main.queue_free()
-	await process_frame
+	await create_timer(0.08).timeout
 	await process_frame
 	quit(0)
