@@ -2,13 +2,11 @@
 
 # POSKI
 
-**A dark-gothic tactical dice-building roguelite in pure Godot 4.8**
+**Dark-gothic tactical dice-building roguelite in pure Godot 4.8**
 
 *Slice & Dice* × *Darkest Dungeon* × *Slay the Spire*
 
-[![Godot 4.8](https://img.shields.io/badge/Godot-4.8%20GDScript-478CBF?logo=godotengine&logoColor=white)](#project-layout)
-[![License: MIT](https://img.shields.io/badge/License-MIT-d4af37)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-8b5cf6)](CONTRIBUTING.md)
+[**Play Now**](#play-in-30-seconds) · [**Screenshots**](#in-action) · [**Hack & Mod**](#build-something-in-5-minutes) · [**Contribute**](CONTRIBUTING.md) · [**Suggest an Idea**](https://github.com/IamOumarIbrahim/poski/issues/new)
 
 <br/>
 
@@ -18,100 +16,65 @@
 
 ---
 
-> **Forge your dice. Read the threat. Survive the Eclipse.**
->
-> Build a party of 3 from 25 heroes, roll their custom 6-sided ability dice, lock & reroll under fire, and rewrite weak die faces at the Die-Forge across a 3-Act gothic descent and Endless mode.
+> **Pick 3 of 25 heroes. Roll their custom 6-sided dice. Read the enemy's intent. Rewrite your dice at the Forge.**
 
 ---
 
-## Screenshots
-
-### Portrait Combat
-Enemies telegraph who they're about to hit — red skulls warn when a hero won't survive the turn. Portraits snap across 12 live expressions as dice land.
+## In Action
 
 ![POSKI Boss Portrait-Combat Arena](docs/screenshots/04_portrait_combat.jpg)
-
-### Party & Custom Dice
-25 heroes with distinct passives, custom 6-face dice, and pair synergies.
-
-![POSKI 25-Hero Squad Select](docs/screenshots/02_squad_select.jpg)
-
-### Branching Map & Die-Forge
-Pick your route across fights, vaults, taverns, curios, and bosses — then overwrite any hero's die faces with stronger abilities.
+*Enemies telegraph exact hits and targets. Red skulls flag fatal damage. Portraits snap across 12 live expressions as dice land.*
 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/03_node_map.jpg" alt="Branching Parchment Map" />
-      <p align="center"><em>3-Act branching map</em></p>
+      <img src="docs/screenshots/02_squad_select.jpg" alt="25-Hero Squad Select" />
+      <p align="center"><em>25 heroes, custom 6-face dice & pair synergies</em></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/05_die_forge.jpg" alt="Die-Forge Editor" />
-      <p align="center"><em>6-face Die-Forge & post-combat draft</em></p>
+      <img src="docs/screenshots/03_node_map.jpg" alt="Branching Parchment Map" />
+      <p align="center"><em>3-Act branching map + Endless Act 4+</em></p>
     </td>
   </tr>
 </table>
 
----
-
-## Highlights
-
-- **25 Heroes, Custom Dice** — every hero rolls a bespoke 6-sided ability die.
-- **Readable Tactics** — lock, reroll, undo, telegraphed intents, and live lethal warnings.
-- **Built to Replay** — seeded Daily Eclipse runs, Ascension 0–20, and Endless mode.
-- **Deep Buildcraft** — 30 forgeable faces, 24 relics, 8 duo synergies, and 48 pixel arenas.
-- **Zero-Dependency Godot 4.8** — pure GDScript, adaptive music, and 25 synthesized character motifs.
+![POSKI Die-Forge](docs/screenshots/05_die_forge.jpg)
+*Overwrite any hero's weak die faces with forged abilities (`execute`, `copy die`, `cantrip`, `vampiric`, `cleave`).*
 
 ---
 
-## Run Locally
+## Play in 30 Seconds
 
-Requires **Godot 4.8** (`godot` in `PATH` or `~/.local/bin/godot`) and the game asset pack placed/symlinked at `godot_game/assets/`.
+Requires **Godot 4.8** (`godot` in `PATH` or `~/.local/bin/godot`) + assets placed/symlinked at `godot_game/assets/`.
 
 ```bash
 git clone https://github.com/IamOumarIbrahim/poski.git
 cd poski
-./play.sh            # launch the game
+./play.sh            # play immediately
 ./play.sh --editor   # open in Godot Editor
 ```
 
 ---
 
-## Project Layout
+## Build Something in 5 Minutes
 
-Pure game logic lives in decoupled engine scripts (`scripts/engine/`); all UI lives in standalone overlays.
+The entire game is pure, dependency-free GDScript with decoupled engine logic (`scripts/engine/`) and UI overlays (`scripts/*Overlay.gd`). Pick a bite-sized task and open a PR:
 
-```text
-poski/
-├── play.sh
-├── CONTRIBUTING.md
-├── LICENSE
-└── godot_game/
-    ├── Main.tscn & project.godot
-    ├── autoload/         # GameClient, AudioManager (adaptive music + synth motifs)
-    ├── scripts/
-    │   ├── data/         # RogueliteCatalog (heroes, dice, relics, foes, modifiers)
-    │   ├── engine/       # CombatEngine, RunMapEngine, MetaStore, RogueliteEngine
-    │   └── *Overlay.gd   # Squad, Map, CombatArena, RewardDraft, Tutorial, Gallery, Saves, Settings
-    ├── shaders/          # Living portraits & gothic vignette/embers
-    └── tests/            # Headless automated test suite
-```
+| What you want to add | Where to edit | Effort |
+|---|---|---|
+| **A new Relic or Daily Modifier** | `godot_game/scripts/data/RogueliteCatalog.gd` + `CombatEngine.gd` | ~20 lines |
+| **A new Forgeable Die Face** | `RogueliteCatalog.get_forge_faces()` + `CombatEngine._resolve_face()` | ~15 lines |
+| **A new Mystery Curio event** | `RogueliteCatalog.CURIOS` + `RogueliteEngine.resolve_curio()` | ~20 lines |
+| **Combat juice (hit-stop, floating damage, hotkeys)** | `godot_game/scripts/CombatArenaView.gd` | 1 file |
+| **A custom hero soundtrack** | Drop `<hero_id>.ogg` into `godot_game/assets/audio/music/themes/` | 0 code |
 
----
-
-## Contribute & Mod
-
-PRs and forks are welcome. The catalog and combat engine are designed to be easy to extend:
-
-- Add new **Relics, Forge Faces, Curios, or Daily Modifiers** in `scripts/data/RogueliteCatalog.gd`.
-- Add **combat polish** (floating numbers, dice roll animations, keyboard/gamepad shortcuts) in `CombatArenaView.gd`.
-- Drop custom `<hero_id>.ogg` tracks into `godot_game/assets/audio/music/themes/` for automatic character themes.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, or open an Issue with an idea.
+- **Ready to build?** Fork the repo and read [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Have a balance idea, relic concept, or bug?** [Open an Issue](https://github.com/IamOumarIbrahim/poski/issues/new).
+- **Like what you see?** Star the repo to follow progress.
 
 ---
 
 ## License
 
-Code, shaders, and tests are licensed under the **[MIT License](LICENSE)**.  
-Game art, portraits, cutscenes, and audio assets live outside git (`.gitignore`) under their respective licenses.
+Code, shaders, and tests: **[MIT License](LICENSE)**.  
+Original art, portraits, cutscenes, and music live outside git (`.gitignore`) under their respective licenses.
