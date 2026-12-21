@@ -143,6 +143,7 @@ var _music_tween: Tween
 var _duck_tween: Tween
 var _voice_reverb: AudioEffectReverb
 var _audio_epoch: int = 0
+var _pending_sfx: Array[Dictionary] = []
 var motifs_enabled := true
 var quill_ticks_enabled := true
 
@@ -154,6 +155,7 @@ func _exit_tree() -> void:
 
 func stop_all() -> void:
 	_audio_epoch += 1
+	_pending_sfx.clear()
 	if _music_tween != null:
 		_music_tween.kill()
 		_music_tween = null
@@ -518,16 +520,24 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.05, pitch_mult: float = 
 	player.play()
 
 
+func _process(delta: float) -> void:
+	if _pending_sfx.is_empty():
+		return
+	var i: int = _pending_sfx.size() - 1
+	while i >= 0:
+		var item: Dictionary = _pending_sfx[i]
+		item["t"] = float(item["t"]) - delta
+		if float(item["t"]) <= 0.0:
+			_pending_sfx.remove_at(i)
+			play_sfx(str(item["sfx"]), float(item["jitter"]), float(item["pitch"]))
+		i -= 1
+
+
 func play_sfx_delayed(sfx_name: String, delay_sec: float, pitch_jitter: float = 0.05, pitch_mult: float = 1.0) -> void:
 	if delay_sec <= 0.005 or not is_inside_tree():
 		play_sfx(sfx_name, pitch_jitter, pitch_mult)
 		return
-	var epoch: int = _audio_epoch
-	var t := get_tree().create_timer(delay_sec)
-	t.timeout.connect(func() -> void:
-		if epoch == _audio_epoch and is_inside_tree():
-			play_sfx(sfx_name, pitch_jitter, pitch_mult)
-	)
+	_pending_sfx.append({"sfx": sfx_name, "t": delay_sec, "jitter": pitch_jitter, "pitch": pitch_mult})
 
 
 func get_vocal_sfx_for_actor(actor_id: String, reaction_kind: String) -> Dictionary:

@@ -993,9 +993,9 @@ func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp:
 	if cur_hp < prev_hp:
 		# Damage transition: crisp fill drop + lingering gold-white ghost trail
 		hp_trail.color = Color(1.0, 0.84, 0.44, 0.95)
-		var tw_f := create_tween()
+		var tw_f := hp_fill.create_tween()
 		tw_f.tween_property(hp_fill, "size:x", inner_w * cur_r, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		var tw_t := create_tween()
+		var tw_t := hp_trail.create_tween()
 		tw_t.tween_interval(0.10)
 		tw_t.tween_property(hp_trail, "size:x", inner_w * cur_r, 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5, pos.y - 24.0), "-%d" % (prev_hp - cur_hp), Color(1.0, 0.36, 0.32))
@@ -1003,7 +1003,7 @@ func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp:
 		# Heal transition: emerald target preview + smooth rising fill
 		hp_trail.color = Color(0.32, 0.96, 0.58, 0.95)
 		hp_trail.size.x = inner_w * cur_r
-		var tw_h := create_tween()
+		var tw_h := hp_fill.create_tween()
 		tw_h.tween_property(hp_fill, "size:x", inner_w * cur_r, 0.48).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_spawn_hp_delta(parent, Vector2(pos.x + sz.x * 0.5, pos.y - 24.0), "+%d" % (cur_hp - prev_hp), Color(0.38, 1.0, 0.62))
 	else:
@@ -1025,13 +1025,10 @@ func _spawn_hp_delta(parent: Control, pos: Vector2, txt: String, col: Color) -> 
 	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dl.z_index = 20
 	parent.add_child(dl)
-	var tw := create_tween().set_parallel(true)
+	var tw := dl.create_tween().set_parallel(true)
 	tw.tween_property(dl, "position:y", pos.y - 28.0, 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(dl, "modulate:a", 0.0, 0.72).set_delay(0.18)
-	tw.chain().tween_callback(func() -> void:
-		if is_instance_valid(dl):
-			dl.queue_free()
-	)
+	tw.chain().tween_callback(dl.queue_free)
 
 
 func _add_target_pill(parent: Control, pos: Vector2, sz: Vector2, icon_tex: Texture2D, txt: String, bg_col: Color, border_col: Color) -> void:
@@ -1122,7 +1119,7 @@ func _play_fx_events(fx_list: Array) -> void:
 		var card := arr[idx]
 		if ftype == "lunge":
 			var dir: float = 28.0 if side == "hero" else -28.0
-			var tw := create_tween()
+			var tw := card.create_tween()
 			tw.tween_property(card, "position:x", dir, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.tween_property(card, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		elif ftype == "hit":
@@ -1135,7 +1132,7 @@ func _play_fx_events(fx_list: Array) -> void:
 				"hollow":  fcol = Color(0.86, 0.16, 0.42, 0.58)
 				"execute": fcol = Color(1.0, 0.88, 0.82, 0.72)
 			_flash_card_overlay(card, fcol, 0.34)
-			var tw := create_tween()
+			var tw := card.create_tween()
 			tw.tween_property(card, "position:x", 14.0, 0.045)
 			tw.tween_property(card, "position:x", -11.0, 0.045)
 			tw.tween_property(card, "position:x", 7.0, 0.045)
@@ -1180,12 +1177,9 @@ func _flash_card_overlay(card: Control, col: Color, dur: float) -> void:
 	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ov.z_index = 15
 	card.add_child(ov)
-	var tw := create_tween()
+	var tw := ov.create_tween()
 	tw.tween_property(ov, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(ov):
-			ov.queue_free()
-	)
+	tw.tween_callback(ov.queue_free)
 
 
 func _spawn_combat_callout(txt: String, col_key: String) -> void:
@@ -1211,13 +1205,10 @@ func _spawn_combat_callout(txt: String, col_key: String) -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(l)
 	_callout_box.add_child(p)
-	var tw := create_tween()
+	var tw := p.create_tween()
 	tw.tween_interval(1.15)
 	tw.tween_property(p, "modulate:a", 0.0, 0.35)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(p):
-			p.queue_free()
-	)
+	tw.tween_callback(p.queue_free)
 
 
 func _populate_statuses(row: HBoxContainer, statuses: Dictionary) -> void:
