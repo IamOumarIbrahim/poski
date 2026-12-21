@@ -676,18 +676,20 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, 
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_valid_target else Control.CURSOR_ARROW
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.09, 0.05, 0.08, 0.90) if alive else Color(0.05, 0.04, 0.06, 0.45)
-		sb.border_color = Color(0.98, 0.40, 0.36) if is_valid_target else (Color(0.86, 0.28, 0.30) if bool(en.get("is_boss", false)) else Color(0.46, 0.32, 0.32))
-		sb.set_border_width_all(3 if (is_valid_target or bool(en.get("is_boss", false))) else 2)
+		sb.border_color = Color(0.32, 0.82, 1.0) if is_valid_target else (Color(0.86, 0.28, 0.30) if bool(en.get("is_boss", false)) else Color(0.46, 0.32, 0.32))
+		sb.set_border_width_all(4 if is_valid_target else (3 if bool(en.get("is_boss", false)) else 2))
 		sb.set_corner_radius_all(8)
-		sb.shadow_color = Color(0.88, 0.22, 0.22, 0.42) if is_valid_target else Color(0, 0, 0, 0.65)
-		sb.shadow_size = 16 if is_valid_target else 12
-		sb.shadow_offset = Vector2(0, 6)
+		sb.shadow_color = Color(0.18, 0.74, 1.0, 0.88) if is_valid_target else Color(0, 0, 0, 0.65)
+		sb.shadow_size = 26 if is_valid_target else 12
+		sb.shadow_offset = Vector2(0, 0) if is_valid_target else Vector2(0, 6)
 		if is_valid_target:
-			_pulse_boxes.append({"sb": sb, "base": Color(0.88, 0.28, 0.26), "hi": Color(1.0, 0.72, 0.42)})
+			_pulse_boxes.append({"sb": sb, "base": Color(0.24, 0.74, 1.0), "hi": Color(0.76, 0.96, 1.0)})
 		card.add_theme_stylebox_override("normal", sb)
 		card.add_theme_stylebox_override("disabled", sb)
 		var sbh := sb.duplicate() as StyleBoxFlat
-		sbh.border_color = Color(1.0, 0.80, 0.36)
+		sbh.border_color = Color(0.82, 0.98, 1.0)
+		sbh.shadow_color = Color(0.36, 0.88, 1.0, 0.98)
+		sbh.shadow_size = 30
 		card.add_theme_stylebox_override("hover", sbh)
 		card.add_theme_stylebox_override("pressed", sbh)
 
@@ -789,7 +791,7 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, 
 
 		if is_valid_target and not sel_kind.is_empty():
 			var e_pill: String = "click -> " + sel_kind.replace("_", " ")
-			_add_target_pill(card, Vector2(376, 160), Vector2(242, 34), _tex(RogueliteCatalog.icon_res(sel_icon)), e_pill, Color(0.32, 0.08, 0.10, 0.94), Color(1.0, 0.56, 0.42))
+			_add_target_pill(card, Vector2(376, 160), Vector2(242, 34), _tex(RogueliteCatalog.icon_res(sel_icon)), e_pill, Color(0.06, 0.18, 0.34, 0.95), Color(0.45, 0.88, 1.0))
 
 		var cap_i: int = i
 		var cap_emode: String = sel_target_mode
@@ -894,36 +896,15 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 			kw_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			die_btn.add_child(kw_ico)
 		var short_sub: String = kind.replace("_", " ")
-		var sl := _make_lbl(short_sub, Vector2(146, 98), Vector2(184, 34), 21, Color(0.88, 0.85, 0.78))
+		var sl := _make_lbl(short_sub, Vector2(146, 110), Vector2(184, 50), 21, Color(0.88, 0.85, 0.78))
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		die_btn.add_child(sl)
 
-		# Clear Action Cue Badge inside each usable die card
 		var cap_target: String = str(rf.get("target", "enemy"))
 		var cap_kind: String = kind
 		var cap_icon: String = str(rf.get("icon", kind))
 		if alive and not used and not is_blank:
-			var cue_txt: String = ""
-			var cue_col: Color = Color(0.96, 0.84, 0.44)
-			if cap_target == "self":
-				cue_txt = "click: self"
-				cue_col = Color(0.56, 0.94, 0.82)
-			elif cap_target == "all_allies":
-				cue_txt = "click: all allies"
-				cue_col = Color(0.56, 0.94, 0.82)
-			elif cap_target == "all_enemies":
-				cue_txt = "click: all foes"
-				cue_col = Color(1.0, 0.62, 0.44)
-			elif cap_target == "ally":
-				cue_txt = "click / drag -> ally"
-				cue_col = Color(0.46, 0.98, 0.68)
-			else:
-				cue_txt = "click / drag -> foe"
-				cue_col = Color(1.0, 0.56, 0.48)
-			var cl := _make_lbl(cue_txt, Vector2(146, 136), Vector2(188, 28), 16, cue_col)
-			cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			die_btn.add_child(cl)
-
 			# Press-and-drag support on targeted dice
 			die_btn.button_down.connect(func() -> void:
 				_drag_hero_idx = cap_i
