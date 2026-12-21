@@ -4,6 +4,7 @@ extends Control
 ## Dark Gothic Save Slot Manager (SQLite CRUD: Load / Delete / New Chronicle).
 
 signal load_requested(save_id: String)
+signal duplicate_requested(save_id: String)
 signal delete_requested(save_id: String)
 signal new_chronicle_requested()
 signal back_requested()
@@ -29,7 +30,7 @@ func _build_ui() -> void:
 	var bg := TextureRect.new()
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.texture = _tex("res://assets/key_art/mc_class_select_backdrop.png")
+	bg.texture = _tex("res://assets/key_art/save_chronicle_backdrop.png")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.modulate = Color(0.55, 0.55, 0.62, 1.0)
 	add_child(bg)
@@ -108,7 +109,7 @@ func populate_saves(saves: Array) -> void:
 		row.add_child(crest)
 
 		var name_lbl := Label.new()
-		name_lbl.text = ("%s  -  %s" % [str(item.get("player_name", item.get("name", "kaelia"))), cid]).to_lower()
+		name_lbl.text = ("%s  -  %s" % [str(item.get("player_name", item.get("name", "kaelia"))), cid.replace("_", " ")]).to_lower()
 		name_lbl.position = Vector2(112, 18)
 		name_lbl.size = Vector2(720, 38)
 		name_lbl.add_theme_font_override("font", _font)
@@ -125,18 +126,39 @@ func populate_saves(saves: Array) -> void:
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_xp_star.png", str(int(item.get("level", 1))), Color(0.65, 0.86, 1.0))
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_day_sun.png", str(int(item.get("day", 1))), Color(0.95, 0.88, 0.72))
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/pin_location.png", str(item.get("district", "hearth_tavern")).replace("_", " ").capitalize(), Color(0.90, 0.86, 0.78))
-		_add_chip(meta_row, "res://assets/ui/icons_extra/utility/icon_quest_new.png", str(item.get("mode", "campaign")).to_lower(), Color(0.60, 0.94, 0.68))
+		var mode_raw: String = str(item.get("mode", "chronicle")).to_lower()
+		var mode_disp: String = "eclipse ironman" if mode_raw == "ironman" else "4-act chronicle"
+		_add_chip(meta_row, "res://assets/ui/icons_extra/utility/icon_quest_new.png", mode_disp, Color(0.60, 0.94, 0.68))
 
-		var btn_load := _make_btn("resume", Vector2(870, 27), Vector2(180, 64), 24)
+		var btn_load := _make_btn("resume", Vector2(730, 27), Vector2(160, 64), 23)
 		btn_load.pressed.connect(func() -> void:
 			AudioManager.play_sfx("page", 0.05)
 			load_requested.emit(sid)
 		)
 		row.add_child(btn_load)
 
-		var btn_del := _make_btn("delete", Vector2(1066, 27), Vector2(160, 64), 24)
+		var btn_dup := _make_btn("duplicate", Vector2(906, 27), Vector2(160, 64), 22)
+		btn_dup.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click", 0.05)
+			duplicate_requested.emit(sid)
+		)
+		row.add_child(btn_dup)
+
+		var btn_del := _make_btn("delete", Vector2(1082, 27), Vector2(154, 64), 23)
 		btn_del.modulate = Color(1.0, 0.72, 0.72, 1.0)
+		btn_del.set_meta("_armed_del", false)
 		btn_del.pressed.connect(func() -> void:
+			if not bool(btn_del.get_meta("_armed_del")):
+				btn_del.set_meta("_armed_del", true)
+				var dl: Label = btn_del.get_child(0) as Label
+				if dl != null:
+					dl.text = "confirm?"
+				btn_del.modulate = Color(1.0, 0.40, 0.40, 1.0)
+				AudioManager.play_sfx("click", 0.06)
+				return
+			btn_del.disabled = true
+			btn_load.disabled = true
+			btn_dup.disabled = true
 			AudioManager.play_sfx("nat1", 0.06)
 			delete_requested.emit(sid)
 		)
@@ -182,4 +204,10 @@ func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> T
 	lbl.add_theme_color_override("font_color", Color(0.94, 0.88, 0.76))
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(lbl)
+	btn.mouse_entered.connect(func() -> void:
+		lbl.add_theme_color_override("font_color", Color(0.18, 0.10, 0.04))
+	)
+	btn.mouse_exited.connect(func() -> void:
+		lbl.add_theme_color_override("font_color", Color(0.94, 0.88, 0.76))
+	)
 	return btn

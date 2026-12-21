@@ -1,11 +1,4 @@
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-frontend/node_modules/
-frontend/dist/
-data/poski.db
-data/voice_cache/
-assets
-godot_game/assets
 godot_game/.godot/
+godot_game/assets
+*.tmp
+*.bak

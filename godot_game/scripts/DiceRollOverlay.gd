@@ -7,6 +7,7 @@ extends Control
 ## Phase 3: BREAKTHROUGH / SUCCESS / COMPLICATION ribbon + camera shake callback
 
 signal shake_requested(intensity: float, duration: float)
+signal roll_revealed(roll_data: Dictionary)
 
 var _font: Font
 var _tex_loader: Callable
@@ -50,6 +51,16 @@ func _build_ui() -> void:
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_card)
 
+	_vfx_rect = TextureRect.new()
+	_vfx_rect.position = Vector2(142, 22)
+	_vfx_rect.size = Vector2(216, 216)
+	_vfx_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vfx_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_vfx_rect.modulate = Color(1.0, 1.0, 1.0, 0.72)
+	_vfx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vfx_rect.visible = false
+	_card.add_child(_vfx_rect)
+
 	_skill_lbl = Label.new()
 	_skill_lbl.position = Vector2(20, 16)
 	_skill_lbl.size = Vector2(460, 38)
@@ -57,6 +68,8 @@ func _build_ui() -> void:
 	_skill_lbl.add_theme_font_override("font", _font)
 	_skill_lbl.add_theme_font_size_override("font_size", 26)
 	_skill_lbl.add_theme_color_override("font_color", Color(0.92, 0.78, 0.48))
+	_skill_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.06))
+	_skill_lbl.add_theme_constant_override("outline_size", 5)
 	_card.add_child(_skill_lbl)
 
 	_die_tex = TextureRect.new()
@@ -68,15 +81,6 @@ func _build_ui() -> void:
 	_die_tex.pivot_offset = Vector2(68, 68)
 	_card.add_child(_die_tex)
 
-	_vfx_rect = TextureRect.new()
-	_vfx_rect.position = Vector2(122, 2)
-	_vfx_rect.size = Vector2(256, 256)
-	_vfx_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_vfx_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_vfx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vfx_rect.visible = false
-	_card.add_child(_vfx_rect)
-
 	_die_num_lbl = Label.new()
 	_die_num_lbl.position = Vector2(182, 106)
 	_die_num_lbl.size = Vector2(136, 52)
@@ -84,6 +88,8 @@ func _build_ui() -> void:
 	_die_num_lbl.add_theme_font_override("font", _font)
 	_die_num_lbl.add_theme_font_size_override("font_size", 46)
 	_die_num_lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.85))
+	_die_num_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.06))
+	_die_num_lbl.add_theme_constant_override("outline_size", 7)
 	_card.add_child(_die_num_lbl)
 
 	_math_lbl = Label.new()
@@ -92,7 +98,9 @@ func _build_ui() -> void:
 	_math_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_math_lbl.add_theme_font_override("font", _font)
 	_math_lbl.add_theme_font_size_override("font_size", 24)
-	_math_lbl.add_theme_color_override("font_color", Color(0.86, 0.84, 0.78))
+	_math_lbl.add_theme_color_override("font_color", Color(0.92, 0.89, 0.82))
+	_math_lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.06))
+	_math_lbl.add_theme_constant_override("outline_size", 5)
 	_card.add_child(_math_lbl)
 
 	_banner_lbl = Label.new()
@@ -104,7 +112,7 @@ func _build_ui() -> void:
 	_card.add_child(_banner_lbl)
 
 
-func play_roll(roll_data: Dictionary) -> void:
+func cancel() -> void:
 	if _tw != null:
 		_tw.kill()
 		_tw = null
@@ -114,6 +122,37 @@ func play_roll(roll_data: Dictionary) -> void:
 	if _vfx_strip_tw != null:
 		_vfx_strip_tw.kill()
 		_vfx_strip_tw = null
+	_vfx_rect.visible = false
+	visible = false
+
+
+func play_outcome_burst(tier: String, die_val: int) -> void:
+	## Fast non-blocking VFX burst for roll-first Fate Dice allocations!
+	cancel()
+	if tier != "breakthrough" and tier != "complication":
+		return
+	visible = true
+	modulate = Color(1, 1, 1, 1)
+	_card.visible = false
+	if tier == "breakthrough":
+		_flash_rect.color = Color(1.0, 0.85, 0.30, 0.16)
+		AudioManager.play_sfx("nat20", 0.05)
+		shake_requested.emit(5.0 if die_val >= 6 else 3.0, 0.16)
+	else:
+		_flash_rect.color = Color(0.85, 0.12, 0.15, 0.18)
+		AudioManager.play_sfx("nat1", 0.06)
+		shake_requested.emit(7.0, 0.20)
+	_tw = create_tween()
+	_tw.tween_property(_flash_rect, "color:a", 0.0, 0.32)
+	_tw.tween_callback(func() -> void:
+		_card.visible = true
+		visible = false
+	)
+
+
+func play_roll(roll_data: Dictionary) -> void:
+	cancel()
+	_card.visible = true
 
 	var skill_name: String = str(roll_data.get("skill", "CHECK")).to_upper()
 	var dc_val: int = int(roll_data.get("dc", 12))
@@ -141,8 +180,8 @@ func play_roll(roll_data: Dictionary) -> void:
 	_tw = create_tween()
 	_tw.tween_property(_card, "scale", Vector2(1.0, 1.0), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-	# Phase 1: True 8-frame 3D pixel-art d20 tumble strip
-	_die_strip_tw = _play_strip_on_rect(_die_tex, "res://assets/vfx/d20_gothic_tumble_strip.png", 8, 16.0, 1, false)
+	# Phase 1: True 8-frame 3D pixel-art d20 tumble strip (2 loops so it never freezes before Phase 2)
+	_die_strip_tw = _play_strip_on_rect(_die_tex, "res://assets/vfx/d20_gothic_tumble_strip.png", 8, 16.0, 2, false)
 	for step in range(6):
 		_tw.tween_callback(func() -> void:
 			_die_num_lbl.text = str(randi_range(1, 20))
@@ -156,8 +195,9 @@ func play_roll(roll_data: Dictionary) -> void:
 			_die_strip_tw = null
 		_die_tex.rotation_degrees = 0.0
 		_die_num_lbl.text = str(raw_die)
-		var sign_s: String = ("+%d" % modifier) if modifier >= 0 else str(modifier)
-		_math_lbl.text = "%d %s = %d  vs  dc %d" % [raw_die, sign_s, total, dc_val]
+		var mod_op: String = "+" if modifier >= 0 else "-"
+		_math_lbl.text = "%d %s %d = %d vs dc %d" % [raw_die, mod_op, absi(modifier), total, dc_val]
+		roll_revealed.emit(roll_data)
 
 		if nat20:
 			_die_tex.texture = _tex("res://assets/ui/rpg_systems/d20_duel/d20_nat20.png")

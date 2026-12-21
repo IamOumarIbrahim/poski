@@ -8,6 +8,7 @@ extends Control
 ## [L] Dialogue History Log
 
 signal use_item_requested(item_id: String)
+signal active_party_changed(companion_ids: Array)
 signal close_requested()
 
 const FACTIONS := [
@@ -23,11 +24,15 @@ var _active_tab: String = "inventory"
 var _state: Dictionary = {}
 var _catalog: Dictionary = {}
 var _selected_item_id: String = ""
+var _selected_slot_idx: int = -1
 
 var _tab_inv: Control
 var _tab_party: Control
 var _tab_quests: Control
 var _tab_log: Control
+var _tab_btns: Dictionary = {}
+var _inv_slot_btns: Dictionary = {}
+var _inv_slot_rarity_tex: Dictionary = {}
 var _inv_grid: GridContainer
 var _inv_detail_title: Label
 var _inv_detail_desc: Label
@@ -76,6 +81,7 @@ func _build_ui() -> void:
 			_switch_tab(tid)
 		)
 		frame.add_child(b)
+		_tab_btns[tid] = b
 
 	var btn_x := _make_btn("x", Vector2(1414, 22), Vector2(56, 56), 26)
 	btn_x.pressed.connect(func() -> void:
@@ -203,6 +209,14 @@ func _switch_tab(tab_name: String) -> void:
 	_tab_party.visible = (tab_name == "party")
 	_tab_quests.visible = (tab_name == "quests")
 	_tab_log.visible = (tab_name == "log")
+	for tid in _tab_btns.keys():
+		var btn: TextureButton = _tab_btns[tid]
+		var is_active: bool = (tid == tab_name)
+		btn.set_meta("_is_active_tab", is_active)
+		btn.texture_normal = _tex("res://assets/ui/buttons/%s.png" % ("btn_light_gold_md_menu_260x64" if is_active else "btn_dark_md_menu_260x64"))
+		var lbl: Label = btn.get_meta("_lbl") if btn.has_meta("_lbl") else null
+		if lbl != null:
+			lbl.add_theme_color_override("font_color", Color(0.18, 0.10, 0.04) if is_active else Color(0.94, 0.88, 0.76))
 
 
 func _rebuild_all() -> void:
@@ -215,39 +229,80 @@ func _rebuild_all() -> void:
 func _rebuild_inventory() -> void:
 	for c in _inv_grid.get_children():
 		c.queue_free()
+	_inv_slot_btns.clear()
+	_inv_slot_rarity_tex.clear()
 	var inv: Array = _as_array(_state.get("inventory"))
 	var items_cat: Dictionary = _as_dict(_catalog.get("items"))
-	if not _selected_item_id.is_empty() and not inv.has(_selected_item_id):
-		_selected_item_id = ""
-		_inv_detail_title.text = "select an item"
-		_inv_detail_desc.text = ""
-		_btn_use_item.visible = false
+	if _selected_slot_idx >= inv.size() or (_selected_slot_idx >= 0 and str(inv[_selected_slot_idx]) != _selected_item_id):
+		if not _selected_item_id.is_empty() and inv.has(_selected_item_id):
+			_selected_slot_idx = inv.find(_selected_item_id)
+		else:
+			_selected_slot_idx = -1
+			_selected_item_id = ""
+			_inv_detail_title.text = "select an item"
+			_inv_detail_desc.text = ""
+			_btn_use_item.visible = false
+	var valid_rarities := ["common", "uncommon", "rare", "legendary", "cursed"]
+	var sel_tex: Texture2D = _tex("res://assets/ui/rpg_systems/inventory_items/slot_selected.png")
 	for idx in range(16):
-		var slot := Button.new()
+		var slot := TextureButton.new()
 		slot.custom_minimum_size = Vector2(150, 150)
+		slot.ignore_texture_size = true
+		slot.stretch_mode = TextureButton.STRETCH_SCALE
 		slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		if idx < inv.size():
 			var iid: String = str(inv[idx])
 			var meta: Dictionary = _as_dict(items_cat.get(iid))
-			var rarity: String = str(meta.get("rarity", "common"))
+			var rarity: String = str(meta.get("rarity", "common")).to_lower()
+			var r_key: String = rarity if valid_rarities.has(rarity) else "common"
+			var base_tex: Texture2D = _tex("res://assets/ui/rpg_systems/inventory_items/slot_%s.png" % r_key)
+			slot.texture_normal = sel_tex if (idx == _selected_slot_idx) else base_tex
+			slot.texture_hover = _tex("res://assets/ui/rpg_systems/inventory_items/slot_hover.png")
+			slot.texture_pressed = sel_tex
+			_inv_slot_btns[idx] = slot
+			_inv_slot_rarity_tex[idx] = base_tex
+
 			var ico := TextureRect.new()
 			ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			ico.texture = _tex("res://assets/ui/rpg_systems/inventory_items/%s.png" % iid)
 			ico.set_anchors_preset(Control.PRESET_FULL_RECT)
-			ico.offset_left = 8
-			ico.offset_right = -8
-			ico.offset_top = 8
-			ico.offset_bottom = -8
+			ico.offset_left = 14
+			ico.offset_right = -14
+			ico.offset_top = 14
+			ico.offset_bottom = -14
 			ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(ico)
+
+			var cap_idx: int = idx
 			slot.pressed.connect(func() -> void:
 				AudioManager.play_sfx("click", 0.06)
+				_selected_slot_idx = cap_idx
 				_selected_item_id = iid
+				for k in _inv_slot_btns.keys():
+					var sb: TextureButton = _inv_slot_btns[k]
+					if is_instance_valid(sb):
+						sb.texture_normal = sel_tex if (int(k) == _selected_slot_idx) else _inv_slot_rarity_tex[k]
 				_inv_detail_title.text = str(meta.get("name", iid.replace("item_", "").replace("_", " "))).to_lower()
-				_inv_detail_desc.text = str(meta.get("desc", "a relic carried through the mist of ashenspire.")).to_lower() + "\n\nrarity: " + rarity.to_lower()
-				_btn_use_item.visible = bool(meta.get("usable", false)) or iid.find("vial") != -1 or iid.find("syringe") != -1
+				_inv_detail_desc.text = str(meta.get("desc", "a relic carried through the mist of ashenspire.")).to_lower() + "\n\nrarity: " + rarity
+				var eff: Dictionary = _as_dict(meta.get("effect"))
+				var is_usable: bool = (
+					bool(meta.get("usable", false))
+					or str(meta.get("category", "")) == "consumable"
+					or eff.has("hp")
+					or eff.has("resolve")
+					or eff.has("gold")
+					or iid.find("vial") != -1
+					or iid.find("syringe") != -1
+					or iid == "item_gold_pouch"
+				)
+				var is_defeated: bool = (str(_state.get("status", "active")) == "defeated")
+				_btn_use_item.visible = is_usable and not is_defeated
 			)
+		else:
+			slot.texture_normal = _tex("res://assets/ui/rpg_systems/inventory_items/slot_empty.png")
+			slot.disabled = true
+			slot.mouse_default_cursor_shape = Control.CURSOR_ARROW
 		_inv_grid.add_child(slot)
 
 
@@ -255,38 +310,66 @@ func _rebuild_party_and_factions() -> void:
 	for c in _party_box.get_children():
 		c.queue_free()
 	var party: Array = _as_array(_state.get("party"))
+	var active_party: Array = _as_array(_state.get("active_party"))
 	var aff: Dictionary = _as_dict(_state.get("affinity"))
+	var bonds: Dictionary = _as_dict(_state.get("bond_clocks"))
 	var chars_cat: Dictionary = _as_dict(_catalog.get("characters"))
 	if party.is_empty():
 		_add_lbl(_party_box, "No companions recruited yet. Speak to Morgana at the Hearth Tavern.", Vector2.ZERO, 24, Color(0.75, 0.72, 0.68))
 	for cid_raw in party:
 		var cid: String = str(cid_raw)
 		var score: int = int(aff.get(cid, 0))
+		var bond_v: int = int(bonds.get(cid, 0))
+		var is_active: bool = active_party.has(cid)
 		var row := Panel.new()
-		row.custom_minimum_size = Vector2(730, 118)
+		row.custom_minimum_size = Vector2(730, 124)
 		_party_box.add_child(row)
 
 		var pt := TextureRect.new()
 		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pt.texture = _tex("res://assets/portraits/%s/framed/calm.png" % cid)
-		pt.position = Vector2(14, 12)
-		pt.size = Vector2(144, 94)
+		pt.position = Vector2(14, 14)
+		pt.size = Vector2(138, 92)
 		row.add_child(pt)
 
-		var fallback_names := {"feathered_armor": "morgana", "alchemist_boss": "doctor voss", "shadow_duelist": "cassian", "gnome_tinkerer": "doctor fletch", "emerald_sorceress": "empress python", "elder_arcanist": "master tori", "pale_inquisitor": "sister isolde", "eclipse_light": "solenne", "eclipse_shadow": "nyxara", "eye_tyrant": "vorgath", "spore_empress": "empress vaelora"}
-		var cname: String = str(_as_dict(chars_cat.get(cid)).get("name", fallback_names.get(cid, cid.replace("_", " ")))).to_lower()
-		_add_lbl(row, cname, Vector2(174, 24), 28, Color(0.96, 0.88, 0.74))
-		_add_lbl(row, "affinity: %d" % score, Vector2(174, 64), 22, Color(0.75, 0.86, 0.78))
+		var cmeta: Dictionary = PoskiCatalog.CHARACTERS.get(cid, _as_dict(chars_cat.get(cid)))
+		var cname: String = str(cmeta.get("name", cid.replace("_", " "))).to_lower()
+		var pinfo: Dictionary = _as_dict(cmeta.get("power"))
+		var ptxt: String = ("%s: %s" % [str(pinfo.get("name", "")), str(pinfo.get("desc", ""))]).to_lower() if not pinfo.is_empty() else "loyal companion"
+		_add_lbl(row, "%s  (bond %d/3 | aff %+d)" % [cname, bond_v, score], Vector2(164, 14), 23, Color(0.96, 0.88, 0.74))
+		var plbl := Label.new()
+		plbl.add_theme_font_override("font", _font)
+		plbl.add_theme_font_size_override("font_size", 17)
+		plbl.add_theme_color_override("font_color", Color(0.78, 0.86, 0.80))
+		plbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		plbl.clip_text = true
+		plbl.text = ptxt
+		plbl.position = Vector2(164, 46)
+		plbl.size = Vector2(404, 72)
+		plbl.custom_minimum_size = Vector2(404, 72)
+		row.add_child(plbl)
 
-		var heart_name: String = "affinity_bonded" if score >= 5 else ("affinity_ally" if score >= 2 else ("affinity_hostile" if score <= -3 else ("affinity_wary" if score < 0 else "affinity_neutral")))
-		var hico := TextureRect.new()
-		hico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		hico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		hico.texture = _tex("res://assets/ui/rpg_systems/map_factions/%s.png" % heart_name)
-		hico.position = Vector2(636, 26)
-		hico.size = Vector2(68, 68)
-		row.add_child(hico)
+		var boss: Dictionary = _as_dict(_state.get("active_boss"))
+		var in_boss: bool = bool(boss.get("active", false))
+		var tog_txt: String = ("active" if is_active else "bench") if not in_boss else "locked"
+		var tog := _make_btn(tog_txt, Vector2(592, 34), Vector2(124, 52), 20)
+		tog.disabled = in_boss
+		tog.modulate = Color(0.62, 0.58, 0.58, 0.75) if in_boss else (Color(0.78, 1.08, 0.84, 1.0) if is_active else Color(0.78, 0.78, 0.84, 0.90))
+		var cap_cid: String = cid
+		tog.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click", 0.05)
+			var nxt: Array = active_party.duplicate()
+			if nxt.has(cap_cid):
+				nxt.erase(cap_cid)
+			elif nxt.size() < 3:
+				nxt.append(cap_cid)
+			else:
+				nxt.remove_at(0)
+				nxt.append(cap_cid)
+			active_party_changed.emit(nxt)
+		)
+		row.add_child(tog)
 
 	for c in _faction_box.get_children():
 		c.queue_free()
@@ -308,12 +391,24 @@ func _rebuild_party_and_factions() -> void:
 
 		_add_lbl(frow, str(f["name"]), Vector2(114, 20), 26, Color(0.95, 0.88, 0.74))
 		var st_col: Color = Color(0.50, 0.94, 0.60) if val > 0 else (Color(0.95, 0.42, 0.42) if val < 0 else Color(0.80, 0.78, 0.72))
-		_add_lbl(frow, "Standing: %+d" % val, Vector2(114, 58), 22, st_col)
+		var st_str: String = ("Standing: %+d" % val) if val != 0 else "Standing: 0"
+		_add_lbl(frow, st_str, Vector2(114, 58), 22, st_col)
 
 
 func _rebuild_quests() -> void:
 	for c in _quest_box.get_children():
 		c.queue_free()
+	var threats: Array = _as_array(_state.get("threat_clocks"))
+	for th_raw in threats:
+		if typeof(th_raw) != TYPE_DICTIONARY:
+			continue
+		var th: Dictionary = th_raw
+		var trow := Panel.new()
+		trow.custom_minimum_size = Vector2(1340, 102)
+		_quest_box.add_child(trow)
+		_add_lbl(trow, "threat: %s (%d/%d)%s" % [str(th.get("title", "crisis")), int(th.get("progress", 0)), int(th.get("segments", 3)), " [defused]" if bool(th.get("defused", false)) else ""], Vector2(24, 14), 25, Color(0.55, 0.92, 0.62) if bool(th.get("defused", false)) else Color(0.98, 0.44, 0.42))
+		_add_lbl(trow, str(th.get("desc", "")), Vector2(24, 52), 20, Color(0.88, 0.85, 0.78))
+
 	var quests: Array = _as_array(_state.get("quests"))
 	if quests.is_empty():
 		_add_lbl(_quest_box, "No quests recorded yet.", Vector2.ZERO, 26, Color(0.76, 0.72, 0.66))
@@ -324,20 +419,21 @@ func _rebuild_quests() -> void:
 		var q: Dictionary = q_raw
 		var done: bool = str(q.get("status", "active")) == "done"
 		var row := Panel.new()
-		row.custom_minimum_size = Vector2(1340, 96)
+		row.custom_minimum_size = Vector2(1340, 114)
 		_quest_box.add_child(row)
 
 		var ico := TextureRect.new()
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ico.texture = _tex("res://assets/ui/icons_extra/utility/%s.png" % ("icon_quest_done" if done else "icon_quest_new"))
-		ico.position = Vector2(18, 18)
+		ico.position = Vector2(18, 26)
 		ico.size = Vector2(60, 60)
 		row.add_child(ico)
 
-		_add_lbl(row, str(q.get("title", "Quest")), Vector2(96, 16), 26, Color(0.55, 0.92, 0.62) if done else Color(0.96, 0.80, 0.44))
-		var dlbl := _add_lbl(row, str(q.get("desc", "")), Vector2(96, 52), 21, Color(0.88, 0.85, 0.78))
-		dlbl.size = Vector2(1220, 36)
+		_add_lbl(row, str(q.get("title", "Quest")), Vector2(96, 14), 26, Color(0.55, 0.92, 0.62) if done else Color(0.96, 0.80, 0.44))
+		var dlbl := _add_lbl(row, str(q.get("desc", "")), Vector2(96, 48), 21, Color(0.88, 0.85, 0.78))
+		dlbl.size = Vector2(1220, 56)
+		dlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dlbl.clip_text = true
 
 
@@ -393,4 +489,12 @@ func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> T
 	lbl.add_theme_color_override("font_color", Color(0.94, 0.88, 0.76))
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(lbl)
+	btn.set_meta("_lbl", lbl)
+	btn.mouse_entered.connect(func() -> void:
+		lbl.add_theme_color_override("font_color", Color(0.18, 0.10, 0.04))
+	)
+	btn.mouse_exited.connect(func() -> void:
+		var is_act: bool = bool(btn.get_meta("_is_active_tab")) if btn.has_meta("_is_active_tab") else false
+		lbl.add_theme_color_override("font_color", Color(0.18, 0.10, 0.04) if is_act else Color(0.94, 0.88, 0.76))
+	)
 	return btn

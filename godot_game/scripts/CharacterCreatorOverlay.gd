@@ -28,13 +28,12 @@ const STAT_ICONS := {
 }
 
 const MODES := [
-	{"id": "campaign", "label": "4-ACT CAMPAIGN"},
-	{"id": "infinite", "label": "INFINITE DECK"},
-	{"id": "ai_dm",    "label": "AI DUNGEON MASTER"},
+	{"id": "chronicle", "label": "4-ACT CHRONICLE (16 NIGHTS)"},
+	{"id": "ironman",   "label": "ECLIPSE IRONMAN (HARDER)"},
 ]
 
 var selected_class_id: String = "oathspeaker"
-var selected_mode: String = "campaign"
+var selected_mode: String = "chronicle"
 var abilities: Dictionary = {"STR": 10, "DEX": 12, "CON": 13, "INT": 14, "WIS": 12, "CHA": 15}
 var point_budget: int = 80
 
@@ -43,6 +42,7 @@ var _tex_loader: Callable
 var _name_edit: LineEdit
 var _dragon_edit: LineEdit
 var _class_desc_lbl: Label
+var _mode_desc_lbl: Label
 var _class_btns: Dictionary = {}
 var _mode_btns: Dictionary = {}
 var _stat_val_lbls: Dictionary = {}
@@ -54,6 +54,12 @@ var _hold_stat: String = ""
 var _hold_delta: int = 0
 var _hold_timer: float = 0.0
 var _hold_repeating: bool = false
+var _limit_tw: Tween
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		_stop_hold()
 
 
 func _process(delta: float) -> void:
@@ -74,7 +80,7 @@ func setup(font_alagard: Font, tex_loader: Callable) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	_select_class("oathspeaker")
-	_select_mode("campaign")
+	_select_mode("chronicle")
 	_refresh_stats_ui()
 
 
@@ -130,17 +136,26 @@ func _build_ui() -> void:
 	_dragon_edit = _make_line_edit("cinder", Vector2(36, 422), Vector2(388, 48))
 	left_panel.add_child(_dragon_edit)
 
-	_add_label(left_panel, "story engine mode", Vector2(36, 496), 24, Color(0.90, 0.76, 0.45))
+	_add_label(left_panel, "chronicle mode", Vector2(36, 496), 24, Color(0.90, 0.76, 0.45))
 	for i in range(MODES.size()):
 		var m: Dictionary = MODES[i]
 		var m_id: String = str(m["id"])
-		var btn := _make_btn(str(m["label"]).to_lower(), Vector2(36, 536 + i * 74), Vector2(388, 60), 24)
+		var btn := _make_btn(str(m["label"]).to_lower(), Vector2(36, 536 + i * 74), Vector2(388, 60), 22)
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click", 0.05)
 			_select_mode(m_id)
 		)
 		left_panel.add_child(btn)
 		_mode_btns[m_id] = btn
+
+	_mode_desc_lbl = Label.new()
+	_mode_desc_lbl.position = Vector2(36, 694)
+	_mode_desc_lbl.size = Vector2(388, 96)
+	_mode_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mode_desc_lbl.add_theme_font_override("font", _font)
+	_mode_desc_lbl.add_theme_font_size_override("font_size", 20)
+	_mode_desc_lbl.add_theme_color_override("font_color", Color(0.80, 0.78, 0.72))
+	left_panel.add_child(_mode_desc_lbl)
 
 	# Center Panel: 6 Classes Grid
 	var mid_panel := Panel.new()
@@ -164,6 +179,8 @@ func _build_ui() -> void:
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var hbox := HBoxContainer.new()
 		hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hbox.offset_left = 14
+		hbox.offset_right = -14
 		hbox.add_theme_constant_override("separation", 14)
 		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(hbox)
@@ -358,9 +375,6 @@ func _adjust_stat(st: String, delta_val: int, is_repeat: bool) -> bool:
 		abilities[st] = cur - 1
 	AudioManager.play_sfx("click", 0.04 if is_repeat else 0.08)
 	_refresh_stats_ui()
-	# If this exact step just exhausted the last point or hit 18/6, play subtle limit cue on arrival
-	if (delta_val > 0 and (int(abilities[st]) >= 18 or (point_budget - _total_spent()) <= 0)) or (delta_val < 0 and int(abilities[st]) <= 6):
-		_play_limit_feedback(st)
 	return true
 
 
@@ -369,10 +383,13 @@ func _play_limit_feedback(st: String) -> void:
 	var lbl: Label = _stat_val_lbls[st]
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.32, 0.30))
 	_points_lbl.add_theme_color_override("font_color", Color(1.0, 0.38, 0.32))
-	var tw := create_tween()
-	tw.tween_interval(0.22)
-	tw.tween_callback(func() -> void:
-		lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
+	if _limit_tw != null:
+		_limit_tw.kill()
+	_limit_tw = create_tween()
+	_limit_tw.tween_interval(0.22)
+	_limit_tw.tween_callback(func() -> void:
+		for k in _stat_val_lbls.keys():
+			(_stat_val_lbls[k] as Label).add_theme_color_override("font_color", Color(1.0, 0.96, 0.88))
 		_refresh_stats_ui()
 	)
 
@@ -382,6 +399,15 @@ func _select_class(cid: String) -> void:
 	for k in _class_btns.keys():
 		var b: Button = _class_btns[k]
 		b.modulate = Color(1.18, 1.05, 0.78, 1.0) if k == cid else Color(0.75, 0.75, 0.80, 1.0)
+	var cls_meta: Dictionary = PoskiCatalog.CLASSES.get(cid, {})
+	if not cls_meta.is_empty():
+		var pw: Dictionary = cls_meta.get("power", {})
+		_class_desc_lbl.text = ("%s: %s\npassive: %s" % [
+			str(pw.get("name", "")),
+			str(pw.get("desc", "")),
+			str(cls_meta.get("passive_desc", "")),
+		]).to_lower()
+		return
 	for c in CLASSES:
 		if str(c["id"]) == cid:
 			_class_desc_lbl.text = str(c["name"]).to_lower() + " - " + str(c["desc"]).to_lower()
@@ -393,6 +419,11 @@ func _select_mode(mid: String) -> void:
 	for k in _mode_btns.keys():
 		var b: TextureButton = _mode_btns[k]
 		b.modulate = Color(1.2, 1.08, 0.82, 1.0) if k == mid else Color(0.72, 0.72, 0.76, 1.0)
+	if _mode_desc_lbl != null:
+		if mid == "ironman":
+			_mode_desc_lbl.text = "harsher midnight threat penalties, faster rest escalation, and unforgiving boss rounds."
+		else:
+			_mode_desc_lbl.text = "4 acts, 16 nights, 4 multi-round boss showdowns, and full party & relic progression."
 
 
 func _refresh_stats_ui() -> void:
@@ -424,6 +455,7 @@ func _add_label(parent: Node, text_val: String, pos: Vector2, sz: int, col: Colo
 func _make_line_edit(default_val: String, pos: Vector2, sz: Vector2) -> LineEdit:
 	var le := LineEdit.new()
 	le.text = default_val
+	le.max_length = 24
 	le.position = pos
 	le.size = sz
 	le.add_theme_font_override("font", _font)

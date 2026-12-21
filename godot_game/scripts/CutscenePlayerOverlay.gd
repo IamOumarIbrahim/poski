@@ -109,9 +109,9 @@ func _build_ui() -> void:
 	_img_b.modulate.a = 0.0
 	add_child(_img_b)
 
-	# Subtitle band at bottom
+	# Subtitle band at bottom (opaque so pillarboxed frame borders never bleed through)
 	var sub_bg := ColorRect.new()
-	sub_bg.color = Color(0.03, 0.03, 0.05, 0.78)
+	sub_bg.color = Color(0.03, 0.03, 0.05, 1.0)
 	sub_bg.position = Vector2(0, 932)
 	sub_bg.size = Vector2(1920, 148)
 	add_child(sub_bg)
@@ -185,19 +185,33 @@ func play_cutscene(cutscene_id: String) -> void:
 				_voice_player.play()
 
 
-func stop_and_finish() -> void:
+func _exit_tree() -> void:
+	cancel()
+
+
+func cancel() -> void:
 	if _fade_tw != null:
 		_fade_tw.kill()
 		_fade_tw = null
-	if _voice_player != null and _voice_player.playing:
+	if _voice_player != null:
 		_voice_player.stop()
+		_voice_player.stream = null
+	if _img_a != null:
+		_img_a.texture = null
+	if _img_b != null:
+		_img_b.texture = null
 	AudioManager.duck_music(false)
-	_sub_lbl.text = ""
-	visible = false
-	if not _playing:
-		return
+	if _sub_lbl != null:
+		_sub_lbl.text = ""
 	_playing = false
-	cutscene_finished.emit()
+	visible = false
+
+
+func stop_and_finish() -> void:
+	var was_playing: bool = _playing
+	cancel()
+	if was_playing:
+		cutscene_finished.emit()
 
 
 func _process(delta: float) -> void:
@@ -230,9 +244,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			stop_and_finish()
 
 
+func _load_frame_uncached(res_path: String) -> Texture2D:
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	if not FileAccess.file_exists(abs_path):
+		return null
+	var img := Image.load_from_file(abs_path)
+	if img == null or img.is_empty():
+		return null
+	return ImageTexture.create_from_image(img)
+
+
 func _show_frame(frame_idx: int) -> void:
 	_cur_frame = frame_idx
-	var tex: Texture2D = _tex(_active_frame_dir % frame_idx)
+	var tex: Texture2D = _load_frame_uncached(_active_frame_dir % frame_idx)
 	if tex == null:
 		return
 	var incoming: TextureRect = _img_a if _use_a else _img_b

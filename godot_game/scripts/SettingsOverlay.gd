@@ -31,8 +31,16 @@ func _tex(path: String) -> Texture2D:
 
 
 func _build_ui() -> void:
+	var bg := TextureRect.new()
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.texture = _tex("res://assets/key_art/settings_sanctum_backdrop.png")
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.modulate = Color(0.70, 0.70, 0.76, 1.0)
+	add_child(bg)
+
 	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.03, 0.06, 0.86)
+	shade.color = Color(0.03, 0.03, 0.06, 0.78)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
@@ -52,28 +60,28 @@ func _build_ui() -> void:
 	panel.add_child(title)
 
 	var buses := [
-		{"bus": "Master", "label": "master volume", "default": 40.0, "y": 118.0},
-		{"bus": "Music",  "label": "music volume",  "default": 25.0, "y": 212.0},
-		{"bus": "Voice",  "label": "voice acting",  "default": 65.0, "y": 306.0},
-		{"bus": "SFX",    "label": "sound effects", "default": 35.0, "y": 400.0},
+		{"bus": "Master", "label": "master volume",      "default": 45.0, "y": 118.0},
+		{"bus": "Music",  "label": "music volume",       "default": 30.0, "y": 212.0},
+		{"bus": "Voice",  "label": "motifs & cutscenes", "default": 65.0, "y": 306.0},
+		{"bus": "SFX",    "label": "sound effects",      "default": 38.0, "y": 400.0},
 	]
 	for b in buses:
 		_add_gothic_slider(panel, str(b["label"]), str(b["bus"]), float(b["default"]), float(b["y"]))
 
-	# Toggles with real sliding gold knobs!
+	# Toggles with real sliding gold knobs (96x48 matches exact 84x42 2:1 track aspect)
 	_add_lbl(panel, "5-layer living portraits", Vector2(70, 520), 28, Color(0.94, 0.88, 0.76))
 	_living_btn = TextureButton.new()
 	_living_btn.ignore_texture_size = true
-	_living_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_living_btn.stretch_mode = TextureButton.STRETCH_SCALE
 	_living_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_on.png")
-	_living_btn.position = Vector2(690, 514)
-	_living_btn.size = Vector2(128, 48)
+	_living_btn.position = Vector2(706, 514)
+	_living_btn.size = Vector2(96, 48)
 	_living_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_living_knob = TextureRect.new()
 	_living_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_living_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_living_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
-	_living_knob.position = Vector2(82, 8)
+	_living_knob.position = Vector2(56, 8)
 	_living_knob.size = Vector2(32, 32)
 	_living_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_living_btn.add_child(_living_knob)
@@ -81,24 +89,24 @@ func _build_ui() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_living_enabled = not _living_enabled
 		_living_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _living_enabled else "toggle_track_off"))
-		_living_knob.position.x = 82.0 if _living_enabled else 14.0
+		_living_knob.position.x = 56.0 if _living_enabled else 8.0
 		living_portraits_toggled.emit(_living_enabled)
 	)
 	panel.add_child(_living_btn)
 
-	_add_lbl(panel, "ai voice synthesis (25 voices)", Vector2(70, 600), 28, Color(0.94, 0.88, 0.76))
+	_add_lbl(panel, "character motifs & voice bus", Vector2(70, 580), 26, Color(0.94, 0.88, 0.76))
 	_voice_btn = TextureButton.new()
 	_voice_btn.ignore_texture_size = true
-	_voice_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	_voice_btn.stretch_mode = TextureButton.STRETCH_SCALE
 	_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_on.png")
-	_voice_btn.position = Vector2(690, 594)
-	_voice_btn.size = Vector2(128, 48)
+	_voice_btn.position = Vector2(706, 574)
+	_voice_btn.size = Vector2(96, 48)
 	_voice_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_voice_knob = TextureRect.new()
 	_voice_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_voice_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_voice_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
-	_voice_knob.position = Vector2(82, 8)
+	_voice_knob.position = Vector2(56, 8)
 	_voice_knob.size = Vector2(32, 32)
 	_voice_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_voice_btn.add_child(_voice_knob)
@@ -109,15 +117,40 @@ func _build_ui() -> void:
 		if not _voice_enabled:
 			VoiceClient.stop()
 		_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _voice_enabled else "toggle_track_off"))
-		_voice_knob.position.x = 82.0 if _voice_enabled else 14.0
+		_voice_knob.position.x = 56.0 if _voice_enabled else 8.0
 	)
 	panel.add_child(_voice_btn)
+
+	_add_lbl(panel, "subtle gothic quill text ticks", Vector2(70, 636), 24, Color(0.86, 0.82, 0.72))
+	var q_btn := TextureButton.new()
+	q_btn.ignore_texture_size = true
+	q_btn.stretch_mode = TextureButton.STRETCH_SCALE
+	q_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_on.png")
+	q_btn.position = Vector2(706, 630)
+	q_btn.size = Vector2(96, 48)
+	q_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var q_knob := TextureRect.new()
+	q_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	q_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	q_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
+	q_knob.position = Vector2(56, 8)
+	q_knob.size = Vector2(32, 32)
+	q_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	q_btn.add_child(q_knob)
+	q_btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click", 0.05)
+		AudioManager.quill_ticks_enabled = not AudioManager.quill_ticks_enabled
+		q_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if AudioManager.quill_ticks_enabled else "toggle_track_off"))
+		q_knob.position.x = 56.0 if AudioManager.quill_ticks_enabled else 8.0
+	)
+	panel.add_child(q_btn)
 
 	var btn_close := TextureButton.new()
 	btn_close.ignore_texture_size = true
 	btn_close.stretch_mode = TextureButton.STRETCH_SCALE
 	btn_close.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
 	btn_close.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
+	btn_close.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn_close.position = Vector2(300, 690)
 	btn_close.size = Vector2(300, 66)
 	btn_close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -136,6 +169,12 @@ func _build_ui() -> void:
 	clbl.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
 	clbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn_close.add_child(clbl)
+	btn_close.mouse_entered.connect(func() -> void:
+		clbl.add_theme_color_override("font_color", Color(0.18, 0.10, 0.04))
+	)
+	btn_close.mouse_exited.connect(func() -> void:
+		clbl.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
+	)
 	panel.add_child(btn_close)
 
 
@@ -148,12 +187,13 @@ func _add_gothic_slider(parent: Control, label_txt: String, bus_name: String, in
 	track_bg.position = Vector2(310, y + 4)
 	track_bg.size = Vector2(420, 26)
 	track_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	track_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(track_bg)
 
 	var fill_clip := Control.new()
 	fill_clip.clip_contents = true
 	fill_clip.position = Vector2(310, y + 4)
-	fill_clip.size = Vector2(420.0 * (init_pct / 100.0), 26)
+	fill_clip.size = Vector2((21.0 + 378.0 * (init_pct / 100.0)) if init_pct > 0.0 else 0.0, 26)
 	fill_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(fill_clip)
 
@@ -161,19 +201,24 @@ func _add_gothic_slider(parent: Control, label_txt: String, bus_name: String, in
 	fill_tex.texture = _tex("res://assets/ui/controls/sliders/slider_fill_gold.png")
 	fill_tex.size = Vector2(420, 26)
 	fill_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fill_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fill_clip.add_child(fill_tex)
 
 	var slider := HSlider.new()
-	slider.position = Vector2(310, y - 4)
-	slider.size = Vector2(420, 42)
+	slider.position = Vector2(310, y - 6)
+	slider.size = Vector2(420, 48)
 	slider.min_value = 0.0
 	slider.max_value = 100.0
 	slider.step = 1.0
 	slider.value = init_pct
+	var empty_sb := StyleBoxEmpty.new()
+	slider.add_theme_stylebox_override("slider", empty_sb)
+	slider.add_theme_stylebox_override("grabber_area", empty_sb)
+	slider.add_theme_stylebox_override("grabber_area_highlight", empty_sb)
 	slider.add_theme_icon_override("grabber", _tex("res://assets/ui/controls/sliders/slider_knob_normal.png"))
 	slider.add_theme_icon_override("grabber_highlight", _tex("res://assets/ui/controls/sliders/slider_knob_hover.png"))
 	slider.value_changed.connect(func(v: float) -> void:
-		fill_clip.size.x = 420.0 * (v / 100.0)
+		fill_clip.size.x = (21.0 + 378.0 * (v / 100.0)) if v > 0.0 else 0.0
 		val_lbl.text = "%d%%" % int(v)
 		AudioManager.set_bus_volume_pct(bus_name, v)
 	)
