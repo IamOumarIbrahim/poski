@@ -96,11 +96,12 @@ func _build_ui() -> void:
 	)
 	add_child(btn_back)
 
-	var title := _make_lbl("squad (25)", Vector2(120, 28), Vector2(360, 52), 42, Color(0.96, 0.80, 0.44))
-	add_child(title)
+	# Mode Toggle Pills (Standard vs Daily Eclipse) — Top-Right Corner flush with right panels (x=1872)
+	_daily_badge_lbl = _make_lbl("", Vector2(980, 36), Vector2(442, 38), 22, Color(0.96, 0.72, 0.44))
+	_daily_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(_daily_badge_lbl)
 
-	# Mode Toggle Pills (Standard vs Daily Eclipse) — pixel-flush with left_panel right edge (x=956)
-	_mode_std_btn = _make_pill_btn("standard", _tex("res://assets/ui/rpg_systems/map_factions/hud_xp_star.png"), Vector2(522, 28), Vector2(210, 54), "standard descent (ascension 0-20)")
+	_mode_std_btn = _make_pill_btn("standard", _tex("res://assets/ui/rpg_systems/map_factions/hud_xp_star.png"), Vector2(1438, 28), Vector2(210, 54), "standard descent (ascension 0-20)")
 	_mode_std_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_is_daily = false
@@ -108,16 +109,13 @@ func _build_ui() -> void:
 	)
 	add_child(_mode_std_btn)
 
-	_mode_daily_btn = _make_pill_btn("daily", _tex(RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png")), Vector2(746, 28), Vector2(210, 54), "daily seeded eclipse run")
+	_mode_daily_btn = _make_pill_btn("daily", _tex(RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png")), Vector2(1662, 28), Vector2(210, 54), "daily seeded eclipse run")
 	_mode_daily_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_is_daily = true
 		_refresh_all()
 	)
 	add_child(_mode_daily_btn)
-
-	_daily_badge_lbl = _make_lbl("", Vector2(972, 36), Vector2(560, 38), 22, Color(0.96, 0.72, 0.44))
-	add_child(_daily_badge_lbl)
 
 	# Role Icon Filter Strip (Left Panel Top)
 	var role_bar := HBoxContainer.new()
@@ -197,31 +195,40 @@ func _build_ui() -> void:
 	_inspect_portrait.size = Vector2(220, 150)
 	insp_panel.add_child(_inspect_portrait)
 
-	_inspect_name = _make_lbl("kaelia", Vector2(258, 20), Vector2(450, 42), 34, Color(0.96, 0.82, 0.46))
+	_inspect_name = _make_lbl("kaelia", Vector2(258, 18), Vector2(460, 44), 36, Color(0.96, 0.82, 0.46))
 	insp_panel.add_child(_inspect_name)
+
+	var hp_box := HBoxContainer.new()
+	hp_box.position = Vector2(722, 18)
+	hp_box.size = Vector2(150, 42)
+	hp_box.alignment = BoxContainer.ALIGNMENT_END
+	hp_box.add_theme_constant_override("separation", 10)
+	insp_panel.add_child(hp_box)
 
 	var hp_ico := TextureRect.new()
 	hp_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hp_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hp_ico.texture = _tex("res://assets/ui/rpg_systems/classes_stats/stat_con.png")
-	hp_ico.position = Vector2(738, 22)
-	hp_ico.size = Vector2(36, 36)
-	insp_panel.add_child(hp_ico)
+	hp_ico.custom_minimum_size = Vector2(38, 38)
+	hp_ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hp_box.add_child(hp_ico)
 
-	_inspect_hp = _make_lbl("22", Vector2(782, 22), Vector2(90, 38), 30, Color(0.96, 0.46, 0.44))
-	insp_panel.add_child(_inspect_hp)
+	_inspect_hp = _make_lbl("22", Vector2.ZERO, Vector2(56, 42), 34, Color(0.96, 0.46, 0.44))
+	_inspect_hp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_inspect_hp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hp_box.add_child(_inspect_hp)
 
 	_inspect_passive = Label.new()
 	_inspect_passive.add_theme_font_override("font", _font)
-	_inspect_passive.add_theme_font_size_override("font_size", 23)
-	_inspect_passive.add_theme_color_override("font_color", Color(0.86, 0.90, 0.82))
+	_inspect_passive.add_theme_font_size_override("font_size", 24)
+	_inspect_passive.add_theme_color_override("font_color", Color(0.88, 0.91, 0.84))
 	_inspect_passive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inspect_passive.position = Vector2(258, 62)
-	_inspect_passive.size = Vector2(614, 68)
+	_inspect_passive.position = Vector2(258, 66)
+	_inspect_passive.size = Vector2(614, 58)
 	insp_panel.add_child(_inspect_passive)
 
 	_inspect_duo_row = HBoxContainer.new()
-	_inspect_duo_row.position = Vector2(258, 134)
+	_inspect_duo_row.position = Vector2(258, 128)
 	_inspect_duo_row.size = Vector2(614, 38)
 	_inspect_duo_row.add_theme_constant_override("separation", 8)
 	insp_panel.add_child(_inspect_duo_row)
@@ -565,13 +572,14 @@ func _refresh_inspector() -> void:
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ico.texture = _tex(RogueliteCatalog.icon_res(str(f["icon"])))
-		ico.position = Vector2(18, 32)
-		ico.size = Vector2(82, 82)
+		ico.position = Vector2(20, 30)
+		ico.size = Vector2(86, 86)
 		card.add_child(ico)
 
 		var fkind: String = str(f["kind"])
 		var val_s: String = "-" if (int(f["value"]) <= 0 or fkind == "copy_die") else str(int(f["value"]))
-		var vl := _make_lbl(val_s, Vector2(112, 24), Vector2(110, 50), 44, Color(0.98, 0.86, 0.48))
+		var vl := _make_lbl(val_s, Vector2(122, 22), Vector2(106, 52), 48, Color(0.98, 0.86, 0.48))
+		vl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		card.add_child(vl)
 
 		var kw: String = str(f.get("keyword", ""))
@@ -584,7 +592,8 @@ func _refresh_inspector() -> void:
 			kw_ic.size = Vector2(36, 36)
 			kw_ic.tooltip_text = kw
 			card.add_child(kw_ic)
-		var sl := _make_lbl(fkind.replace("_", " "), Vector2(112, 82), Vector2(150, 48), 24, Color(0.88, 0.86, 0.80))
+		var sl := _make_lbl(fkind.replace("_", " "), Vector2(122, 78), Vector2(140, 48), 25, Color(0.90, 0.88, 0.82))
+		sl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(sl)
 
