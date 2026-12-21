@@ -150,7 +150,7 @@ var _pending_sfx: Array[Dictionary] = []
 var motifs_enabled := true
 var voices_enabled := true
 var quill_ticks_enabled := true
-var _bus_pcts := {"Master": 45.0, "Music": 1.0, "Voice": 65.0, "SFX": 38.0}
+var _bus_pcts := {"Master": 45.0, "Music": 15.0, "Voice": 65.0, "SFX": 38.0}
 
 
 func _exit_tree() -> void:
@@ -184,7 +184,7 @@ func stop_all() -> void:
 
 func _ready() -> void:
 	set_bus_volume_pct("Master", 45.0)
-	set_bus_volume_pct("Music", 1.0)
+	set_bus_volume_pct("Music", 15.0)
 	set_bus_volume_pct("Voice", 65.0)
 	set_bus_volume_pct("SFX", 38.0)
 
