@@ -1,12 +1,12 @@
 class_name SaveSlotsOverlay
 extends Control
 
-## Dark Gothic Save Slot Manager (SQLite CRUD: Load / Delete / New Chronicle).
+## Icon-First Roguelite Run Archive (CRUD: Resume / Duplicate / Delete / New Descent).
 
-signal load_requested(save_id: String)
-signal duplicate_requested(save_id: String)
-signal delete_requested(save_id: String)
-signal new_chronicle_requested()
+signal load_requested(run_id: String)
+signal duplicate_requested(run_id: String)
+signal delete_requested(run_id: String)
+signal new_run_requested()
 signal back_requested()
 
 var _font: Font
@@ -19,6 +19,7 @@ func setup(font_alagard: Font, tex_loader: Callable) -> void:
 	_font = font_alagard
 	_tex_loader = tex_loader
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	visible = false
 	_build_ui()
 
 
@@ -36,178 +37,175 @@ func _build_ui() -> void:
 	add_child(bg)
 
 	var shade := ColorRect.new()
-	shade.color = Color(0.04, 0.04, 0.07, 0.72)
+	shade.color = Color(0.04, 0.04, 0.07, 0.76)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
 	var title := Label.new()
-	title.text = "chronicle archives"
-	title.position = Vector2(0, 48)
-	title.size = Vector2(1920, 64)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", _font)
-	title.add_theme_font_size_override("font_size", 52)
+	title.add_theme_font_size_override("font_size", 50)
 	title.add_theme_color_override("font_color", Color(0.95, 0.80, 0.46))
+	title.text = "saved runs"
+	title.position = Vector2(0, 44)
+	title.size = Vector2(1920, 60)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(title)
 
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(310, 140)
-	scroll.size = Vector2(1300, 760)
+	scroll.position = Vector2(260, 134)
+	scroll.size = Vector2(1400, 760)
 	add_child(scroll)
 
 	_list_box = VBoxContainer.new()
 	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_box.add_theme_constant_override("separation", 18)
+	_list_box.add_theme_constant_override("separation", 16)
 	scroll.add_child(_list_box)
 
 	_empty_lbl = Label.new()
-	_empty_lbl.text = "no saved chronicles found yet. forge a new legend!"
-	_empty_lbl.position = Vector2(310, 420)
-	_empty_lbl.size = Vector2(1300, 60)
-	_empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty_lbl.add_theme_font_override("font", _font)
 	_empty_lbl.add_theme_font_size_override("font_size", 30)
 	_empty_lbl.add_theme_color_override("font_color", Color(0.75, 0.72, 0.68))
+	_empty_lbl.text = "no saved runs yet"
+	_empty_lbl.position = Vector2(260, 420)
+	_empty_lbl.size = Vector2(1400, 60)
+	_empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_empty_lbl)
 
-	var btn_back := _make_btn("back", Vector2(310, 940), Vector2(240, 64), 26)
+	var btn_back := _make_btn("back", Vector2(260, 936), Vector2(240, 64), 25)
 	btn_back.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		back_requested.emit()
 	)
 	add_child(btn_back)
 
-	var btn_new := _make_btn("forge new chronicle", Vector2(1210, 940), Vector2(400, 64), 26)
+	var btn_new := _make_btn("new descent", Vector2(1300, 936), Vector2(360, 64), 25)
 	btn_new.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
-		new_chronicle_requested.emit()
+		new_run_requested.emit()
 	)
 	add_child(btn_new)
 
 
-func populate_saves(saves: Array) -> void:
+func populate_runs(runs: Array) -> void:
 	for c in _list_box.get_children():
 		c.queue_free()
-	_empty_lbl.visible = saves.is_empty()
+	_empty_lbl.visible = runs.is_empty()
 
-	for s in saves:
-		if typeof(s) != TYPE_DICTIONARY:
+	for r_raw in runs:
+		if typeof(r_raw) != TYPE_DICTIONARY:
 			continue
-		var item: Dictionary = s
-		var sid: String = str(item.get("save_id", ""))
-		var cid: String = str(item.get("class_id", "oathspeaker"))
+		var r: Dictionary = r_raw
+		var rid: String = str(r.get("run_id", ""))
 		var row := Panel.new()
-		row.custom_minimum_size = Vector2(1260, 118)
+		row.custom_minimum_size = Vector2(1360, 122)
 		_list_box.add_child(row)
 
-		var crest := TextureRect.new()
-		crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		crest.texture = _tex("res://assets/ui/rpg_systems/classes_stats/class_%s.png" % cid)
-		crest.position = Vector2(20, 23)
-		crest.size = Vector2(72, 72)
-		row.add_child(crest)
+		# 3 Mini Hero Portraits
+		var ids: Array = r.get("squad_ids", [])
+		for pi in range(mini(3, ids.size())):
+			var pt := TextureRect.new()
+			pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pt.texture = _tex(RogueliteCatalog.portrait_res(str(ids[pi]), "calm"))
+			pt.position = Vector2(16 + pi * 102, 16)
+			pt.size = Vector2(96, 90)
+			row.add_child(pt)
 
-		var name_lbl := Label.new()
-		name_lbl.text = ("%s  -  %s" % [str(item.get("player_name", item.get("name", "kaelia"))), cid.replace("_", " ")]).to_lower()
-		name_lbl.position = Vector2(112, 18)
-		name_lbl.size = Vector2(720, 38)
-		name_lbl.add_theme_font_override("font", _font)
-		name_lbl.add_theme_font_size_override("font_size", 30)
-		name_lbl.add_theme_color_override("font_color", Color(0.96, 0.84, 0.50))
-		row.add_child(name_lbl)
+		var names: Array = r.get("squad_names", [])
+		var title_s: String = " / ".join(names).to_lower()
+		var nl := Label.new()
+		nl.add_theme_font_override("font", _font)
+		nl.add_theme_font_size_override("font_size", 26)
+		nl.add_theme_color_override("font_color", Color(0.96, 0.84, 0.50))
+		nl.text = title_s
+		nl.position = Vector2(340, 18)
+		nl.size = Vector2(500, 36)
+		nl.clip_text = true
+		row.add_child(nl)
 
 		var meta_row := HBoxContainer.new()
-		meta_row.position = Vector2(112, 64)
-		meta_row.size = Vector2(730, 36)
-		meta_row.add_theme_constant_override("separation", 20)
+		meta_row.position = Vector2(340, 68)
+		meta_row.size = Vector2(500, 36)
+		meta_row.add_theme_constant_override("separation", 18)
 		row.add_child(meta_row)
 
-		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_xp_star.png", str(int(item.get("level", 1))), Color(0.65, 0.86, 1.0))
-		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_day_sun.png", str(int(item.get("day", 1))), Color(0.95, 0.88, 0.72))
-		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/pin_location.png", str(item.get("district", "hearth_tavern")).replace("_", " ").capitalize(), Color(0.90, 0.86, 0.78))
-		var mode_raw: String = str(item.get("mode", "chronicle")).to_lower()
-		var mode_disp: String = "eclipse ironman" if mode_raw == "ironman" else "4-act chronicle"
-		_add_chip(meta_row, "res://assets/ui/icons_extra/utility/icon_quest_new.png", mode_disp, Color(0.60, 0.94, 0.68))
+		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/pin_location.png", "act %d" % int(r.get("act", 1)), Color(0.94, 0.88, 0.74))
+		if bool(r.get("is_daily", false)):
+			_add_chip(meta_row, RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png"), str(r.get("daily_date", "daily")), Color(0.98, 0.66, 0.44))
+		else:
+			_add_chip(meta_row, RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"), "asc %d" % int(r.get("ascension", 0)), Color(0.88, 0.76, 0.96))
+		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png", str(int(r.get("gold", 0))), Color(1.0, 0.86, 0.36))
 
-		var btn_load := _make_btn("resume", Vector2(730, 27), Vector2(160, 64), 23)
-		btn_load.pressed.connect(func() -> void:
+		var b_load := _make_btn("resume", Vector2(856, 29), Vector2(154, 64), 22)
+		b_load.pressed.connect(func() -> void:
 			AudioManager.play_sfx("page", 0.05)
-			load_requested.emit(sid)
+			load_requested.emit(rid)
 		)
-		row.add_child(btn_load)
+		row.add_child(b_load)
 
-		var btn_dup := _make_btn("duplicate", Vector2(906, 27), Vector2(160, 64), 22)
-		btn_dup.pressed.connect(func() -> void:
+		var b_dup := _make_btn("copy", Vector2(1022, 29), Vector2(146, 64), 22)
+		b_dup.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click", 0.05)
-			duplicate_requested.emit(sid)
+			duplicate_requested.emit(rid)
 		)
-		row.add_child(btn_dup)
+		row.add_child(b_dup)
 
-		var btn_del := _make_btn("delete", Vector2(1082, 27), Vector2(154, 64), 23)
-		btn_del.modulate = Color(1.0, 0.72, 0.72, 1.0)
-		btn_del.set_meta("_armed_del", false)
-		btn_del.pressed.connect(func() -> void:
-			if not bool(btn_del.get_meta("_armed_del")):
-				btn_del.set_meta("_armed_del", true)
-				var dl: Label = btn_del.get_child(0) as Label
+		var b_del := _make_btn("delete", Vector2(1180, 29), Vector2(156, 64), 22)
+		b_del.modulate = Color(1.0, 0.72, 0.72, 1.0)
+		b_del.set_meta("_armed", false)
+		b_del.pressed.connect(func() -> void:
+			if not bool(b_del.get_meta("_armed")):
+				b_del.set_meta("_armed", true)
+				var dl: Label = b_del.get_child(0) as Label
 				if dl != null:
 					dl.text = "confirm?"
-				btn_del.modulate = Color(1.0, 0.40, 0.40, 1.0)
-				AudioManager.play_sfx("click", 0.06)
+				b_del.modulate = Color(1.0, 0.36, 0.36, 1.0)
+				AudioManager.play_sfx("click", 0.05)
 				return
-			btn_del.disabled = true
-			btn_load.disabled = true
-			btn_dup.disabled = true
-			AudioManager.play_sfx("nat1", 0.06)
-			delete_requested.emit(sid)
+			AudioManager.play_sfx("nat1", 0.05)
+			delete_requested.emit(rid)
 		)
-		row.add_child(btn_del)
+		row.add_child(b_del)
 
 
-func _add_chip(parent: HBoxContainer, icon_path: String, txt: String, col: Color) -> void:
+func _add_chip(parent: HBoxContainer, ico_path: String, txt: String, col: Color) -> void:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 6)
 	parent.add_child(hb)
-	var ico := TextureRect.new()
-	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ico.texture = _tex(icon_path)
-	ico.custom_minimum_size = Vector2(28, 28)
-	hb.add_child(ico)
+	var ic := TextureRect.new()
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(28, 28)
+	ic.texture = _tex(ico_path)
+	hb.add_child(ic)
 	var l := Label.new()
+	l.add_theme_font_override("font", _font)
+	l.add_theme_font_size_override("font_size", 21)
+	l.add_theme_color_override("font_color", col)
 	l.text = txt.to_lower()
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", _font)
-	l.add_theme_font_size_override("font_size", 22)
-	l.add_theme_color_override("font_color", col)
 	hb.add_child(l)
 
 
-func _make_btn(label_text: String, pos: Vector2, sz: Vector2, font_sz: int) -> TextureButton:
-	var btn := TextureButton.new()
-	btn.position = pos
-	btn.size = sz
-	btn.ignore_texture_size = true
-	btn.stretch_mode = TextureButton.STRETCH_SCALE
-	btn.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
-	btn.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
-	btn.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var lbl := Label.new()
-	lbl.text = label_text.to_lower()
-	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_override("font", _font)
-	lbl.add_theme_font_size_override("font_size", font_sz)
-	lbl.add_theme_color_override("font_color", Color(0.94, 0.88, 0.76))
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(lbl)
-	btn.mouse_entered.connect(func() -> void:
-		lbl.add_theme_color_override("font_color", Color(0.18, 0.10, 0.04))
-	)
-	btn.mouse_exited.connect(func() -> void:
-		lbl.add_theme_color_override("font_color", Color(0.94, 0.88, 0.76))
-	)
-	return btn
+func _make_btn(txt: String, pos: Vector2, sz: Vector2, fsz: int) -> TextureButton:
+	var b := TextureButton.new()
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
+	b.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
+	b.position = pos
+	b.size = sz
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var l := Label.new()
+	l.add_theme_font_override("font", _font)
+	l.add_theme_font_size_override("font_size", fsz)
+	l.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
+	l.text = txt.to_lower()
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+	b.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.16, 0.10, 0.04)))
+	b.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77)))
+	return b

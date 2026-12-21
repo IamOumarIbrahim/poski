@@ -6,16 +6,20 @@ extends Control
 ## plus Living Portrait shader & Voice Acting toggles.
 
 signal living_portraits_toggled(enabled: bool)
+signal fast_daily_toggled(enabled: bool)
 signal close_requested()
 
 var _font: Font
 var _tex_loader: Callable
 var _living_enabled: bool = true
 var _voice_enabled: bool = true
+var _fast_daily: bool = false
 var _living_btn: TextureButton
 var _living_knob: TextureRect
 var _voice_btn: TextureButton
 var _voice_knob: TextureRect
+var _fast_btn: TextureButton
+var _fast_knob: TextureRect
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -45,12 +49,12 @@ func _build_ui() -> void:
 	add_child(shade)
 
 	var panel := Panel.new()
-	panel.position = Vector2(510, 140)
-	panel.size = Vector2(900, 790)
+	panel.position = Vector2(510, 100)
+	panel.size = Vector2(900, 870)
 	add_child(panel)
 
 	var title := Label.new()
-	title.text = "chronicle settings"
+	title.text = "settings"
 	title.position = Vector2(0, 26)
 	title.size = Vector2(900, 52)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -69,7 +73,7 @@ func _build_ui() -> void:
 		_add_gothic_slider(panel, str(b["label"]), str(b["bus"]), float(b["default"]), float(b["y"]))
 
 	# Toggles with real sliding gold knobs (96x48 matches exact 84x42 2:1 track aspect)
-	_add_lbl(panel, "5-layer living portraits", Vector2(70, 520), 28, Color(0.94, 0.88, 0.76))
+	_add_lbl(panel, "living portraits", Vector2(70, 520), 28, Color(0.94, 0.88, 0.76))
 	_living_btn = TextureButton.new()
 	_living_btn.ignore_texture_size = true
 	_living_btn.stretch_mode = TextureButton.STRETCH_SCALE
@@ -94,7 +98,7 @@ func _build_ui() -> void:
 	)
 	panel.add_child(_living_btn)
 
-	_add_lbl(panel, "character motifs & voice bus", Vector2(70, 580), 26, Color(0.94, 0.88, 0.76))
+	_add_lbl(panel, "character motifs", Vector2(70, 580), 26, Color(0.94, 0.88, 0.76))
 	_voice_btn = TextureButton.new()
 	_voice_btn.ignore_texture_size = true
 	_voice_btn.stretch_mode = TextureButton.STRETCH_SCALE
@@ -113,15 +117,15 @@ func _build_ui() -> void:
 	_voice_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_voice_enabled = not _voice_enabled
-		VoiceClient.enabled = _voice_enabled
+		AudioManager.motifs_enabled = _voice_enabled
 		if not _voice_enabled:
-			VoiceClient.stop()
+			AudioManager.stop_motif()
 		_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _voice_enabled else "toggle_track_off"))
 		_voice_knob.position.x = 56.0 if _voice_enabled else 8.0
 	)
 	panel.add_child(_voice_btn)
 
-	_add_lbl(panel, "subtle gothic quill text ticks", Vector2(70, 636), 24, Color(0.86, 0.82, 0.72))
+	_add_lbl(panel, "quill ticks", Vector2(70, 636), 26, Color(0.86, 0.82, 0.72))
 	var q_btn := TextureButton.new()
 	q_btn.ignore_texture_size = true
 	q_btn.stretch_mode = TextureButton.STRETCH_SCALE
@@ -145,13 +149,37 @@ func _build_ui() -> void:
 	)
 	panel.add_child(q_btn)
 
+	_add_lbl(panel, "fast daily mode", Vector2(70, 694), 26, Color(0.96, 0.84, 0.50))
+	_fast_btn = TextureButton.new()
+	_fast_btn.ignore_texture_size = true
+	_fast_btn.stretch_mode = TextureButton.STRETCH_SCALE
+	_fast_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_off.png")
+	_fast_btn.position = Vector2(706, 688)
+	_fast_btn.size = Vector2(96, 48)
+	_fast_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_fast_knob = TextureRect.new()
+	_fast_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fast_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_fast_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
+	_fast_knob.position = Vector2(8, 8)
+	_fast_knob.size = Vector2(32, 32)
+	_fast_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fast_btn.add_child(_fast_knob)
+	_fast_btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click", 0.05)
+		_fast_daily = not _fast_daily
+		_sync_fast_visual()
+		fast_daily_toggled.emit(_fast_daily)
+	)
+	panel.add_child(_fast_btn)
+
 	var btn_close := TextureButton.new()
 	btn_close.ignore_texture_size = true
 	btn_close.stretch_mode = TextureButton.STRETCH_SCALE
 	btn_close.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
 	btn_close.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
 	btn_close.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
-	btn_close.position = Vector2(300, 690)
+	btn_close.position = Vector2(300, 770)
 	btn_close.size = Vector2(300, 66)
 	btn_close.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_close.pressed.connect(func() -> void:
@@ -234,3 +262,15 @@ func _add_lbl(parent: Node, t: String, pos: Vector2, sz: int, col: Color) -> Lab
 	l.add_theme_color_override("font_color", col)
 	parent.add_child(l)
 	return l
+
+
+func set_fast_daily(enabled: bool) -> void:
+	_fast_daily = enabled
+	_sync_fast_visual()
+
+
+func _sync_fast_visual() -> void:
+	if _fast_btn == null or _fast_knob == null:
+		return
+	_fast_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _fast_daily else "toggle_track_off"))
+	_fast_knob.position.x = 56.0 if _fast_daily else 8.0

@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="POSKI"
-config/description="Dark Gothic Pixel-Art 3-Layer Infinite D&D Dialogue RPG"
+config/description="Dark Gothic Pixel-Art Tactical Portrait-Combat Dice-Allocation Roguelite"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/poski_icon.png"
@@ -16,7 +16,6 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 [autoload]
 
 AudioManager="*res://autoload/AudioManager.gd"
-VoiceClient="*res://autoload/VoiceClient.gd"
 GameClient="*res://autoload/GameClient.gd"
 
 [display]

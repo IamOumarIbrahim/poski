@@ -44,6 +44,7 @@ var _is_ducked := false
 var _music_tween: Tween
 var _duck_tween: Tween
 var _voice_reverb: AudioEffectReverb
+var motifs_enabled := true
 var quill_ticks_enabled := true
 
 
@@ -212,7 +213,8 @@ func play_character_theme(character_id: String, fallback_state: String, crossfad
 		if st != null:
 			_crossfade_stream(key, st, crossfade_sec)
 			return
-	var cmeta: Dictionary = PoskiCatalog.CHARACTERS.get(character_id, {})
+	var heroes_cat: Dictionary = RogueliteCatalog.get_heroes()
+	var cmeta: Dictionary = heroes_cat.get(character_id, {})
 	var track_id: String = str(cmeta.get("theme", fallback_state))
 	if not MUSIC_PATHS.has(track_id):
 		track_id = fallback_state
@@ -251,10 +253,15 @@ func _crossfade_stream(track_key: String, stream: AudioStream, crossfade_sec: fl
 		_music_tween.chain().tween_callback(outgoing.stop)
 
 
+func stop_motif() -> void:
+	if _motif_player != null:
+		_motif_player.stop()
+
+
 func play_character_motif(character_id: String) -> void:
 	## Layer 2: Synthesizes (and caches) a lush 1.5-2.5s musical entrance motif unique to
 	## each of Poski's 25 characters (musicbox, harpsichord pluck, iron bell, abyssal brass, gothic chord).
-	if _motif_player == null:
+	if not motifs_enabled or _motif_player == null:
 		return
 	if not _motif_cache.has(character_id):
 		_motif_cache[character_id] = _synth_character_motif(character_id)
@@ -271,7 +278,8 @@ func play_quill_tick(character_id: String, expression: String = "calm") -> void:
 	if not quill_ticks_enabled or _blip_player == null:
 		return
 	if not _quill_cache.has(character_id):
-		var cmeta: Dictionary = PoskiCatalog.CHARACTERS.get(character_id, {})
+		var heroes_cat: Dictionary = RogueliteCatalog.get_heroes()
+		var cmeta: Dictionary = heroes_cat.get(character_id, {})
 		var motif: Dictionary = cmeta.get("motif", {})
 		var hz: float = float(motif.get("blip_hz", 230.0))
 		_quill_cache[character_id] = _synth_quill_tick(hz)
@@ -285,7 +293,8 @@ func play_quill_tick(character_id: String, expression: String = "calm") -> void:
 
 
 func _synth_character_motif(character_id: String) -> AudioStreamWAV:
-	var cmeta: Dictionary = PoskiCatalog.CHARACTERS.get(character_id, PoskiCatalog.CHARACTERS["feathered_armor"])
+	var heroes_cat: Dictionary = RogueliteCatalog.get_heroes()
+	var cmeta: Dictionary = heroes_cat.get(character_id, heroes_cat["feathered_armor"])
 	var motif: Dictionary = cmeta.get("motif", {"instrument": "musicbox", "notes": [440.0, 523.25, 659.25], "step": 0.18})
 	var inst: String = str(motif.get("instrument", "musicbox"))
 	var notes: Array = motif.get("notes", [440.0, 523.25])

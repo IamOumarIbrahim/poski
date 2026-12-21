@@ -1,120 +1,132 @@
 extends Node
 
-## Pure-Godot In-Process Game Client (Zero HTTP, Zero Python Sidecar!).
-## Wraps PoskiEngine directly and emits reactive signals for the entire UI layer.
+## Pure-Godot In-Process Game Client for POSKI Roguelite (Zero HTTP, Zero Python Sidecar).
+## Wraps RogueliteEngine directly and emits reactive signals for the entire UI layer.
 
-signal catalog_loaded(catalog: Dictionary)
-signal saves_loaded(saves: Array)
-signal state_updated(state: Dictionary)
-signal stats_rolled(scores: Array)
+signal run_updated(state: Dictionary)
+signal combat_events(events: Array)
+signal saves_loaded(runs: Array)
+signal meta_updated(profile: Dictionary)
 signal request_failed(message: String)
-signal power_feedback(message: String)
+signal toast_feedback(message: String)
 
-var engine: PoskiEngine
-var catalog: Dictionary = {}
+var engine: RogueliteEngine
 var current_state: Dictionary = {}
+var profile: Dictionary = {}
 
 
 func _ready() -> void:
-	engine = PoskiEngine.new()
-	catalog = PoskiCatalog.to_dict()
+	engine = RogueliteEngine.new()
+	profile = engine.store.load_profile()
 
 
-func fetch_catalog() -> void:
-	catalog = PoskiCatalog.to_dict()
-	catalog_loaded.emit(catalog)
+func refresh_meta() -> void:
+	profile = engine.store.load_profile()
+	meta_updated.emit(profile)
 
 
-func fetch_saves() -> void:
-	var saves: Array = engine.store.list_saves()
-	saves_loaded.emit(saves)
+func get_daily_preview(date_str: String = "") -> Dictionary:
+	return engine.get_daily_preview(date_str)
 
 
-func roll_stats() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.randomize()
-	var scores: Array = []
-	for _i in range(6):
-		var d: Array = [rng.randi_range(1, 6), rng.randi_range(1, 6), rng.randi_range(1, 6), rng.randi_range(1, 6)]
-		d.sort()
-		scores.append(int(d[1]) + int(d[2]) + int(d[3]))
-	scores.sort_custom(func(a: int, b: int) -> bool: return a > b)
-	stats_rolled.emit(scores)
+func fetch_runs() -> void:
+	saves_loaded.emit(engine.store.list_runs())
 
 
-func create_save(player_name: String, dragon_name: String, class_id: String, mode: String, abilities: Dictionary) -> void:
-	var st: Dictionary = engine.create_new_run(player_name, dragon_name, class_id, mode, abilities)
-	current_state = st
-	state_updated.emit(current_state)
+func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, daily_date: String = "") -> void:
+	current_state = engine.create_run(hero_ids, ascension, is_daily, daily_date)
+	run_updated.emit(current_state)
 
 
-func load_save(save_id: String) -> void:
-	var st: Dictionary = engine.store.load_state(save_id)
+func load_run(run_id: String) -> void:
+	var st: Dictionary = engine.store.load_run(run_id)
 	if st.is_empty():
-		request_failed.emit("Save not found: " + save_id)
+		request_failed.emit("run not found")
 		return
 	current_state = st
-	state_updated.emit(current_state)
+	run_updated.emit(current_state)
 
 
-func duplicate_save(save_id: String) -> void:
-	var clone: Dictionary = engine.store.duplicate_save(save_id)
+func duplicate_run(run_id: String) -> void:
+	var clone: Dictionary = engine.store.duplicate_run(run_id)
 	if clone.is_empty():
-		request_failed.emit("Could not duplicate save")
+		request_failed.emit("could not duplicate run")
 		return
-	fetch_saves()
+	fetch_runs()
 
 
-func delete_save(save_id: String) -> void:
-	engine.store.delete_save(save_id)
-	fetch_saves()
+func delete_run(run_id: String) -> void:
+	engine.store.delete_run(run_id)
+	fetch_runs()
 
 
-func allocate_die(save_id: String, die_idx: int, slot_id: String) -> void:
-	_handle_res(engine.allocate_die(save_id, die_idx, slot_id))
+func enter_node(run_id: String, node_id: String) -> void:
+	_handle(engine.enter_node(run_id, node_id))
 
 
-func use_class_power(save_id: String, die_idx: int) -> void:
-	_handle_res(engine.use_class_power(save_id, die_idx))
+func combat_toggle_lock(run_id: String, hero_idx: int) -> void:
+	_handle(engine.combat_toggle_lock(run_id, hero_idx))
 
 
-func use_companion_power(save_id: String, companion_id: String, die_idx: int) -> void:
-	_handle_res(engine.use_companion_power(save_id, companion_id, die_idx))
+func combat_reroll(run_id: String) -> void:
+	_handle(engine.combat_reroll(run_id))
 
 
-func push_resolve(save_id: String, die_idx: int) -> void:
-	_handle_res(engine.push_resolve(save_id, die_idx))
+func combat_allocate(run_id: String, hero_idx: int, target_side: String, target_idx: int) -> void:
+	_handle(engine.combat_allocate(run_id, hero_idx, target_side, target_idx))
 
 
-func end_night(save_id: String, preserve_die_idx: int = -1) -> void:
-	_handle_res(engine.end_night(save_id, preserve_die_idx))
+func combat_undo(run_id: String) -> void:
+	_handle(engine.combat_undo(run_id))
 
 
-func shop_action(save_id: String, action: String, item_id: String = "") -> void:
-	_handle_res(engine.shop_action(save_id, action, item_id))
+func combat_end_turn(run_id: String) -> void:
+	_handle(engine.combat_end_turn(run_id))
 
 
-func pick_perk(save_id: String, perk_id: String) -> void:
-	_handle_res(engine.pick_perk(save_id, perk_id))
+func claim_forge_face(run_id: String, offer_idx: int, hero_idx: int, face_slot_idx: int) -> void:
+	_handle(engine.claim_forge_face(run_id, offer_idx, hero_idx, face_slot_idx))
 
 
-func travel(save_id: String, district_id: String, _mode: String = "") -> void:
-	_handle_res(engine.travel_district(save_id, district_id))
+func claim_relic(run_id: String, relic_id: String) -> void:
+	_handle(engine.claim_relic(run_id, relic_id))
 
 
-func use_item(save_id: String, item_id: String) -> void:
-	_handle_res(engine.use_item(save_id, item_id))
+func claim_bonus_gold_or_skip(run_id: String) -> void:
+	_handle(engine.claim_bonus_gold_or_skip(run_id))
 
 
-func set_active_party(save_id: String, companion_ids: Array) -> void:
-	_handle_res(engine.set_active_party(save_id, companion_ids))
+func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_idx: int = 0) -> void:
+	_handle(engine.tavern_action(run_id, action, hero_idx, recruit_idx))
 
 
-func _handle_res(res: Dictionary) -> void:
+func resolve_curio(run_id: String, choice_id: String) -> void:
+	_handle(engine.resolve_curio(run_id, choice_id))
+
+
+func advance_after_boss(run_id: String, continue_endless: bool = false) -> void:
+	_handle(engine.advance_after_boss(run_id, continue_endless))
+
+
+func mark_cutscene_seen(cutscene_id: String) -> void:
+	profile = engine.store.mark_cutscene_seen(cutscene_id)
+	meta_updated.emit(profile)
+
+
+func set_fast_daily_mode(enabled: bool) -> void:
+	profile = engine.store.set_fast_daily_mode(enabled)
+	meta_updated.emit(profile)
+
+
+func _handle(res: Dictionary) -> void:
 	if not bool(res.get("ok", false)):
-		request_failed.emit(str(res.get("error", "Action failed")))
+		request_failed.emit(str(res.get("error", "action failed")).to_lower())
 		return
 	if res.has("msg"):
-		power_feedback.emit(str(res["msg"]))
+		toast_feedback.emit(str(res["msg"]).to_lower())
 	current_state = res["state"]
-	state_updated.emit(current_state)
+	profile = engine.store.load_profile()
+	meta_updated.emit(profile)
+	if res.has("events") and not (res["events"] as Array).is_empty():
+		combat_events.emit(res["events"])
+	run_updated.emit(current_state)
