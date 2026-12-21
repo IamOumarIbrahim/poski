@@ -2,7 +2,7 @@
 
 # POSKI
 
-**Dark-gothic tactical dice-building roguelite in pure Godot 4.8**
+**A gothic dice-building roguelite in Godot 4.8**
 
 *Slice & Dice* × *Darkest Dungeon* × *Slay the Spire*
 

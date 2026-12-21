@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="POSKI"
-config/description="Dark Gothic Pixel-Art Tactical Portrait-Combat Dice-Allocation Roguelite"
+config/description="A gothic dice-building roguelite in Godot."
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://assets/poski_icon.png"
