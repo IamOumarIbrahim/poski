@@ -51,9 +51,9 @@ static func run() -> String:
 
 		elif mode == "combat":
 			var c: Dictionary = st["combat"]
-			# Make sure our test squad stays healthy while testing full engine loop
+			# Make sure our test squad stays healthy against Act 3 Total Umbra boss spikes while testing full engine loop
 			for h in c["heroes"]:
-				if bool(h["alive"]) and int(h["hp"]) < 10:
+				if bool(h["alive"]) and int(h["hp"]) < 19:
 					h["hp"] = int(h["hp_max"])
 			store.save_run(st)
 

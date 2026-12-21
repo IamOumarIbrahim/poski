@@ -134,4 +134,41 @@ static func run(audio_mgr: Node) -> String:
 		if face_kind in ["strike", "cleave", "execute", "shock"] and not found_hurt_or_block:
 			return "Damage face '%s' did not emit enemy hurt/death vocal or shield_block" % face_kind
 
+	# 6. Verify Ashen Eclipse Pendulum (Umbra/Radiance/Twilight Surge +2 + Undo safety) & Hollowing Overclock!
+	var ecl_run := {"act": 1, "ascension": 0, "relics": [], "squad": []}
+	for hid in ["mc_default", "stephan", "celeste"]:
+		var t: Dictionary = (heroes_cat[hid] as Dictionary).duplicate(true)
+		t["hp"] = int(t["hp_max"])
+		t["tier"] = 1
+		ecl_run["squad"].append(t)
+	var ce := CombatEngine.start_combat(ecl_run, ["en_alley_cutthroat", "en_iron_deserter"], "skirmish", "01_cathedral_street.png", rng)
+	if int(ce["eclipse"]) != 0:
+		return "Expected combat to start at Twilight Balance (eclipse=0)"
+	ce["heroes"][0]["used"] = false
+	ce["heroes"][0]["rolled_face"] = RogueliteCatalog.face("strike", 4, "slash 4", "enemy")
+	CombatEngine.allocate_die(ce, 0, "enemy", 0)
+	if int(ce["eclipse"]) != -1:
+		return "Strike die did not swing Eclipse to -1 (got %d)" % int(ce["eclipse"])
+	# Cross back to 0 via Shield -> must trigger Twilight Surge (+2 next_die_bonus)!
+	ce["heroes"][1]["used"] = false
+	ce["heroes"][1]["rolled_face"] = RogueliteCatalog.face("shield", 4, "guard 4", "ally")
+	CombatEngine.allocate_die(ce, 1, "ally", 0)
+	if int(ce["eclipse"]) != 0 or int(ce["counters"]["next_die_bonus"]) != 2:
+		return "Crossing Twilight Balance did not trigger +2 next_die_bonus (eclipse=%d bonus=%d)" % [int(ce["eclipse"]), int(ce["counters"]["next_die_bonus"])]
+	# Undo must restore eclipse back to -1 cleanly!
+	CombatEngine.undo_last_action(ce)
+	if int(ce["eclipse"]) != -1:
+		return "Undo did not restore Eclipse value back to -1"
+	# Test Hollowing Overclock when safe rerolls == 0
+	ce["rerolls_left"] = 0
+	ce["heroes"][2]["used"] = false
+	ce["heroes"][2]["locked"] = false
+	ce["heroes"][1]["used"] = true
+	var hp_pre_h: int = int(ce["heroes"][2]["hp"])
+	var hr := CombatEngine.reroll_dice(ce, rng)
+	if not bool(hr.get("ok", false)) or not bool(hr.get("hollow_overclock", false)):
+		return "Hollowing Overclock failed when safe rerolls == 0"
+	if int(ce["heroes"][2]["hp"]) != hp_pre_h - 2 or int(ce["heroes"][2]["statuses"]["empower"]) < 2 or int(ce["heroes"][2]["statuses"]["hollowed"]) < 1:
+		return "Hollowing Overclock did not apply -2 HP, +2 empower, +1 hollowed"
+
 	return ""

@@ -49,6 +49,10 @@ var _drag_active: bool = false
 var _drag_ghost: Panel = null
 var _drag_ghost_ico: TextureRect = null
 var _drag_ghost_lbl: Label = null
+var _eclipse_panel: Panel = null
+var _eclipse_pips: Array[Panel] = []
+var _eclipse_lbl: Label = null
+var _callout_box: VBoxContainer = null
 
 
 func setup(font_alagard: Font, tex_loader: Callable, living_sh: Shader, atmo_sh: Shader) -> void:
@@ -143,6 +147,63 @@ func _build_ui() -> void:
 	_enemies_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_enemies_box.add_theme_constant_override("separation", 14)
 	add_child(_enemies_box)
+
+	# Center Ashen Eclipse Pendulum Bar (☾ ☾ ✦ ☀ ☀ — between portrait columns, zero overlap!)
+	_eclipse_panel = Panel.new()
+	_eclipse_panel.position = Vector2(736, 92)
+	_eclipse_panel.size = Vector2(448, 76)
+	_eclipse_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ep_sb := StyleBoxFlat.new()
+	ep_sb.bg_color = Color(0.06, 0.05, 0.09, 0.88)
+	ep_sb.border_color = Color(0.56, 0.46, 0.30, 0.90)
+	ep_sb.set_border_width_all(2)
+	ep_sb.set_corner_radius_all(8)
+	_eclipse_panel.add_theme_stylebox_override("panel", ep_sb)
+	add_child(_eclipse_panel)
+
+	var pip_row := HBoxContainer.new()
+	pip_row.position = Vector2(18, 8)
+	pip_row.size = Vector2(412, 34)
+	pip_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pip_row.add_theme_constant_override("separation", 10)
+	pip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_eclipse_panel.add_child(pip_row)
+
+	var pip_syms := ["-2", "-1", "0", "+1", "+2"]
+	var pip_tips := [
+		"total umbra: all hero & enemy attacks deal +3 damage!",
+		"umbra: play shield/heal to cross twilight (+2 next die)",
+		"twilight balance: crossing center gives next die +2 power",
+		"radiance: play attack/debuff to cross twilight (+2 next die)",
+		"total radiance: +2 shield & heal for allies (enemies fortify too!)",
+	]
+	_eclipse_pips.clear()
+	for pi in range(5):
+		var pp := Panel.new()
+		pp.custom_minimum_size = Vector2(72, 32)
+		pp.tooltip_text = pip_tips[pi]
+		var pl := _make_lbl(pip_syms[pi], Vector2.ZERO, Vector2(72, 32), 18, Color(0.86, 0.84, 0.78))
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pp.set_meta("_lbl", pl)
+		pp.add_child(pl)
+		pip_row.add_child(pp)
+		_eclipse_pips.append(pp)
+
+	_eclipse_lbl = _make_lbl("twilight balance", Vector2(12, 46), Vector2(424, 24), 17, Color(0.96, 0.86, 0.52))
+	_eclipse_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_eclipse_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_eclipse_panel.add_child(_eclipse_lbl)
+
+	# Center Floating Combat Callouts (Twilight Surge / Hollow Overclock / Duo & Relic procs)
+	_callout_box = VBoxContainer.new()
+	_callout_box.position = Vector2(704, 178)
+	_callout_box.size = Vector2(512, 160)
+	_callout_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_callout_box.add_theme_constant_override("separation", 6)
+	_callout_box.z_index = 40
+	add_child(_callout_box)
 
 	# Center Floating Micro-Hint
 	_hint_lbl = _make_lbl("", Vector2(710, 734), Vector2(500, 32), 21, Color(0.98, 0.88, 0.56))
@@ -391,20 +452,37 @@ func refresh(run_state: Dictionary) -> void:
 	_pulse_boxes.clear()
 	_hero_cards.clear()
 	_enemy_cards.clear()
+	_update_eclipse_bar(int(c.get("eclipse", 0)), int(c.get("counters", {}).get("next_die_bonus", 0)))
 	_rebuild_heroes(c, sel_target_mode, sel_kind, sel_icon)
 	_rebuild_enemies(c, sel_target_mode, sel_kind, sel_icon)
 	_rebuild_dice_tray(c)
 
+	# Play tactile VFX (lunges, hit shakes, slash/shield/heal flashes, callouts) from last action!
+	var fx_list: Array = c.get("fx_events", [])
+	if not fx_list.is_empty():
+		var fx_copy: Array = fx_list.duplicate(true)
+		c["fx_events"] = []
+		call_deferred("_play_fx_events", fx_copy)
+
 	var r_left: int = int(c.get("rerolls_left", 0))
+	var h_used: int = int(c.get("counters", {}).get("hollow_rerolls_turn", 0))
+	var h_max: int = int(c.get("hollow_rerolls_max", 3))
 	var has_rerollable: bool = false
 	for hh in heroes:
 		if bool(hh.get("alive", false)) and not bool(hh.get("used", false)) and not bool(hh.get("locked", false)):
 			has_rerollable = true
 			break
-	var can_reroll: bool = (r_left > 0 and has_rerollable)
-	_reroll_lbl.text = str(r_left)
+	var is_hollow_mode: bool = (r_left <= 0 and has_rerollable and h_used < h_max)
+	var can_reroll: bool = (r_left > 0 and has_rerollable) or is_hollow_mode
+	if is_hollow_mode:
+		_reroll_lbl.text = "hollow +2"
+		_btn_reroll.tooltip_text = "hollow overclock (%d left): reroll unlocked dice for +2 power, -2 hp & +1 hollowed" % (h_max - h_used)
+		_btn_reroll.modulate = Color(1.22, 0.56, 0.56, 1.0)
+	else:
+		_reroll_lbl.text = str(r_left)
+		_btn_reroll.tooltip_text = "safe reroll unlocked dice (free)"
+		_btn_reroll.modulate = Color.WHITE if can_reroll else Color(0.55, 0.55, 0.60, 0.65)
 	_btn_reroll.disabled = not can_reroll
-	_btn_reroll.modulate = Color.WHITE if can_reroll else Color(0.55, 0.55, 0.60, 0.65)
 
 	var can_undo: bool = not (c.get("undo_stack", []) as Array).is_empty()
 	_btn_undo.disabled = not can_undo
@@ -437,14 +515,25 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, s
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_clickable_ally else Control.CURSOR_ARROW
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.07, 0.06, 0.09, 0.90) if alive else Color(0.05, 0.04, 0.06, 0.58)
-		sb.border_color = Color(0.32, 0.94, 0.66) if is_clickable_ally else (Color(0.96, 0.80, 0.36) if is_sel_hero else Color(0.46, 0.38, 0.26))
-		sb.set_border_width_all(3 if (is_clickable_ally or is_sel_hero) else 2)
+		# Context-driven glow: ONLY glow heroes when the selected die affects them (self / ally / all_allies)!
+		var is_self_glow: bool = (is_auto_ally_cast and sel_target_mode == "self")
+		if is_self_glow:
+			sb.border_color = Color(0.98, 0.84, 0.36)
+			sb.shadow_color = Color(0.98, 0.80, 0.28, 0.52)
+			sb.shadow_size = 18
+			_pulse_boxes.append({"sb": sb, "base": Color(0.86, 0.68, 0.24), "hi": Color(1.0, 0.94, 0.58)})
+		elif is_clickable_ally:
+			sb.border_color = Color(0.32, 0.94, 0.66)
+			sb.shadow_color = Color(0.18, 0.86, 0.58, 0.50)
+			sb.shadow_size = 18
+			_pulse_boxes.append({"sb": sb, "base": Color(0.24, 0.78, 0.58), "hi": Color(0.66, 1.0, 0.86)})
+		else:
+			sb.border_color = Color(0.42, 0.36, 0.28)
+			sb.shadow_color = Color(0, 0, 0, 0.65)
+			sb.shadow_size = 12
+		sb.set_border_width_all(3 if is_clickable_ally else 2)
 		sb.set_corner_radius_all(8)
-		sb.shadow_color = Color(0.18, 0.82, 0.56, 0.45) if is_clickable_ally else Color(0, 0, 0, 0.65)
-		sb.shadow_size = 16 if is_clickable_ally else 12
 		sb.shadow_offset = Vector2(0, 6)
-		if is_clickable_ally:
-			_pulse_boxes.append({"sb": sb, "base": Color(0.24, 0.78, 0.58), "hi": Color(0.62, 1.0, 0.84)})
 		card.add_theme_stylebox_override("normal", sb)
 		card.add_theme_stylebox_override("disabled", sb)
 		var sbh := sb.duplicate() as StyleBoxFlat
@@ -521,10 +610,12 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, s
 			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(bl)
 
-		# Clear Visual Target Pill when an ally-targeted die (Shield/Heal/Cleanse/Empower/Copy) is active
+		# Clear Visual Target Pill matching exact target color language (Gold=Self, Emerald=Ally)
 		if is_clickable_ally and not sel_kind.is_empty():
-			var pill_txt: String = ("click -> " + sel_kind.replace("_", " ")) if is_valid_ally_target else ("click -> apply")
-			_add_target_pill(card, Vector2(442, 160), Vector2(186, 36), _tex(RogueliteCatalog.icon_res(sel_icon)), pill_txt, Color(0.10, 0.30, 0.22, 0.95), Color(0.46, 1.0, 0.74))
+			var pill_txt: String = ("click -> " + sel_kind.replace("_", " ")) if is_valid_ally_target else ("click -> self" if is_self_glow else "click -> all")
+			var p_bg := Color(0.28, 0.22, 0.08, 0.95) if is_self_glow else Color(0.10, 0.30, 0.22, 0.95)
+			var p_bd := Color(1.0, 0.88, 0.44) if is_self_glow else Color(0.46, 1.0, 0.74)
+			_add_target_pill(card, Vector2(442, 160), Vector2(186, 36), _tex(RogueliteCatalog.icon_res(sel_icon)), pill_txt, p_bg, p_bd)
 
 		var cap_i: int = i
 		var cap_mode: String = sel_target_mode
@@ -947,6 +1038,166 @@ func _add_target_pill(parent: Control, pos: Vector2, sz: Vector2, icon_tex: Text
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(lbl)
 	parent.add_child(pill)
+
+
+func _update_eclipse_bar(eclipse_val: int, next_bonus: int) -> void:
+	if _eclipse_pips.size() != 5 or _eclipse_lbl == null:
+		return
+	var active_idx: int = clampi(eclipse_val + 2, 0, 4)
+	var pip_labels := ["umbra", "dusk", "twilight", "dawn", "radiance"]
+	var active_cols := [
+		Color(0.76, 0.16, 0.28, 0.96),
+		Color(0.46, 0.22, 0.56, 0.94),
+		Color(0.86, 0.68, 0.22, 0.96),
+		Color(0.28, 0.68, 0.84, 0.94),
+		Color(0.38, 0.88, 0.96, 0.96),
+	]
+	for pi in range(5):
+		var pp := _eclipse_pips[pi]
+		var pl: Label = pp.get_meta("_lbl")
+		var is_act: bool = (pi == active_idx)
+		pl.text = pip_labels[pi]
+		var psb := StyleBoxFlat.new()
+		psb.bg_color = active_cols[pi] if is_act else Color(0.10, 0.09, 0.14, 0.85)
+		psb.border_color = Color(1.0, 0.95, 0.78) if is_act else Color(0.36, 0.30, 0.26, 0.70)
+		psb.set_border_width_all(2 if is_act else 1)
+		psb.set_corner_radius_all(5)
+		pp.add_theme_stylebox_override("panel", psb)
+		pl.add_theme_color_override("font_color", Color(0.06, 0.04, 0.06) if is_act else Color(0.68, 0.65, 0.60))
+
+	var bonus_tag: String = ("  |  next die +%d" % next_bonus) if next_bonus > 0 else ""
+	match eclipse_val:
+		-2:
+			_eclipse_lbl.text = "total umbra: all attacks +3" + bonus_tag
+			_eclipse_lbl.add_theme_color_override("font_color", Color(1.0, 0.44, 0.44))
+		-1:
+			_eclipse_lbl.text = "dusk: defend -> twilight +2" + bonus_tag
+			_eclipse_lbl.add_theme_color_override("font_color", Color(0.84, 0.66, 0.98))
+		0:
+			_eclipse_lbl.text = "twilight balance" + bonus_tag
+			_eclipse_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.46))
+		1:
+			_eclipse_lbl.text = "dawn: attack -> twilight +2" + bonus_tag
+			_eclipse_lbl.add_theme_color_override("font_color", Color(0.62, 0.90, 1.0))
+		2:
+			_eclipse_lbl.text = "total radiance: +2 shield & heal" + bonus_tag
+			_eclipse_lbl.add_theme_color_override("font_color", Color(0.46, 0.98, 0.96))
+
+
+func _play_fx_events(fx_list: Array) -> void:
+	for fx_raw in fx_list:
+		if typeof(fx_raw) != TYPE_DICTIONARY:
+			continue
+		var fx: Dictionary = fx_raw
+		var ftype: String = str(fx.get("type", ""))
+		if ftype == "callout":
+			_spawn_combat_callout(str(fx.get("text", "")), str(fx.get("color", "gold")))
+			continue
+		var side: String = str(fx.get("side", "hero"))
+		var idx: int = int(fx.get("idx", 0))
+		var arr: Array[Control] = _hero_cards if side == "hero" else _enemy_cards
+		if idx < 0 or idx >= arr.size() or not is_instance_valid(arr[idx]):
+			continue
+		var card := arr[idx]
+		if ftype == "lunge":
+			var dir: float = 28.0 if side == "hero" else -28.0
+			var orig_x: float = card.position.x
+			var tw := create_tween()
+			tw.tween_property(card, "position:x", orig_x + dir, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "position:x", orig_x, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		elif ftype == "hit":
+			var style: String = str(fx.get("style", "slash"))
+			var fcol := Color(1.0, 0.24, 0.22, 0.52)
+			match style:
+				"shock":   fcol = Color(0.36, 0.92, 1.0, 0.58)
+				"poison":  fcol = Color(0.32, 0.92, 0.42, 0.52)
+				"curse":   fcol = Color(0.68, 0.28, 0.98, 0.56)
+				"hollow":  fcol = Color(0.86, 0.16, 0.42, 0.58)
+				"execute": fcol = Color(1.0, 0.88, 0.82, 0.72)
+			_flash_card_overlay(card, fcol, 0.34)
+			var orig_x: float = card.position.x
+			var tw := create_tween()
+			tw.tween_property(card, "position:x", orig_x + 14.0, 0.045)
+			tw.tween_property(card, "position:x", orig_x - 11.0, 0.045)
+			tw.tween_property(card, "position:x", orig_x + 7.0, 0.045)
+			tw.tween_property(card, "position:x", orig_x - 4.0, 0.045)
+			tw.tween_property(card, "position:x", orig_x, 0.05)
+		elif ftype == "buff":
+			var bstyle: String = str(fx.get("style", "shield"))
+			var bval: int = int(fx.get("val", 0))
+			var bcol := Color(0.38, 0.86, 1.0, 0.45)
+			var btxt: String = "+%d shield" % bval
+			var tcol := Color(0.58, 0.90, 1.0)
+			match bstyle:
+				"heal":
+					bcol = Color(0.32, 0.96, 0.56, 0.45)
+					btxt = "+%d heal" % bval
+					tcol = Color(0.46, 1.0, 0.66)
+				"cleanse":
+					bcol = Color(1.0, 0.92, 0.54, 0.50)
+					btxt = "cleansed!"
+					tcol = Color(1.0, 0.94, 0.62)
+				"empower":
+					bcol = Color(1.0, 0.78, 0.24, 0.50)
+					btxt = "+%d power!" % bval
+					tcol = Color(1.0, 0.86, 0.38)
+				"copy":
+					bcol = Color(0.76, 0.50, 1.0, 0.50)
+					btxt = "mirrored!"
+					tcol = Color(0.86, 0.68, 1.0)
+				"revive":
+					bcol = Color(1.0, 0.90, 0.46, 0.62)
+					btxt = "revived!"
+					tcol = Color(1.0, 0.94, 0.58)
+			_flash_card_overlay(card, bcol, 0.42)
+			_spawn_hp_delta(card, Vector2(360, 108), btxt, tcol)
+
+
+func _flash_card_overlay(card: Control, col: Color, dur: float) -> void:
+	var ov := ColorRect.new()
+	ov.color = col
+	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ov.z_index = 15
+	card.add_child(ov)
+	var tw := create_tween()
+	tw.tween_property(ov, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(ov):
+			ov.queue_free()
+	)
+
+
+func _spawn_combat_callout(txt: String, col_key: String) -> void:
+	if _callout_box == null or txt.is_empty():
+		return
+	var col := Color(1.0, 0.88, 0.42)
+	match col_key:
+		"crimson": col = Color(1.0, 0.42, 0.42)
+		"cyan":    col = Color(0.48, 0.94, 1.0)
+		"emerald": col = Color(0.44, 1.0, 0.64)
+	var p := Panel.new()
+	p.custom_minimum_size = Vector2(512, 38)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.05, 0.09, 0.90)
+	sb.border_color = col
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	p.add_theme_stylebox_override("panel", sb)
+	var l := _make_lbl(txt, Vector2.ZERO, Vector2(512, 38), 21, col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	_callout_box.add_child(p)
+	var tw := create_tween()
+	tw.tween_interval(1.15)
+	tw.tween_property(p, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free()
+	)
 
 
 func _populate_statuses(row: HBoxContainer, statuses: Dictionary) -> void:

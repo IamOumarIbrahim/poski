@@ -589,40 +589,40 @@ static func get_forge_faces() -> Array:
 static func get_enemies() -> Dictionary:
 	return {
 		# Act 1 Skirmish & Elite
-		"en_synod_acolyte": {"id": "en_synod_acolyte", "name": "Synod Zealot",    "portrait_id": "pale_inquisitor", "act": 1, "tier": "normal", "hp": 14, "intents": [
-			{"kind": "attack", "value": 5, "label": "strike 5"},
-			{"kind": "shield", "value": 5, "label": "ward 5"},
-			{"kind": "shock",  "value": 4, "label": "censure 4"},
+		"en_synod_acolyte": {"id": "en_synod_acolyte", "name": "Synod Zealot",    "portrait_id": "pale_inquisitor", "act": 1, "tier": "normal", "hp": 20, "intents": [
+			{"kind": "attack", "value": 6, "label": "strike 6"},
+			{"kind": "shield", "value": 6, "label": "ward 6"},
+			{"kind": "shock",  "value": 5, "label": "censure 5"},
 		]},
-		"en_alley_cutthroat": {"id": "en_alley_cutthroat", "name": "Dusk Cutthroat", "portrait_id": "kora", "act": 1, "tier": "normal", "hp": 12, "intents": [
-			{"kind": "attack", "value": 6, "label": "shiv 6"},
-			{"kind": "poison", "value": 2, "label": "venom 2"},
-			{"kind": "attack", "value": 4, "label": "slash 4"},
+		"en_alley_cutthroat": {"id": "en_alley_cutthroat", "name": "Dusk Cutthroat", "portrait_id": "kora", "act": 1, "tier": "normal", "hp": 18, "intents": [
+			{"kind": "attack", "value": 7, "label": "shiv 7"},
+			{"kind": "poison", "value": 3, "label": "venom 3"},
+			{"kind": "attack", "value": 5, "label": "slash 5"},
 		]},
-		"en_plague_brewer": {"id": "en_plague_brewer", "name": "Plague Brewer",   "portrait_id": "alchemist_boss", "act": 1, "tier": "normal", "hp": 15, "intents": [
+		"en_plague_brewer": {"id": "en_plague_brewer", "name": "Plague Brewer",   "portrait_id": "alchemist_boss", "act": 1, "tier": "normal", "hp": 21, "intents": [
 			{"kind": "poison", "value": 3, "label": "blight 3"},
-			{"kind": "attack_all", "value": 3, "label": "fumes 3"},
-			{"kind": "heal_self", "value": 4, "label": "tonic 4"},
+			{"kind": "attack_all", "value": 4, "label": "fumes 4"},
+			{"kind": "heal_self", "value": 5, "label": "tonic 5"},
 		]},
-		"en_iron_deserter": {"id": "en_iron_deserter", "name": "Iron Deserter",   "portrait_id": "brynn", "act": 1, "tier": "normal", "hp": 18, "intents": [
-			{"kind": "attack", "value": 6, "label": "maul 6"},
-			{"kind": "shield", "value": 6, "label": "brace 6"},
-			{"kind": "attack", "value": 7, "label": "crush 7"},
+		"en_iron_deserter": {"id": "en_iron_deserter", "name": "Iron Deserter",   "portrait_id": "brynn", "act": 1, "tier": "normal", "hp": 24, "intents": [
+			{"kind": "attack", "value": 7, "label": "maul 7"},
+			{"kind": "shield", "value": 7, "label": "brace 7"},
+			{"kind": "attack", "value": 8, "label": "crush 8"},
 		]},
-		"en_night_stalker": {"id": "en_night_stalker", "name": "Mist Stalker",    "portrait_id": "sova", "act": 1, "tier": "normal", "hp": 13, "intents": [
-			{"kind": "attack", "value": 5, "label": "snipe 5"},
-			{"kind": "poison", "value": 2, "label": "thorn 2"},
-			{"kind": "attack", "value": 6, "label": "arrow 6"},
+		"en_night_stalker": {"id": "en_night_stalker", "name": "Mist Stalker",    "portrait_id": "sova", "act": 1, "tier": "normal", "hp": 19, "intents": [
+			{"kind": "attack", "value": 6, "label": "snipe 6"},
+			{"kind": "poison", "value": 3, "label": "thorn 3"},
+			{"kind": "attack", "value": 7, "label": "arrow 7"},
 		]},
-		"en_elite_duelist": {"id": "en_elite_duelist", "name": "Ash Duelist",     "portrait_id": "shadow_duelist", "act": 1, "tier": "elite", "hp": 26, "intents": [
-			{"kind": "attack", "value": 8, "label": "oathblade 8"},
-			{"kind": "attack_all", "value": 4, "label": "twin-ash 4"},
-			{"kind": "shield", "value": 7, "label": "smoke 7"},
+		"en_elite_duelist": {"id": "en_elite_duelist", "name": "Ash Duelist",     "portrait_id": "shadow_duelist", "act": 1, "tier": "elite", "hp": 34, "intents": [
+			{"kind": "attack", "value": 9, "label": "oathblade 9"},
+			{"kind": "attack_all", "value": 5, "label": "twin-ash 5"},
+			{"kind": "shield", "value": 8, "label": "smoke 8"},
 		]},
-		"en_elite_knight": {"id": "en_elite_knight", "name": "Hollow Knight",     "portrait_id": "stephan", "act": 1, "tier": "elite", "hp": 28, "intents": [
-			{"kind": "shield", "value": 8, "label": "bastion 8"},
-			{"kind": "attack", "value": 7, "label": "halberd 7"},
-			{"kind": "hollow", "value": 4, "label": "curse 4"},
+		"en_elite_knight": {"id": "en_elite_knight", "name": "Hollow Knight",     "portrait_id": "stephan", "act": 1, "tier": "elite", "hp": 36, "intents": [
+			{"kind": "shield", "value": 9, "label": "bastion 9"},
+			{"kind": "attack", "value": 8, "label": "halberd 8"},
+			{"kind": "hollow", "value": 5, "label": "curse 5"},
 		]},
 		# Act 2 Skirmish & Elite
 		"en_academy_mage": {"id": "en_academy_mage", "name": "Rogue Arcanist",    "portrait_id": "elder_arcanist", "act": 2, "tier": "normal", "hp": 20, "intents": [
@@ -677,13 +677,13 @@ static func get_enemies() -> Dictionary:
 			{"kind": "shield", "value": 10, "label": "mantle 10"},
 		]},
 		# 7 Act Bosses
-		"boss_voss": {"id": "boss_voss", "name": "Doctor Voss, Lightning Surgeon", "portrait_id": "alchemist_boss", "act": 1, "tier": "boss", "hp": 48, "intents": [
+		"boss_voss": {"id": "boss_voss", "name": "Doctor Voss, Lightning Surgeon", "portrait_id": "alchemist_boss", "act": 1, "tier": "boss", "hp": 60, "intents": [
 			{"kind": "shock",      "value": 8, "label": "voltaic surge 8"},
 			{"kind": "attack_all", "value": 5, "label": "coil storm 5"},
-			{"kind": "heal_self",  "value": 6, "label": "serum drip 6"},
+			{"kind": "heal_self",  "value": 7, "label": "serum drip 7"},
 			{"kind": "attack",     "value": 10,"label": "scalpel 10"},
 		]},
-		"boss_isolde": {"id": "boss_isolde", "name": "Sister Isolde, Pale Confessor", "portrait_id": "pale_inquisitor", "act": 1, "tier": "boss", "hp": 52, "intents": [
+		"boss_isolde": {"id": "boss_isolde", "name": "Sister Isolde, Pale Confessor", "portrait_id": "pale_inquisitor", "act": 1, "tier": "boss", "hp": 64, "intents": [
 			{"kind": "shield",     "value": 10,"label": "pale cordon 10"},
 			{"kind": "attack",     "value": 9, "label": "censure 9"},
 			{"kind": "hollow",     "value": 6, "label": "confess 6"},
