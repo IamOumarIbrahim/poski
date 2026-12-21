@@ -145,31 +145,42 @@ func _build_ui() -> void:
 	_sub_lbl.add_theme_color_override("font_color", Color(0.96, 0.91, 0.80))
 	add_child(_sub_lbl)
 
-	_btn_pause = Button.new()
-	_btn_pause.text = "pause"
-	_btn_pause.position = Vector2(1612, 24)
-	_btn_pause.size = Vector2(134, 48)
-	_btn_pause.tooltip_text = "space to pause or resume"
-	_btn_pause.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_btn_pause.add_theme_font_override("font", _font)
-	_btn_pause.add_theme_font_size_override("font_size", 24)
+	_btn_pause = _make_cutscene_btn("pause", Vector2(1612, 24), Vector2(134, 48), "space to pause or resume")
 	_btn_pause.pressed.connect(toggle_pause)
 	add_child(_btn_pause)
 
-	var btn_skip := Button.new()
-	btn_skip.text = "skip"
-	btn_skip.position = Vector2(1760, 24)
-	btn_skip.size = Vector2(130, 48)
-	btn_skip.tooltip_text = "esc to skip"
-	btn_skip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn_skip.add_theme_font_override("font", _font)
-	btn_skip.add_theme_font_size_override("font_size", 24)
+	var btn_skip := _make_cutscene_btn("skip", Vector2(1760, 24), Vector2(130, 48), "esc to skip")
 	btn_skip.pressed.connect(stop_and_finish)
 	add_child(btn_skip)
 
 	_voice_player = AudioStreamPlayer.new()
 	_voice_player.bus = &"Voice"
 	add_child(_voice_player)
+
+
+func _make_cutscene_btn(txt: String, pos: Vector2, sz: Vector2, tip: String) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.position = pos
+	b.size = sz
+	b.tooltip_text = tip
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_override("font", _font)
+	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
+	b.add_theme_color_override("font_hover_color", Color(0.98, 0.86, 0.46))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.07, 0.10, 0.86)
+	sb.border_color = Color(0.58, 0.47, 0.30, 0.90)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	b.add_theme_stylebox_override("normal", sb)
+	var sbh := sb.duplicate() as StyleBoxFlat
+	sbh.bg_color = Color(0.16, 0.13, 0.09, 0.94)
+	sbh.border_color = Color(0.98, 0.84, 0.44)
+	b.add_theme_stylebox_override("hover", sbh)
+	b.add_theme_stylebox_override("pressed", sbh)
+	return b
 
 
 func play_prologue() -> void:
