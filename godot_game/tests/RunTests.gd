@@ -87,6 +87,15 @@ func _run() -> void:
 	await process_frame
 	print("PASS [UI 1920x1080 Portrait-Combat Arena & Custom Ability Dice]")
 
+	# Verify TutorialOverlay ("How to Play" 4-page visual guide)
+	main.tutorial_overlay.open_tutorial(0)
+	main.show_screen("tutorial")
+	await process_frame
+	if not main.tutorial_overlay.visible or main.tutorial_overlay._pages.size() != 4:
+		push_error("FAIL [Tutorial]: TutorialOverlay did not open with 4 visual pages")
+		quit(1)
+		return
+
 	# Verify Gallery Overlay (4 Cutscenes + 14 Paintings + Daily Records) & Settings Fast Daily Toggle
 	main.gallery_overlay.open_gallery(gc.profile)
 	main.show_screen("gallery")

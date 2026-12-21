@@ -16,6 +16,7 @@ const RewardDraftOverlay := preload("res://scripts/RewardDraftOverlay.gd")
 const GalleryOverlay := preload("res://scripts/GalleryOverlay.gd")
 const SaveSlotsOverlay := preload("res://scripts/SaveSlotsOverlay.gd")
 const SettingsOverlay := preload("res://scripts/SettingsOverlay.gd")
+const TutorialOverlay := preload("res://scripts/TutorialOverlay.gd")
 const CutscenePlayerOverlay := preload("res://scripts/CutscenePlayerOverlay.gd")
 
 var font_alagard: Font
@@ -38,6 +39,7 @@ var reward_overlay: RewardDraftOverlay
 var gallery_overlay: GalleryOverlay
 var saves_overlay: SaveSlotsOverlay
 var settings_overlay: SettingsOverlay
+var tutorial_overlay: TutorialOverlay
 var cutscene_overlay: CutscenePlayerOverlay
 var _toast_box: VBoxContainer
 
@@ -164,6 +166,11 @@ func _ready() -> void:
 	settings_overlay.fast_daily_toggled.connect(func(on: bool) -> void: GameClient.set_fast_daily_mode(on))
 	add_child(settings_overlay)
 
+	tutorial_overlay = TutorialOverlay.new()
+	tutorial_overlay.setup(font_alagard, Callable(self, "_load_tex"))
+	tutorial_overlay.close_requested.connect(func() -> void: show_screen("title"))
+	add_child(tutorial_overlay)
+
 	cutscene_overlay = CutscenePlayerOverlay.new()
 	cutscene_overlay.setup(font_alagard, Callable(self, "_load_tex"))
 	cutscene_overlay.cutscene_finished.connect(func() -> void:
@@ -204,6 +211,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if kev.keycode == KEY_ESCAPE:
 			if settings_overlay.visible:
 				settings_overlay.visible = false
+			elif current_screen == "tutorial":
+				show_screen("title")
 			elif current_screen in ["title", "map", "combat"]:
 				settings_overlay.visible = true
 
@@ -221,9 +230,9 @@ func _build_title_screen() -> void:
 	screen_title.add_child(bg)
 
 	var title_box := VBoxContainer.new()
-	title_box.position = Vector2(740, 480)
-	title_box.size = Vector2(440, 430)
-	title_box.add_theme_constant_override("separation", 14)
+	title_box.position = Vector2(740, 444)
+	title_box.size = Vector2(440, 486)
+	title_box.add_theme_constant_override("separation", 12)
 	screen_title.add_child(title_box)
 
 	var b_new := _make_title_btn("new descent")
@@ -258,6 +267,14 @@ func _build_title_screen() -> void:
 		show_screen("gallery")
 	)
 	title_box.add_child(b_gal)
+
+	var b_tut := _make_title_btn("how to play")
+	b_tut.pressed.connect(func() -> void:
+		AudioManager.play_sfx("page", 0.05)
+		tutorial_overlay.open_tutorial(0)
+		show_screen("tutorial")
+	)
+	title_box.add_child(b_tut)
 
 	var b_set := _make_title_btn("settings")
 	b_set.pressed.connect(func() -> void:
@@ -334,6 +351,7 @@ func show_screen(sname: String) -> void:
 	map_overlay.visible = (sname == "map")
 	combat_view.visible = (sname == "combat")
 	gallery_overlay.visible = (sname == "gallery")
+	tutorial_overlay.visible = (sname == "tutorial")
 	if sname != "map" and sname != "combat":
 		reward_overlay.visible = false
 	if cutscene_overlay != null:
@@ -343,7 +361,7 @@ func show_screen(sname: String) -> void:
 			cutscene_overlay.visible = true
 	if sname == "title":
 		AudioManager.play_music("01_starting_screen", 1.2)
-	elif sname in ["squad", "saves", "gallery"]:
+	elif sname in ["squad", "saves", "gallery", "tutorial"]:
 		AudioManager.play_music("08_chill_menu", 1.4)
 
 
@@ -491,7 +509,7 @@ func _make_title_btn(txt: String) -> TextureButton:
 	b.texture_normal = _load_tex("res://assets/ui/buttons/btn_dark_lg_choice_420x68.png")
 	b.texture_hover = _load_tex("res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png")
 	b.texture_pressed = _load_tex("res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png")
-	b.custom_minimum_size = Vector2(440, 62)
+	b.custom_minimum_size = Vector2(440, 58)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var l := Label.new()
 	l.add_theme_font_override("font", font_alagard)
