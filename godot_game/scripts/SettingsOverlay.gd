@@ -65,7 +65,7 @@ func _build_ui() -> void:
 
 	var buses := [
 		{"bus": "Master", "label": "master volume",      "default": 45.0, "y": 118.0},
-		{"bus": "Music",  "label": "music volume",       "default": 30.0, "y": 212.0},
+		{"bus": "Music",  "label": "music volume",       "default": 1.0,  "y": 212.0},
 		{"bus": "Voice",  "label": "motifs & cutscenes", "default": 65.0, "y": 306.0},
 		{"bus": "SFX",    "label": "sound effects",      "default": 38.0, "y": 400.0},
 	]

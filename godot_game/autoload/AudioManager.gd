@@ -13,6 +13,11 @@ const MUSIC_PATHS := {
 	"05_mystery_tension":    "res://assets/audio/music/05_mystery_tension.ogg",
 	"06_boss_showdown":      "res://assets/audio/music/06_boss_showdown.mp3",
 	"07_tragedy_betrayal":   "res://assets/audio/music/07_tragedy_betrayal.mp3",
+	"08_chill_menu":         "res://assets/audio/music/08_chill_menu.ogg",
+}
+
+const MUSIC_TRACK_TRIM_DB := {
+	"08_chill_menu": -12.0,
 }
 
 const SFX_PATHS := {
@@ -76,7 +81,7 @@ func stop_all() -> void:
 
 func _ready() -> void:
 	set_bus_volume_pct("Master", 45.0)
-	set_bus_volume_pct("Music", 30.0)
+	set_bus_volume_pct("Music", 1.0)
 	set_bus_volume_pct("Voice", 65.0)
 	set_bus_volume_pct("SFX", 38.0)
 
@@ -241,13 +246,14 @@ func _crossfade_stream(track_key: String, stream: AudioStream, crossfade_sec: fl
 		_music_tween.kill()
 		_music_tween = null
 
+	var target_db: float = float(MUSIC_TRACK_TRIM_DB.get(track_key, 0.0))
 	incoming.stop()
 	incoming.stream = stream
-	incoming.volume_db = -36.0
+	incoming.volume_db = -42.0
 	incoming.play()
 
 	_music_tween = create_tween().set_parallel(true)
-	_music_tween.tween_property(incoming, "volume_db", 0.0, crossfade_sec)
+	_music_tween.tween_property(incoming, "volume_db", target_db, crossfade_sec)
 	if outgoing.playing:
 		_music_tween.tween_property(outgoing, "volume_db", -40.0, crossfade_sec)
 		_music_tween.chain().tween_callback(outgoing.stop)

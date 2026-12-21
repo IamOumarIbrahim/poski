@@ -20,7 +20,7 @@ const ROLES := [
 
 var _font: Font
 var _tex_loader: Callable
-var _selected: Array[String] = ["mc_default", "feathered_armor", "alchemist_boss"]
+var _selected: Array[String] = []
 var _inspected_id: String = "mc_default"
 var _role_filter: String = "all"
 var _ascension: int = 0
@@ -66,11 +66,8 @@ func open_picker(profile: Dictionary, daily_info: Dictionary, start_in_daily: bo
 	_ascension = mini(_ascension, _max_asc)
 	_daily_info = daily_info
 	_is_daily = start_in_daily
-	if _is_daily:
-		var sug: Array = daily_info.get("suggested_squad", [])
-		if sug.size() == 3:
-			_selected = [str(sug[0]), str(sug[1]), str(sug[2])]
-			_inspected_id = _selected[0]
+	_selected = []
+	_inspected_id = "mc_default"
 	_refresh_all()
 	visible = true
 
@@ -114,10 +111,6 @@ func _build_ui() -> void:
 	_mode_daily_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_is_daily = true
-		var sug: Array = _daily_info.get("suggested_squad", [])
-		if sug.size() == 3:
-			_selected = [str(sug[0]), str(sug[1]), str(sug[2])]
-			_inspected_id = _selected[0]
 		_refresh_all()
 	)
 	add_child(_mode_daily_btn)
@@ -251,18 +244,27 @@ func _build_ui() -> void:
 
 	_btn_asc_m = _make_icon_btn(_tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_minus.png"), Vector2(76, 16), Vector2(44, 44), "lower ascension")
 	_btn_asc_m.pressed.connect(func() -> void:
+		if _ascension <= 0:
+			_flash_asc_limit("already at minimum ascension (0).")
+			return
 		AudioManager.play_sfx("click", 0.05)
 		_ascension = maxi(0, _ascension - 1)
 		_refresh_ascension()
 	)
 	asc_panel.add_child(_btn_asc_m)
 
-	_asc_lbl = _make_lbl("asc 0", Vector2(128, 18), Vector2(138, 40), 28, Color(0.96, 0.82, 0.48))
+	_asc_lbl = _make_lbl("asc 0/0", Vector2(128, 18), Vector2(138, 40), 26, Color(0.96, 0.82, 0.48))
 	_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	asc_panel.add_child(_asc_lbl)
 
 	_btn_asc_p = _make_icon_btn(_tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_plus.png"), Vector2(274, 16), Vector2(44, 44), "raise ascension")
 	_btn_asc_p.pressed.connect(func() -> void:
+		if _ascension >= _max_asc:
+			if _max_asc < 20:
+				_flash_asc_limit("win a run on asc %d to unlock asc %d." % [_max_asc, _max_asc + 1])
+			else:
+				_flash_asc_limit("already at max ascension (20).")
+			return
 		AudioManager.play_sfx("click", 0.05)
 		_ascension = mini(_max_asc, _ascension + 1)
 		_refresh_ascension()
@@ -310,7 +312,7 @@ func _refresh_all() -> void:
 		_btn_go.disabled = not ready_3
 		_btn_go.modulate = Color.WHITE if ready_3 else Color(0.55, 0.55, 0.60, 0.65)
 		if _btn_go_lbl != null:
-			_btn_go_lbl.text = "descend" if ready_3 else ("pick %d more" % (3 - _selected.size()))
+			_btn_go_lbl.text = "descend" if ready_3 else ("pick 3 heroes" if _selected.is_empty() else ("pick %d more" % (3 - _selected.size())))
 
 
 func _refresh_role_btns() -> void:
@@ -368,8 +370,7 @@ func _refresh_roster() -> void:
 			AudioManager.play_character_motif(cap_id)
 			_inspected_id = cap_id
 			if _selected.has(cap_id):
-				if _selected.size() > 1:
-					_selected.erase(cap_id)
+				_selected.erase(cap_id)
 			else:
 				if _selected.size() >= 3:
 					_selected.remove_at(0)
@@ -392,23 +393,40 @@ func _refresh_squad() -> void:
 		if i < _selected.size():
 			var hid: String = _selected[i]
 			var h: Dictionary = heroes[hid]
+			slot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			slot.tooltip_text = "click to remove %s" % str(h["name"]).split(",")[0].to_lower()
+			var rm_btn := Button.new()
+			rm_btn.flat = true
+			rm_btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+			rm_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			var cap_rm_id: String = hid
+			rm_btn.pressed.connect(func() -> void:
+				AudioManager.play_sfx("click", 0.05)
+				_selected.erase(cap_rm_id)
+				_refresh_all()
+			)
+			slot.add_child(rm_btn)
 			var pt := TextureRect.new()
 			pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			pt.texture = _tex(RogueliteCatalog.portrait_res(hid, "calm"))
 			pt.position = Vector2(10, 12)
 			pt.size = Vector2(124, 94)
+			pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(pt)
 
 			var short_nm: String = str(h["name"]).split(",")[0].replace("Empress ", "").replace("Doctor ", "dr. ").replace("Sister ", "").replace("Master ", "")
 			var nm := _make_lbl(short_nm, Vector2(142, 16), Vector2(124, 28), 20, Color(0.96, 0.84, 0.48))
 			nm.clip_text = true
+			nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(nm)
 
 			var hp_l := _make_lbl("%d hp" % int(h["hp_max"]), Vector2(142, 48), Vector2(120, 26), 19, Color(0.96, 0.50, 0.48))
+			hp_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(hp_l)
 
 			var rl := _make_lbl(str(h["role"]), Vector2(142, 78), Vector2(120, 26), 17, Color(0.76, 0.84, 0.88))
+			rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(rl)
 
 			# Mini 6-face icon strip at bottom of squad card (6x36 + 5x7 = 251 centered in 274!)
@@ -417,6 +435,7 @@ func _refresh_squad() -> void:
 			strip.size = Vector2(250, 36)
 			strip.alignment = BoxContainer.ALIGNMENT_CENTER
 			strip.add_theme_constant_override("separation", 6)
+			strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(strip)
 			for f in h["faces"]:
 				var fi := TextureRect.new()
@@ -425,6 +444,7 @@ func _refresh_squad() -> void:
 				fi.custom_minimum_size = Vector2(34, 34)
 				fi.texture = _tex(RogueliteCatalog.icon_res(str(f["icon"])))
 				fi.tooltip_text = str(f["label"]).to_lower()
+				fi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				strip.add_child(fi)
 
 	# Duo Synergy Badges
@@ -502,15 +522,42 @@ func _refresh_ascension() -> void:
 		_asc_lbl.position = Vector2(74, 18)
 		_asc_lbl.size = Vector2(360, 40)
 		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
 		_asc_lbl.text = str(_daily_info.get("modifier", {}).get("name", "daily eclipse")).to_lower()
+		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
 		_asc_tip_lbl.text = str(_daily_info.get("modifier", {}).get("desc", "daily eclipse rules")).to_lower()
 	else:
 		_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"))
 		_asc_lbl.position = Vector2(128, 18)
 		_asc_lbl.size = Vector2(138, 40)
 		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_asc_lbl.text = "asc %d" % _ascension
+		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
+		_asc_lbl.text = "asc %d/%d" % [_ascension, _max_asc]
+		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
 		_asc_tip_lbl.text = str(RogueliteCatalog.ASCENSION_RULES[_ascension]).to_lower()
+		var can_m: bool = (_ascension > 0)
+		var can_p: bool = (_ascension < _max_asc)
+		_btn_asc_m.modulate = Color.WHITE if can_m else Color(0.50, 0.50, 0.55, 0.55)
+		_btn_asc_p.modulate = Color.WHITE if can_p else Color(0.50, 0.50, 0.55, 0.55)
+		_btn_asc_m.tooltip_text = "lower ascension" if can_m else "already at asc 0"
+		_btn_asc_p.tooltip_text = "raise ascension" if can_p else (("locked - win asc %d to unlock asc %d" % [_max_asc, _max_asc + 1]) if _max_asc < 20 else "max ascension reached")
+
+
+func _flash_asc_limit(reason: String) -> void:
+	AudioManager.play_sfx("nat1", 0.04)
+	_asc_lbl.add_theme_color_override("font_color", Color(0.98, 0.42, 0.40))
+	_asc_tip_lbl.add_theme_color_override("font_color", Color(0.98, 0.56, 0.48))
+	_asc_tip_lbl.text = reason.to_lower()
+	var base_x: float = 128.0
+	var tw := create_tween()
+	tw.tween_property(_asc_lbl, "position:x", base_x - 5.0, 0.04)
+	tw.tween_property(_asc_lbl, "position:x", base_x + 5.0, 0.04)
+	tw.tween_property(_asc_lbl, "position:x", base_x, 0.04)
+	tw.tween_interval(1.6)
+	tw.tween_callback(func() -> void:
+		if not _is_daily:
+			_refresh_ascension()
+	)
 
 
 func _make_lbl(txt: String, pos: Vector2, sz: Vector2, fsz: int, col: Color) -> Label:

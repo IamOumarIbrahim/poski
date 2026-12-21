@@ -31,9 +31,6 @@ var loading_fill_clip: Control
 var _loading_tween: Tween
 var _pending_loading_cb: Callable = Callable()
 
-var title_daily_lbl: Label
-var title_asc_lbl: Label
-
 var squad_overlay: SquadSelectOverlay
 var map_overlay: NodeMapOverlay
 var combat_view: CombatArenaView
@@ -177,9 +174,7 @@ func _ready() -> void:
 	GameClient.saves_loaded.connect(func(runs: Array) -> void: saves_overlay.populate_runs(runs))
 	GameClient.request_failed.connect(func(msg: String) -> void: _spawn_toast(msg, Color(0.98, 0.44, 0.42)))
 	GameClient.toast_feedback.connect(func(msg: String) -> void: _spawn_toast(msg, Color(0.96, 0.84, 0.44)))
-	GameClient.meta_updated.connect(func(_p: Dictionary) -> void: _refresh_title_meta())
 
-	_refresh_title_meta()
 	show_screen("title")
 	AudioManager.play_music("01_starting_screen", 1.2)
 
@@ -216,7 +211,7 @@ func _build_title_screen() -> void:
 	title_box.add_theme_constant_override("separation", 14)
 	screen_title.add_child(title_box)
 
-	var b_new := _make_title_btn("new descent", _load_tex(RogueliteCatalog.ui_icon_res("icon_play_emblem", "ui/controls/icons/icon_play.png")))
+	var b_new := _make_title_btn("new descent")
 	b_new.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		squad_overlay.open_picker(GameClient.profile, GameClient.get_daily_preview(), false)
@@ -224,7 +219,7 @@ func _build_title_screen() -> void:
 	)
 	title_box.add_child(b_new)
 
-	var b_daily := _make_title_btn("daily eclipse", _load_tex(RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png")))
+	var b_daily := _make_title_btn("daily eclipse")
 	b_daily.pressed.connect(func() -> void:
 		AudioManager.play_sfx("dice", 0.05)
 		squad_overlay.open_picker(GameClient.profile, GameClient.get_daily_preview(), true)
@@ -232,7 +227,7 @@ func _build_title_screen() -> void:
 	)
 	title_box.add_child(b_daily)
 
-	var b_load := _make_title_btn("saved runs", _load_tex("res://assets/ui/controls/icons/icon_journal.png"))
+	var b_load := _make_title_btn("saved runs")
 	b_load.pressed.connect(func() -> void:
 		AudioManager.play_sfx("page", 0.05)
 		GameClient.fetch_runs()
@@ -240,7 +235,7 @@ func _build_title_screen() -> void:
 	)
 	title_box.add_child(b_load)
 
-	var b_gal := _make_title_btn("gallery", _load_tex(RogueliteCatalog.ui_icon_res("icon_gallery", "ui/icons_extra/utility/icon_dialogue_log.png")))
+	var b_gal := _make_title_btn("gallery")
 	b_gal.pressed.connect(func() -> void:
 		AudioManager.play_sfx("page", 0.05)
 		GameClient.refresh_meta()
@@ -249,38 +244,16 @@ func _build_title_screen() -> void:
 	)
 	title_box.add_child(b_gal)
 
-	var b_set := _make_title_btn("settings", _load_tex(RogueliteCatalog.ui_icon_res("icon_settings_gear", "ui/controls/icons/icon_settings_normal.png")))
+	var b_set := _make_title_btn("settings")
 	b_set.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		settings_overlay.visible = true
 	)
 	title_box.add_child(b_set)
 
-	var b_quit := _make_title_btn("quit", _load_tex(RogueliteCatalog.ui_icon_res("icon_close_x", "ui/controls/icons/btn_close_x_normal.png")))
+	var b_quit := _make_title_btn("quit")
 	b_quit.pressed.connect(func() -> void: get_tree().quit())
 	title_box.add_child(b_quit)
-
-	# Compact Bottom-Right Daily Seed + Ascension Pill
-	var meta_p := Panel.new()
-	meta_p.position = Vector2(1380, 956)
-	meta_p.size = Vector2(496, 86)
-	screen_title.add_child(meta_p)
-
-	title_daily_lbl = Label.new()
-	title_daily_lbl.add_theme_font_override("font", font_alagard)
-	title_daily_lbl.add_theme_font_size_override("font_size", 21)
-	title_daily_lbl.add_theme_color_override("font_color", Color(0.98, 0.78, 0.42))
-	title_daily_lbl.position = Vector2(18, 12)
-	title_daily_lbl.size = Vector2(460, 28)
-	meta_p.add_child(title_daily_lbl)
-
-	title_asc_lbl = Label.new()
-	title_asc_lbl.add_theme_font_override("font", font_alagard)
-	title_asc_lbl.add_theme_font_size_override("font_size", 19)
-	title_asc_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.74))
-	title_asc_lbl.position = Vector2(18, 46)
-	title_asc_lbl.size = Vector2(460, 28)
-	meta_p.add_child(title_asc_lbl)
 
 
 func _build_loading_screen() -> void:
@@ -333,17 +306,6 @@ func _build_loading_screen() -> void:
 	loading_fill_clip.add_child(lfill)
 
 
-func _refresh_title_meta() -> void:
-	var dp: Dictionary = GameClient.get_daily_preview()
-	var mod_d: Dictionary = dp.get("modifier", {})
-	title_daily_lbl.text = "daily %s  -  %s" % [str(dp.get("date", "")), str(mod_d.get("name", "")).to_lower()]
-	title_asc_lbl.text = "asc %d/20  |  wins %d  |  best %d" % [
-		int(GameClient.profile.get("max_ascension_unlocked", 0)),
-		int(GameClient.profile.get("total_wins", 0)),
-		int(GameClient.profile.get("best_score", 0)),
-	]
-
-
 func show_screen(sname: String) -> void:
 	if sname != "loading" and _loading_tween != null:
 		_loading_tween.kill()
@@ -365,8 +327,9 @@ func show_screen(sname: String) -> void:
 		elif sname == "cutscene":
 			cutscene_overlay.visible = true
 	if sname == "title":
-		_refresh_title_meta()
 		AudioManager.play_music("01_starting_screen", 1.2)
+	elif sname in ["squad", "saves", "gallery"]:
+		AudioManager.play_music("08_chill_menu", 1.4)
 
 
 func _on_start_run_requested(hero_ids: Array, asc: int, is_daily: bool) -> void:
@@ -444,13 +407,15 @@ func _on_run_updated(state: Dictionary) -> void:
 		show_screen("map")
 		reward_overlay.visible = false
 		map_overlay.refresh(state)
-		AudioManager.play_music("03_tavern_camp", 1.2)
+		AudioManager.play_music("08_chill_menu", 1.4)
 	else:
 		# reward | forge | vault | tavern | curio | act_victory | victory | defeat
 		if current_screen != "combat" and current_screen != "map":
 			show_screen("map")
 		map_overlay.refresh(state)
 		reward_overlay.refresh(state)
+		if st == "tavern":
+			AudioManager.play_music("03_tavern_camp", 1.2)
 
 
 func _on_combat_events(events: Array) -> void:
@@ -496,7 +461,7 @@ func _spawn_toast(msg: String, col: Color) -> void:
 	)
 
 
-func _make_title_btn(txt: String, ico_tex: Texture2D) -> TextureButton:
+func _make_title_btn(txt: String) -> TextureButton:
 	var b := TextureButton.new()
 	b.ignore_texture_size = true
 	b.stretch_mode = TextureButton.STRETCH_SCALE
@@ -505,28 +470,16 @@ func _make_title_btn(txt: String, ico_tex: Texture2D) -> TextureButton:
 	b.texture_pressed = _load_tex("res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png")
 	b.custom_minimum_size = Vector2(440, 62)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var hb := HBoxContainer.new()
-	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 14)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(hb)
-	if ico_tex != null:
-		var ic := TextureRect.new()
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = ico_tex
-		ic.custom_minimum_size = Vector2(34, 34)
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hb.add_child(ic)
 	var l := Label.new()
 	l.add_theme_font_override("font", font_alagard)
 	l.add_theme_font_size_override("font_size", 28)
 	l.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
 	l.text = txt.to_lower()
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_child(l)
+	b.add_child(l)
 	b.mouse_entered.connect(func() -> void:
 		AudioManager.play_sfx("hover", 0.05)
 		l.add_theme_color_override("font_color", Color(0.16, 0.10, 0.04))
