@@ -6,7 +6,7 @@
 
 *Slice & Dice* × *Darkest Dungeon* × *Slay the Spire*
 
-[**Play Now**](#play-in-30-seconds) · [**Screenshots**](#in-action) · [**Read the Comic**](#read-the-comic--volume-1) · [**Hack & Mod**](#build-something-in-5-minutes) · [**Contribute**](CONTRIBUTING.md) · [**Suggest an Idea**](https://github.com/IamOumarIbrahim/poski/issues/new)
+[**Play Now**](#play-in-30-seconds) · [**Screenshots**](#in-action) · [**Read the Comics**](#read-the-comics--vol-1--vol-2) · [**Hack & Mod**](#build-something-in-5-minutes) · [**Contribute**](CONTRIBUTING.md) · [**Suggest an Idea**](https://github.com/IamOumarIbrahim/poski/issues/new)
 
 <br/>
 
@@ -43,25 +43,27 @@
 
 ---
 
-## Read the Comic — Volume 1
+## Read the Comics — Vol. 1 & Vol. 2
 
-**6 issues · 18 pages · all 25 heroes & 14 canon duo bonds.** Expand any issue below to read right here, or browse the [**Volume 1 Anthology Index**](docs/comics/vol1/README.md).
+**2 volumes · 11 issues · 33 pages** of noir ink graphic novels exploring all 25 heroes, 14 duo bonds, and Ashenspire's hidden past. Expand any issue below to read right here, or use the [**Master Anthology & Chronological Reading Order**](docs/comics/README.md).
 
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/comics/vol1/issue-01.md"><img src="docs/comics/vol1/issue-01/page_01.jpg" alt="POSKI #1 — The Pale Cordon" /></a>
-      <p align="center"><em>Issue #1 — The Pale Cordon</em></p>
+      <a href="docs/comics/vol1/issue-01.md"><img src="docs/comics/vol1/issue-01/page_01.jpg" alt="POSKI Vol. 1 #1 — The Pale Cordon" /></a>
+      <p align="center"><em>Vol. 1 #1 — The Pale Cordon</em></p>
     </td>
     <td width="50%">
-      <a href="docs/comics/vol1/issue-03.md"><img src="docs/comics/vol1/issue-03/page_01.jpg" alt="POSKI #3 — The Black Harvest" /></a>
-      <p align="center"><em>Issue #3 — The Black Harvest</em></p>
+      <a href="docs/comics/vol2/issue-01.md"><img src="docs/comics/vol2/issue-01/page_01.jpg" alt="POSKI Vol. 2 #1 — Silver Tray, Red Water" /></a>
+      <p align="center"><em>Vol. 2 #1 — Silver Tray, Red Water</em></p>
     </td>
   </tr>
 </table>
 
+### Volume 1 — *The Ashen Eclipse* *(Main Arc · 6 Issues)*
+
 <details>
-<summary><strong>Issue #1 — The Pale Cordon</strong> <em>(Prologue &amp; Act I · 3 pages)</em> — <a href="docs/comics/vol1/issue-01.md">open standalone</a></summary>
+<summary><strong>Vol. 1 #1 — The Pale Cordon</strong> <em>(Prologue &amp; Act I · 3 pages)</em> — <a href="docs/comics/vol1/issue-01.md">open standalone</a></summary>
 <br/>
 <p align="center">
   <img src="docs/comics/vol1/issue-01/page_01.jpg" width="760" alt="POSKI #1 Page 1" /><br/><br/>
@@ -71,7 +73,7 @@
 </details>
 
 <details>
-<summary><strong>Issue #2 — The Shattered Spire</strong> <em>(Act II · 3 pages)</em> — <a href="docs/comics/vol1/issue-02.md">open standalone</a></summary>
+<summary><strong>Vol. 1 #2 — The Shattered Spire</strong> <em>(Act II · 3 pages)</em> — <a href="docs/comics/vol1/issue-02.md">open standalone</a></summary>
 <br/>
 <p align="center">
   <img src="docs/comics/vol1/issue-02/page_01.jpg" width="760" alt="POSKI #2 Page 1" /><br/><br/>
@@ -81,7 +83,7 @@
 </details>
 
 <details>
-<summary><strong>Issue #3 — The Black Harvest</strong> <em>(Act III · 3 pages)</em> — <a href="docs/comics/vol1/issue-03.md">open standalone</a></summary>
+<summary><strong>Vol. 1 #3 — The Black Harvest</strong> <em>(Act III · 3 pages)</em> — <a href="docs/comics/vol1/issue-03.md">open standalone</a></summary>
 <br/>
 <p align="center">
   <img src="docs/comics/vol1/issue-03/page_01.jpg" width="760" alt="POSKI #3 Page 1" /><br/><br/>
@@ -91,7 +93,7 @@
 </details>
 
 <details>
-<summary><strong>Issue #4 — The Lie and the Bill</strong> <em>(Act IV, Part 1 · 3 pages)</em> — <a href="docs/comics/vol1/issue-04.md">open standalone</a></summary>
+<summary><strong>Vol. 1 #4 — The Lie and the Bill</strong> <em>(Act IV, Part 1 · 3 pages)</em> — <a href="docs/comics/vol1/issue-04.md">open standalone</a></summary>
 <br/>
 <p align="center">
   <img src="docs/comics/vol1/issue-04/page_01.jpg" width="760" alt="POSKI #4 Page 1" /><br/><br/>
@@ -101,7 +103,7 @@
 </details>
 
 <details>
-<summary><strong>Issue #5 — The Crimson Snap</strong> <em>(Act IV → Act V · 3 pages)</em> — <a href="docs/comics/vol1/issue-05.md">open standalone</a></summary>
+<summary><strong>Vol. 1 #5 — The Crimson Snap</strong> <em>(Act IV → Act V · 3 pages)</em> — <a href="docs/comics/vol1/issue-05.md">open standalone</a></summary>
 <br/>
 <p align="center">
   <img src="docs/comics/vol1/issue-05/page_01.jpg" width="760" alt="POSKI #5 Page 1" /><br/><br/>
@@ -111,12 +113,64 @@
 </details>
 
 <details>
-<summary><strong>Issue #6 — The Ashen Eclipse</strong> <em>(Act V Finale · 3 pages)</em> — <a href="docs/comics/vol1/issue-06.md">open standalone</a></summary>
+<summary><strong>Vol. 1 #6 — The Ashen Eclipse</strong> <em>(Act V Finale · 3 pages)</em> — <a href="docs/comics/vol1/issue-06.md">open standalone</a></summary>
 <br/>
 <p align="center">
   <img src="docs/comics/vol1/issue-06/page_01.jpg" width="760" alt="POSKI #6 Page 1" /><br/><br/>
   <img src="docs/comics/vol1/issue-06/page_02.jpg" width="760" alt="POSKI #6 Page 2" /><br/><br/>
   <img src="docs/comics/vol1/issue-06/page_03.jpg" width="760" alt="POSKI #6 Page 3" />
+</p>
+</details>
+
+### Volume 2 — *Origins &amp; Hidden Bonds* *(Prequels &amp; Cutaways · 5 Issues)*
+
+<details>
+<summary><strong>Vol. 2 #1 — Silver Tray, Red Water</strong> <em>(Before the Hollowing · 3 pages)</em> — <a href="docs/comics/vol2/issue-01.md">open standalone</a></summary>
+<br/>
+<p align="center">
+  <img src="docs/comics/vol2/issue-01/page_01.jpg" width="760" alt="POSKI Vol. 2 #1 Page 1" /><br/><br/>
+  <img src="docs/comics/vol2/issue-01/page_02.jpg" width="760" alt="POSKI Vol. 2 #1 Page 2" /><br/><br/>
+  <img src="docs/comics/vol2/issue-01/page_03.jpg" width="760" alt="POSKI Vol. 2 #1 Page 3" />
+</p>
+</details>
+
+<details>
+<summary><strong>Vol. 2 #2 — The House on the Bend</strong> <em>(Pre-Act I · 3 pages)</em> — <a href="docs/comics/vol2/issue-02.md">open standalone</a></summary>
+<br/>
+<p align="center">
+  <img src="docs/comics/vol2/issue-02/page_01.jpg" width="760" alt="POSKI Vol. 2 #2 Page 1" /><br/><br/>
+  <img src="docs/comics/vol2/issue-02/page_02.jpg" width="760" alt="POSKI Vol. 2 #2 Page 2" /><br/><br/>
+  <img src="docs/comics/vol2/issue-02/page_03.jpg" width="760" alt="POSKI Vol. 2 #2 Page 3" />
+</p>
+</details>
+
+<details>
+<summary><strong>Vol. 2 #3 — Double Slash Sevens</strong> <em>(Pre-Act I · 3 pages)</em> — <a href="docs/comics/vol2/issue-03.md">open standalone</a></summary>
+<br/>
+<p align="center">
+  <img src="docs/comics/vol2/issue-03/page_01.jpg" width="760" alt="POSKI Vol. 2 #3 Page 1" /><br/><br/>
+  <img src="docs/comics/vol2/issue-03/page_02.jpg" width="760" alt="POSKI Vol. 2 #3 Page 2" /><br/><br/>
+  <img src="docs/comics/vol2/issue-03/page_03.jpg" width="760" alt="POSKI Vol. 2 #3 Page 3" />
+</p>
+</details>
+
+<details>
+<summary><strong>Vol. 2 #4 — Cold Ash, Locked Doors</strong> <em>(Act I–II Nights · 3 pages)</em> — <a href="docs/comics/vol2/issue-04.md">open standalone</a></summary>
+<br/>
+<p align="center">
+  <img src="docs/comics/vol2/issue-04/page_01.jpg" width="760" alt="POSKI Vol. 2 #4 Page 1" /><br/><br/>
+  <img src="docs/comics/vol2/issue-04/page_02.jpg" width="760" alt="POSKI Vol. 2 #4 Page 2" /><br/><br/>
+  <img src="docs/comics/vol2/issue-04/page_03.jpg" width="760" alt="POSKI Vol. 2 #4 Page 3" />
+</p>
+</details>
+
+<details>
+<summary><strong>Vol. 2 #5 — Bad Timing &amp; Black Cats</strong> <em>(Pre-Act IV · 3 pages)</em> — <a href="docs/comics/vol2/issue-05.md">open standalone</a></summary>
+<br/>
+<p align="center">
+  <img src="docs/comics/vol2/issue-05/page_01.jpg" width="760" alt="POSKI Vol. 2 #5 Page 1" /><br/><br/>
+  <img src="docs/comics/vol2/issue-05/page_02.jpg" width="760" alt="POSKI Vol. 2 #5 Page 2" /><br/><br/>
+  <img src="docs/comics/vol2/issue-05/page_03.jpg" width="760" alt="POSKI Vol. 2 #5 Page 3" />
 </p>
 </details>
 
