@@ -212,10 +212,11 @@ func play_cutscene(cutscene_id: String) -> void:
 	_sub_lbl.modulate.a = 0.0
 	_show_frame(1)
 
+	AudioManager.stop_voices()
 	AudioManager.play_music("02_loading_screen", 1.0)
 	var nar_path: String = str(cfg.get("narration", ""))
 	var abs_wav: String = ProjectSettings.globalize_path(nar_path)
-	if FileAccess.file_exists(abs_wav):
+	if AudioManager.voices_enabled and FileAccess.file_exists(abs_wav):
 		var f := FileAccess.open(abs_wav, FileAccess.READ)
 		if f != null:
 			var wav := AudioManager.parse_wav_bytes(f.get_buffer(f.get_length()))
@@ -237,6 +238,11 @@ func toggle_pause() -> void:
 			_fade_tw.pause()
 		else:
 			_fade_tw.play()
+	if _sub_tw != null and _sub_tw.is_valid():
+		if _paused:
+			_sub_tw.pause()
+		else:
+			_sub_tw.play()
 	if _btn_pause != null:
 		_btn_pause.text = "resume" if _paused else "pause"
 
@@ -351,7 +357,7 @@ func _show_frame(frame_idx: int) -> void:
 	if _fade_tw != null:
 		_fade_tw.kill()
 	var frame_dur: float = _active_duration / float(FRAME_COUNT)
-	var fade_s: float = clampf(frame_dur * 0.50, 0.85, 1.15)
+	var fade_s: float = 0.35 if frame_idx == 1 else clampf(frame_dur * 0.50, 0.85, 1.15)
 	var drift_s: float = maxf(2.4, frame_dur * 1.35)
 	_fade_tw = create_tween().set_parallel(true)
 	_fade_tw.tween_property(incoming, "modulate:a", 1.0, fade_s).set_trans(Tween.TRANS_SINE)

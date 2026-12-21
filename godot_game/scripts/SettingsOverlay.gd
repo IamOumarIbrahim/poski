@@ -7,6 +7,7 @@ extends Control
 
 signal living_portraits_toggled(enabled: bool)
 signal fast_daily_toggled(enabled: bool)
+signal audio_settings_changed(cfg: Dictionary)
 signal close_requested()
 
 var _font: Font
@@ -18,8 +19,12 @@ var _living_btn: TextureButton
 var _living_knob: TextureRect
 var _voice_btn: TextureButton
 var _voice_knob: TextureRect
+var _quill_btn: TextureButton
+var _quill_knob: TextureRect
 var _fast_btn: TextureButton
 var _fast_knob: TextureRect
+var _sliders: Dictionary = {}
+var _syncing_ui: bool = false
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -123,32 +128,34 @@ func _build_ui() -> void:
 			AudioManager.stop_voices()
 		_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _voice_enabled else "toggle_track_off"))
 		_voice_knob.position.x = 56.0 if _voice_enabled else 8.0
+		audio_settings_changed.emit(AudioManager.get_audio_settings())
 	)
 	panel.add_child(_voice_btn)
 
 	_add_lbl(panel, "quill ticks", Vector2(70, 636), 26, Color(0.86, 0.82, 0.72))
-	var q_btn := TextureButton.new()
-	q_btn.ignore_texture_size = true
-	q_btn.stretch_mode = TextureButton.STRETCH_SCALE
-	q_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_on.png")
-	q_btn.position = Vector2(706, 630)
-	q_btn.size = Vector2(96, 48)
-	q_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var q_knob := TextureRect.new()
-	q_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	q_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	q_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
-	q_knob.position = Vector2(56, 8)
-	q_knob.size = Vector2(32, 32)
-	q_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	q_btn.add_child(q_knob)
-	q_btn.pressed.connect(func() -> void:
+	_quill_btn = TextureButton.new()
+	_quill_btn.ignore_texture_size = true
+	_quill_btn.stretch_mode = TextureButton.STRETCH_SCALE
+	_quill_btn.texture_normal = _tex("res://assets/ui/controls/toggles/toggle_track_on.png")
+	_quill_btn.position = Vector2(706, 630)
+	_quill_btn.size = Vector2(96, 48)
+	_quill_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_quill_knob = TextureRect.new()
+	_quill_knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_quill_knob.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_quill_knob.texture = _tex("res://assets/ui/controls/toggles/toggle_knob_normal.png")
+	_quill_knob.position = Vector2(56, 8)
+	_quill_knob.size = Vector2(32, 32)
+	_quill_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quill_btn.add_child(_quill_knob)
+	_quill_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		AudioManager.quill_ticks_enabled = not AudioManager.quill_ticks_enabled
-		q_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if AudioManager.quill_ticks_enabled else "toggle_track_off"))
-		q_knob.position.x = 56.0 if AudioManager.quill_ticks_enabled else 8.0
+		_quill_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if AudioManager.quill_ticks_enabled else "toggle_track_off"))
+		_quill_knob.position.x = 56.0 if AudioManager.quill_ticks_enabled else 8.0
+		audio_settings_changed.emit(AudioManager.get_audio_settings())
 	)
-	panel.add_child(q_btn)
+	panel.add_child(_quill_btn)
 
 	_add_lbl(panel, "fast daily mode", Vector2(70, 694), 26, Color(0.96, 0.84, 0.50))
 	_fast_btn = TextureButton.new()
@@ -249,9 +256,41 @@ func _add_gothic_slider(parent: Control, label_txt: String, bus_name: String, in
 	slider.value_changed.connect(func(v: float) -> void:
 		fill_clip.size.x = (21.0 + 378.0 * (v / 100.0)) if v > 0.0 else 0.0
 		val_lbl.text = "%d%%" % int(v)
-		AudioManager.set_bus_volume_pct(bus_name, v)
+		if not _syncing_ui:
+			AudioManager.set_bus_volume_pct(bus_name, v)
 	)
+	slider.drag_ended.connect(func(val_changed: bool) -> void:
+		if not _syncing_ui and val_changed:
+			audio_settings_changed.emit(AudioManager.get_audio_settings())
+			if bus_name == "Voice" and slider.value > 0.5 and AudioManager.voices_enabled:
+				AudioManager.play_narrator("eclipse_turns", true)
+			elif bus_name == "SFX" and slider.value > 0.5:
+				AudioManager.play_sfx("click", 0.04)
+	)
+	_sliders[bus_name] = {"slider": slider, "fill": fill_clip, "lbl": val_lbl}
 	parent.add_child(slider)
+
+
+func load_audio_settings(cfg: Dictionary) -> void:
+	AudioManager.apply_audio_settings(cfg)
+	_syncing_ui = true
+	for bus_name in _sliders.keys():
+		var pct: float = AudioManager.get_bus_volume_pct(str(bus_name))
+		var entry: Dictionary = _sliders[bus_name]
+		var sl: HSlider = entry["slider"]
+		var fc: Control = entry["fill"]
+		var lb: Label = entry["lbl"]
+		sl.value = pct
+		fc.size.x = (21.0 + 378.0 * (pct / 100.0)) if pct > 0.0 else 0.0
+		lb.text = "%d%%" % int(pct)
+	_voice_enabled = AudioManager.voices_enabled
+	if _voice_btn != null and _voice_knob != null:
+		_voice_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if _voice_enabled else "toggle_track_off"))
+		_voice_knob.position.x = 56.0 if _voice_enabled else 8.0
+	if _quill_btn != null and _quill_knob != null:
+		_quill_btn.texture_normal = _tex("res://assets/ui/controls/toggles/%s.png" % ("toggle_track_on" if AudioManager.quill_ticks_enabled else "toggle_track_off"))
+		_quill_knob.position.x = 56.0 if AudioManager.quill_ticks_enabled else 8.0
+	_syncing_ui = false
 
 
 func _add_lbl(parent: Node, t: String, pos: Vector2, sz: int, col: Color) -> Label:

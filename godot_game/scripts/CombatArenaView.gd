@@ -1076,7 +1076,7 @@ func _update_eclipse_bar(eclipse_val: int, next_bonus: int) -> void:
 		pp.add_theme_stylebox_override("panel", psb)
 		pl.add_theme_color_override("font_color", Color(0.06, 0.04, 0.06) if is_act else Color(0.68, 0.65, 0.60))
 
-	var bonus_tag: String = ("  |  next die +%d" % next_bonus) if next_bonus > 0 else ""
+	var bonus_tag: String = ("  |  next +%d" % next_bonus) if next_bonus > 0 else ""
 	var e_txt: String = "twilight balance" + bonus_tag
 	var e_col: Color = Color(0.98, 0.86, 0.46)
 	match eclipse_val:

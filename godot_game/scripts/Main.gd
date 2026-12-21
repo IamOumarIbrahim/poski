@@ -163,8 +163,10 @@ func _ready() -> void:
 	settings_overlay = SettingsOverlay.new()
 	settings_overlay.setup(font_alagard, Callable(self, "_load_tex"))
 	settings_overlay.set_fast_daily(bool(GameClient.profile.get("fast_daily_mode", false)))
+	settings_overlay.load_audio_settings(GameClient.profile.get("audio", {}))
 	settings_overlay.living_portraits_toggled.connect(func(on: bool) -> void: combat_view.set_living_portraits_enabled(on))
 	settings_overlay.fast_daily_toggled.connect(func(on: bool) -> void: GameClient.set_fast_daily_mode(on))
+	settings_overlay.audio_settings_changed.connect(func(cfg: Dictionary) -> void: GameClient.set_audio_settings(cfg))
 	add_child(settings_overlay)
 
 	tutorial_overlay = TutorialOverlay.new()
@@ -470,7 +472,7 @@ func _on_run_updated(state: Dictionary) -> void:
 					AudioManager.play_narrator("forge", true)
 				"tavern":
 					AudioManager.play_narrator("tavern", true)
-				"victory", "act_victory":
+				"reward", "victory", "act_victory":
 					AudioManager.play_narrator("victory", true)
 				"defeat":
 					AudioManager.play_narrator("defeat", true)
@@ -483,6 +485,7 @@ func _on_combat_events(events: Array) -> void:
 	var vocal_delay: float = 0.09
 	var spoke_narrator: bool = false
 	var spoke_hero: bool = false
+	var voiced_hurt_actor: String = ""
 	for ev_raw in events:
 		if typeof(ev_raw) != TYPE_DICTIONARY:
 			continue
@@ -500,8 +503,13 @@ func _on_combat_events(events: Array) -> void:
 		if not vline.is_empty() and not actor_id.is_empty() and not spoke_hero and not spoke_narrator:
 			AudioManager.play_hero_voice(actor_id, vline)
 			spoke_hero = true
+			if vline == "hurt":
+				voiced_hurt_actor = actor_id
 		var vocal: String = str(ev.get("vocal", ""))
 		if not vocal.is_empty() and not actor_id.is_empty():
+			# Skip redundant generic hurt groan when this exact hero just spoke their full voiced hurt line!
+			if vocal == "hurt" and actor_id == voiced_hurt_actor:
+				continue
 			AudioManager.play_vocal_reaction(actor_id, vocal, vocal_delay)
 			vocal_delay = minf(0.55, vocal_delay + 0.11)
 		elif bool(ev.get("motif", false)) and not actor_id.is_empty():

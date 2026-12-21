@@ -118,6 +118,11 @@ func set_fast_daily_mode(enabled: bool) -> void:
 	meta_updated.emit(profile)
 
 
+func set_audio_settings(audio_cfg: Dictionary) -> void:
+	profile = engine.store.set_audio_settings(audio_cfg)
+	meta_updated.emit(profile)
+
+
 func _handle(res: Dictionary) -> void:
 	if not bool(res.get("ok", false)):
 		request_failed.emit(str(res.get("error", "action failed")).to_lower())

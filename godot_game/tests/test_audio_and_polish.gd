@@ -263,5 +263,17 @@ static func run(audio_mgr: Node) -> String:
 		return "AudioManager missing dedicated _hero_voice_player or _narrator_player!"
 	if audio_mgr._hero_voice_player.bus != &"Voice" or audio_mgr._narrator_player.bus != &"Voice":
 		return "Voice players must route to Godot's adjustable Voice bus!"
+	if absf(audio_mgr._hero_voice_player.volume_db) > 0.01 or absf(audio_mgr._narrator_player.volume_db) > 0.01:
+		return "Voice players must both sit at 0.0 dB parity on the Voice bus!"
+
+	# 8b. Verify Voice volume slider & persistent audio settings round-trip cleanly!
+	var orig_audio: Dictionary = audio_mgr.get_audio_settings()
+	audio_mgr.apply_audio_settings({"Master": 50.0, "Music": 1.0, "Voice": 42.0, "SFX": 38.0, "voices_enabled": false, "quill_ticks_enabled": true})
+	if absf(audio_mgr.get_bus_volume_pct("Voice") - 42.0) > 0.1 or audio_mgr.voices_enabled:
+		return "Regression: apply_audio_settings failed to update Voice bus or voices_enabled!"
+	var v_bus_idx: int = AudioServer.get_bus_index("Voice")
+	if v_bus_idx >= 0 and absf(AudioServer.get_bus_volume_db(v_bus_idx) - linear_to_db(0.42)) > 0.15:
+		return "Regression: Voice bus AudioServer volume_db did not track slider percentage!"
+	audio_mgr.apply_audio_settings(orig_audio)
 
 	return ""

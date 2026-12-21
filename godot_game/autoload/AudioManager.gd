@@ -150,6 +150,7 @@ var _pending_sfx: Array[Dictionary] = []
 var motifs_enabled := true
 var voices_enabled := true
 var quill_ticks_enabled := true
+var _bus_pcts := {"Master": 45.0, "Music": 1.0, "Voice": 65.0, "SFX": 38.0}
 
 
 func _exit_tree() -> void:
@@ -208,10 +209,11 @@ func _ready() -> void:
 	_motif_player.volume_db = -3.0
 	add_child(_motif_player)
 
-	# All voiced hero lines (-15.0 LUFS) + narrator/cutscenes (-16.0 LUFS) route through the single "Voice" bus at matched loudness!
+	# All 166 voicelines (150 hero + 12 narrator + 4 cutscenes) are normalized to -16.0 dBFS active speech RMS,
+	# so every player runs at exact 0.0 dB on Godot's adjustable "Voice" bus!
 	_hero_voice_player = AudioStreamPlayer.new()
 	_hero_voice_player.bus = &"Voice"
-	_hero_voice_player.volume_db = -1.0
+	_hero_voice_player.volume_db = 0.0
 	add_child(_hero_voice_player)
 
 	_narrator_player = AudioStreamPlayer.new()
@@ -636,6 +638,7 @@ func set_bus_volume_pct(bus_name: String, pct: float) -> void:
 	if idx < 0:
 		return
 	var clamped := clampf(pct, 0.0, 100.0)
+	_bus_pcts[bus_name] = clamped
 	if bus_name == "Music" and _duck_tween != null:
 		_duck_tween.kill()
 		_duck_tween = null
@@ -651,22 +654,50 @@ func set_bus_volume_pct(bus_name: String, pct: float) -> void:
 			AudioServer.set_bus_volume_db(idx, db)
 
 
+func get_bus_volume_pct(bus_name: String) -> float:
+	return float(_bus_pcts.get(bus_name, 50.0))
+
+
+func get_audio_settings() -> Dictionary:
+	return {
+		"Master": get_bus_volume_pct("Master"),
+		"Music": get_bus_volume_pct("Music"),
+		"Voice": get_bus_volume_pct("Voice"),
+		"SFX": get_bus_volume_pct("SFX"),
+		"voices_enabled": voices_enabled,
+		"quill_ticks_enabled": quill_ticks_enabled,
+	}
+
+
+func apply_audio_settings(cfg: Dictionary) -> void:
+	if cfg == null or cfg.is_empty():
+		return
+	for b in ["Master", "Music", "Voice", "SFX"]:
+		if cfg.has(b):
+			set_bus_volume_pct(b, float(cfg[b]))
+	if cfg.has("voices_enabled"):
+		voices_enabled = bool(cfg["voices_enabled"])
+		motifs_enabled = voices_enabled
+	if cfg.has("quill_ticks_enabled"):
+		quill_ticks_enabled = bool(cfg["quill_ticks_enabled"])
+
+
 func set_reverb_zone(district_id: String) -> void:
 	if _voice_reverb == null:
 		return
 	match district_id:
 		"cathedral_quarter", "lake_of_sorrows":
-			_voice_reverb.room_size = 0.78
-			_voice_reverb.wet = 0.26
+			_voice_reverb.room_size = 0.42
+			_voice_reverb.wet = 0.11
 		"arcane_academy":
-			_voice_reverb.room_size = 0.60
-			_voice_reverb.wet = 0.20
+			_voice_reverb.room_size = 0.34
+			_voice_reverb.wet = 0.09
 		"dead_cornfield":
-			_voice_reverb.room_size = 0.45
-			_voice_reverb.wet = 0.14
+			_voice_reverb.room_size = 0.28
+			_voice_reverb.wet = 0.07
 		_:
-			_voice_reverb.room_size = 0.26
-			_voice_reverb.wet = 0.10
+			_voice_reverb.room_size = 0.24
+			_voice_reverb.wet = 0.05
 
 
 func duck_music(ducked: bool) -> void:

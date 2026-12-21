@@ -57,6 +57,7 @@ func load_profile() -> Dictionary:
 		"best_score": int(p.get("best_score", 0)),
 		"best_endless_act": int(p.get("best_endless_act", 0)),
 		"fast_daily_mode": bool(p.get("fast_daily_mode", false)),
+		"audio": p.get("audio", {}) if typeof(p.get("audio")) == TYPE_DICTIONARY else {},
 	}
 	return out
 
@@ -112,6 +113,13 @@ func mark_cutscene_seen(cutscene_id: String) -> Dictionary:
 func set_fast_daily_mode(enabled: bool) -> Dictionary:
 	var prof: Dictionary = load_profile()
 	prof["fast_daily_mode"] = enabled
+	save_profile(prof)
+	return prof
+
+
+func set_audio_settings(audio_cfg: Dictionary) -> Dictionary:
+	var prof: Dictionary = load_profile()
+	prof["audio"] = audio_cfg.duplicate(true)
 	save_profile(prof)
 	return prof
 
