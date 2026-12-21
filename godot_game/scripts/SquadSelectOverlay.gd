@@ -36,6 +36,7 @@ var _inspect_portrait: TextureRect
 var _inspect_name: Label
 var _inspect_hp: Label
 var _inspect_passive: Label
+var _inspect_duo_row: HBoxContainer
 var _inspect_faces_grid: GridContainer
 var _asc_lbl: Label
 var _asc_tip_lbl: Label
@@ -98,8 +99,8 @@ func _build_ui() -> void:
 	var title := _make_lbl("squad (25)", Vector2(120, 28), Vector2(360, 52), 42, Color(0.96, 0.80, 0.44))
 	add_child(title)
 
-	# Mode Toggle Pills (Standard vs Daily Eclipse)
-	_mode_std_btn = _make_pill_btn("standard", _tex("res://assets/ui/rpg_systems/map_factions/hud_xp_star.png"), Vector2(520, 28), Vector2(210, 54), "standard descent (ascension 0-20)")
+	# Mode Toggle Pills (Standard vs Daily Eclipse) — pixel-flush with left_panel right edge (x=956)
+	_mode_std_btn = _make_pill_btn("standard", _tex("res://assets/ui/rpg_systems/map_factions/hud_xp_star.png"), Vector2(522, 28), Vector2(210, 54), "standard descent (ascension 0-20)")
 	_mode_std_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		_is_daily = false
@@ -137,7 +138,7 @@ func _build_ui() -> void:
 		role_bar.add_child(rb)
 		_role_btns[rid] = rb
 
-	var btn_rand := _make_pill_btn("random 3", _tex(RogueliteCatalog.ui_icon_res("icon_random", "ui/controls/icons/icon_d20_die.png")), Vector2(742, 102), Vector2(214, 56), "roll 3 random heroes")
+	var btn_rand := _make_pill_btn("randomize", _tex(RogueliteCatalog.ui_icon_res("icon_random", "ui/controls/icons/icon_d20_die.png")), Vector2(746, 102), Vector2(210, 56), "roll 3 random heroes")
 	btn_rand.pressed.connect(func() -> void:
 		AudioManager.play_sfx("dice", 0.06)
 		var pool: Array = RogueliteCatalog.HERO_ORDER.duplicate()
@@ -212,12 +213,18 @@ func _build_ui() -> void:
 
 	_inspect_passive = Label.new()
 	_inspect_passive.add_theme_font_override("font", _font)
-	_inspect_passive.add_theme_font_size_override("font_size", 21)
-	_inspect_passive.add_theme_color_override("font_color", Color(0.84, 0.88, 0.80))
+	_inspect_passive.add_theme_font_size_override("font_size", 23)
+	_inspect_passive.add_theme_color_override("font_color", Color(0.86, 0.90, 0.82))
 	_inspect_passive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inspect_passive.position = Vector2(258, 72)
-	_inspect_passive.size = Vector2(614, 88)
+	_inspect_passive.position = Vector2(258, 62)
+	_inspect_passive.size = Vector2(614, 68)
 	insp_panel.add_child(_inspect_passive)
+
+	_inspect_duo_row = HBoxContainer.new()
+	_inspect_duo_row.position = Vector2(258, 134)
+	_inspect_duo_row.size = Vector2(614, 38)
+	_inspect_duo_row.add_theme_constant_override("separation", 8)
+	insp_panel.add_child(_inspect_duo_row)
 
 	# 6-Face Custom Ability Die Grid (3x2 big visual tiles: Icon + Value + Keyword Micro-Icon)
 	_inspect_faces_grid = GridContainer.new()
@@ -238,11 +245,11 @@ func _build_ui() -> void:
 	_asc_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_asc_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"))
-	_asc_ico.position = Vector2(18, 16)
+	_asc_ico.position = Vector2(68, 16)
 	_asc_ico.size = Vector2(44, 44)
 	asc_panel.add_child(_asc_ico)
 
-	_btn_asc_m = _make_icon_btn(_tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_minus.png"), Vector2(76, 16), Vector2(44, 44), "lower ascension")
+	_btn_asc_m = _make_icon_btn(_tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_minus.png"), Vector2(130, 16), Vector2(44, 44), "lower ascension")
 	_btn_asc_m.pressed.connect(func() -> void:
 		if _ascension <= 0:
 			_flash_asc_limit("already at minimum ascension (0).")
@@ -253,11 +260,11 @@ func _build_ui() -> void:
 	)
 	asc_panel.add_child(_btn_asc_m)
 
-	_asc_lbl = _make_lbl("asc 0/0", Vector2(128, 18), Vector2(138, 40), 26, Color(0.96, 0.82, 0.48))
+	_asc_lbl = _make_lbl("asc 0/0", Vector2(182, 18), Vector2(154, 40), 28, Color(0.96, 0.82, 0.48))
 	_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	asc_panel.add_child(_asc_lbl)
 
-	_btn_asc_p = _make_icon_btn(_tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_plus.png"), Vector2(274, 16), Vector2(44, 44), "raise ascension")
+	_btn_asc_p = _make_icon_btn(_tex("res://assets/ui/rpg_systems/classes_stats/btn_stat_plus.png"), Vector2(344, 16), Vector2(44, 44), "raise ascension")
 	_btn_asc_p.pressed.connect(func() -> void:
 		if _ascension >= _max_asc:
 			if _max_asc < 20:
@@ -273,12 +280,13 @@ func _build_ui() -> void:
 
 	_asc_tip_lbl = Label.new()
 	_asc_tip_lbl.add_theme_font_override("font", _font)
-	_asc_tip_lbl.add_theme_font_size_override("font_size", 18)
-	_asc_tip_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+	_asc_tip_lbl.add_theme_font_size_override("font_size", 21)
+	_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+	_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_asc_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_asc_tip_lbl.clip_text = true
-	_asc_tip_lbl.position = Vector2(18, 70)
-	_asc_tip_lbl.size = Vector2(428, 56)
+	_asc_tip_lbl.position = Vector2(20, 68)
+	_asc_tip_lbl.size = Vector2(424, 60)
 	asc_panel.add_child(_asc_tip_lbl)
 
 	_btn_go = _make_pill_btn("descend", _tex(RogueliteCatalog.ui_icon_res("icon_play_emblem", "ui/controls/icons/icon_play.png")), Vector2(1460, 900), Vector2(412, 138), "begin run with selected 3 heroes", 36)
@@ -325,25 +333,45 @@ func _refresh_roster() -> void:
 	for c in _roster_grid.get_children():
 		c.queue_free()
 	var heroes: Dictionary = RogueliteCatalog.get_heroes()
+	# Precompute unselected heroes that complete a Duo Synergy with the currently selected squad!
+	var duo_matches: Dictionary = {}
+	for sel_id in _selected:
+		for d in RogueliteCatalog.duos_for_hero(sel_id):
+			var pid: String = str(d["partner_id"])
+			if not _selected.has(pid):
+				duo_matches[pid] = d
+
 	for hid in RogueliteCatalog.HERO_ORDER:
 		var h: Dictionary = heroes[hid]
 		if _role_filter != "all" and str(h["role"]) != _role_filter:
 			continue
 		var is_sel: bool = _selected.has(hid)
+		var is_duo_match: bool = duo_matches.has(hid)
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(162, 152)
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		card.tooltip_text = "%s (%s) - hp %d" % [str(h["name"]).to_lower(), str(h["role"]), int(h["hp_max"])]
+		var tip_s: String = "%s (%s) - hp %d" % [str(h["name"]).to_lower(), str(h["role"]), int(h["hp_max"])]
+		if is_duo_match:
+			var dm: Dictionary = duo_matches[hid]
+			tip_s += "\nduo: %s - %s" % [str(dm["name"]).to_lower(), str(dm["desc"]).to_lower()]
+		card.tooltip_text = tip_s
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.16, 0.13, 0.08, 0.96) if is_sel else Color(0.08, 0.08, 0.11, 0.94)
-		sb.border_color = Color(0.96, 0.78, 0.36) if is_sel else Color(0.42, 0.36, 0.26)
-		sb.set_border_width_all(3 if is_sel else 2)
+		sb.bg_color = Color(0.16, 0.13, 0.08, 0.96) if is_sel else (Color(0.08, 0.18, 0.22, 0.98) if is_duo_match else Color(0.08, 0.08, 0.11, 0.94))
+		sb.border_color = Color(0.96, 0.78, 0.36) if is_sel else (Color(0.46, 0.96, 1.0) if is_duo_match else Color(0.42, 0.36, 0.26))
+		sb.set_border_width_all(4 if is_duo_match else (3 if is_sel else 2))
 		sb.set_corner_radius_all(6)
+		if is_duo_match:
+			sb.shadow_color = Color(0.32, 0.92, 1.0, 0.78)
+			sb.shadow_size = 14
 		card.add_theme_stylebox_override("normal", sb)
 		var sb_h := sb.duplicate() as StyleBoxFlat
-		sb_h.border_color = Color(1.0, 0.88, 0.52)
+		sb_h.border_color = Color(1.0, 0.90, 0.56)
 		card.add_theme_stylebox_override("hover", sb_h)
 		card.add_theme_stylebox_override("pressed", sb_h)
+		if is_duo_match:
+			var glow_tw := card.create_tween().set_loops()
+			glow_tw.tween_property(card, "modulate", Color(1.22, 1.24, 1.28, 1.0), 0.75).set_trans(Tween.TRANS_SINE)
+			glow_tw.tween_property(card, "modulate", Color(0.96, 1.02, 1.06, 1.0), 0.75).set_trans(Tween.TRANS_SINE)
 
 		var pt := TextureRect.new()
 		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -354,7 +382,17 @@ func _refresh_roster() -> void:
 		pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(pt)
 
-		var nm := _make_lbl(str(h["name"]).split(",")[0], Vector2(4, 118), Vector2(154, 28), 18, Color(0.98, 0.88, 0.56) if is_sel else Color(0.90, 0.86, 0.78))
+		if is_duo_match:
+			var dbadge := TextureRect.new()
+			dbadge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			dbadge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			dbadge.texture = _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png"))
+			dbadge.position = Vector2(124, 8)
+			dbadge.size = Vector2(30, 30)
+			dbadge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			card.add_child(dbadge)
+
+		var nm := _make_lbl(str(h["name"]).split(",")[0], Vector2(4, 116), Vector2(154, 30), 20, Color(0.98, 0.88, 0.56) if is_sel else (Color(0.68, 0.98, 1.0) if is_duo_match else Color(0.92, 0.88, 0.80)))
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.clip_text = true
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -416,16 +454,16 @@ func _refresh_squad() -> void:
 			slot.add_child(pt)
 
 			var short_nm: String = str(h["name"]).split(",")[0].replace("Empress ", "").replace("Doctor ", "dr. ").replace("Sister ", "").replace("Master ", "")
-			var nm := _make_lbl(short_nm, Vector2(142, 16), Vector2(124, 28), 20, Color(0.96, 0.84, 0.48))
+			var nm := _make_lbl(short_nm, Vector2(140, 12), Vector2(126, 30), 23, Color(0.96, 0.84, 0.48))
 			nm.clip_text = true
 			nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(nm)
 
-			var hp_l := _make_lbl("%d hp" % int(h["hp_max"]), Vector2(142, 48), Vector2(120, 26), 19, Color(0.96, 0.50, 0.48))
+			var hp_l := _make_lbl("%d hp" % int(h["hp_max"]), Vector2(140, 46), Vector2(122, 28), 21, Color(0.96, 0.50, 0.48))
 			hp_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(hp_l)
 
-			var rl := _make_lbl(str(h["role"]), Vector2(142, 78), Vector2(120, 26), 17, Color(0.76, 0.84, 0.88))
+			var rl := _make_lbl(str(h["role"]), Vector2(140, 78), Vector2(122, 28), 19, Color(0.76, 0.84, 0.88))
 			rl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(rl)
 
@@ -447,11 +485,33 @@ func _refresh_squad() -> void:
 				fi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				strip.add_child(fi)
 
-	# Duo Synergy Badges
+	# Duo Synergy Badges (or live partner hint for currently selected heroes!)
 	var duos: Array = RogueliteCatalog.active_duos_for_squad(_selected)
 	if duos.is_empty():
-		var hint := _make_lbl("pair allies for duo synergy", Vector2.ZERO, Vector2(400, 34), 19, Color(0.68, 0.66, 0.62))
-		_duo_row.add_child(hint)
+		var suggested: Array[String] = []
+		for sel_id in _selected:
+			for d in RogueliteCatalog.duos_for_hero(sel_id):
+				var pid: String = str(d["partner_id"])
+				if not _selected.has(pid) and heroes.has(pid):
+					var pnm: String = str(heroes[pid]["name"]).split(",")[0].to_lower()
+					suggested.append("%s (%s)" % [pnm, str(d["name"]).to_lower()])
+		if suggested.is_empty():
+			var hint := _make_lbl("pair allies for duo synergy", Vector2.ZERO, Vector2(560, 36), 22, Color(0.72, 0.70, 0.66))
+			hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_duo_row.add_child(hint)
+		else:
+			var di_h := TextureRect.new()
+			di_h.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			di_h.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			di_h.custom_minimum_size = Vector2(32, 32)
+			di_h.texture = _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png"))
+			_duo_row.add_child(di_h)
+			var hl := _make_lbl("pairs with: " + ", ".join(suggested), Vector2.ZERO, Vector2(780, 36), 22, Color(0.56, 0.90, 0.98))
+			hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			hl.clip_text = true
+			_duo_row.add_child(hl)
 	else:
 		for d in duos:
 			var hb := HBoxContainer.new()
@@ -463,7 +523,7 @@ func _refresh_squad() -> void:
 			di.custom_minimum_size = Vector2(34, 34)
 			di.texture = _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png"))
 			hb.add_child(di)
-			var dl := _make_lbl(str(d["name"]), Vector2.ZERO, Vector2(220, 34), 20, Color(0.98, 0.84, 0.42))
+			var dl := _make_lbl(str(d["name"]), Vector2.ZERO, Vector2(260, 36), 23, Color(0.98, 0.84, 0.42))
 			dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			hb.add_child(dl)
 			_duo_row.add_child(hb)
@@ -478,7 +538,26 @@ func _refresh_inspector() -> void:
 	_inspect_name.text = str(h["name"]).to_lower()
 	_inspect_hp.text = str(int(h["hp_max"]))
 	var pas: Dictionary = h["passive"]
-	_inspect_passive.text = "%s: %s" % [str(pas["name"]).to_lower(), str(pas["desc"]).to_lower()]
+	_inspect_passive.text = str(pas["desc"]).to_lower()
+
+	for c in _inspect_duo_row.get_children():
+		c.queue_free()
+	var h_duos: Array = RogueliteCatalog.duos_for_hero(str(h["id"]))
+	if not h_duos.is_empty():
+		var hd: Dictionary = h_duos[0]
+		var pid: String = str(hd["partner_id"])
+		var pnm: String = str(heroes.get(pid, {}).get("name", pid)).split(",")[0].to_lower()
+		var dic := TextureRect.new()
+		dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		dic.custom_minimum_size = Vector2(28, 28)
+		dic.texture = _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png"))
+		_inspect_duo_row.add_child(dic)
+		var dl := _make_lbl("duo w/ %s: %s" % [pnm, str(hd["name"]).to_lower()], Vector2.ZERO, Vector2(560, 34), 22, Color(0.56, 0.90, 0.98))
+		dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dl.tooltip_text = str(hd["desc"]).to_lower()
+		_inspect_duo_row.add_child(dl)
 
 	for f in h["faces"]:
 		var card := Panel.new()
@@ -509,7 +588,7 @@ func _refresh_inspector() -> void:
 			kw_ic.size = Vector2(36, 36)
 			kw_ic.tooltip_text = kw
 			card.add_child(kw_ic)
-		var sl := _make_lbl(fkind.replace("_", " "), Vector2(112, 84), Vector2(150, 44), 20, Color(0.84, 0.82, 0.76))
+		var sl := _make_lbl(fkind.replace("_", " "), Vector2(112, 82), Vector2(150, 48), 24, Color(0.88, 0.86, 0.80))
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(sl)
 
@@ -519,21 +598,25 @@ func _refresh_ascension() -> void:
 	_btn_asc_p.visible = not _is_daily
 	if _is_daily:
 		_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png"))
-		_asc_lbl.position = Vector2(74, 18)
-		_asc_lbl.size = Vector2(360, 40)
+		_asc_ico.position = Vector2(22, 16)
+		_asc_lbl.position = Vector2(78, 18)
+		_asc_lbl.size = Vector2(364, 40)
 		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
 		_asc_lbl.text = str(_daily_info.get("modifier", {}).get("name", "daily eclipse")).to_lower()
-		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+		_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
 		_asc_tip_lbl.text = str(_daily_info.get("modifier", {}).get("desc", "daily eclipse rules")).to_lower()
 	else:
 		_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"))
-		_asc_lbl.position = Vector2(128, 18)
-		_asc_lbl.size = Vector2(138, 40)
+		_asc_ico.position = Vector2(68, 16)
+		_asc_lbl.position = Vector2(182, 18)
+		_asc_lbl.size = Vector2(154, 40)
 		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
 		_asc_lbl.text = "asc %d/%d" % [_ascension, _max_asc]
-		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.84, 0.80, 0.72))
+		_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
 		_asc_tip_lbl.text = str(RogueliteCatalog.ASCENSION_RULES[_ascension]).to_lower()
 		var can_m: bool = (_ascension > 0)
 		var can_p: bool = (_ascension < _max_asc)
@@ -548,7 +631,7 @@ func _flash_asc_limit(reason: String) -> void:
 	_asc_lbl.add_theme_color_override("font_color", Color(0.98, 0.42, 0.40))
 	_asc_tip_lbl.add_theme_color_override("font_color", Color(0.98, 0.56, 0.48))
 	_asc_tip_lbl.text = reason.to_lower()
-	var base_x: float = 128.0
+	var base_x: float = 182.0
 	var tw := create_tween()
 	tw.tween_property(_asc_lbl, "position:x", base_x - 5.0, 0.04)
 	tw.tween_property(_asc_lbl, "position:x", base_x + 5.0, 0.04)

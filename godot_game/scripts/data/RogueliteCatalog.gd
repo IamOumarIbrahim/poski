@@ -806,6 +806,20 @@ static func active_duos_for_squad(hero_ids: Array) -> Array:
 			out.append(d)
 	return out
 
+static func duos_for_hero(hero_id: String) -> Array:
+	var out: Array = []
+	for d in DUO_SYNERGIES:
+		var pair: Array = d["pair"]
+		if pair[0] == hero_id:
+			var item: Dictionary = d.duplicate()
+			item["partner_id"] = str(pair[1])
+			out.append(item)
+		elif pair[1] == hero_id:
+			var item: Dictionary = d.duplicate()
+			item["partner_id"] = str(pair[0])
+			out.append(item)
+	return out
+
 static func daily_seed_for_date(date_str: String) -> int:
 	var h: int = 2166136261
 	for i in range(date_str.length()):

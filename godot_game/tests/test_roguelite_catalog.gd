@@ -30,6 +30,14 @@ static func run() -> String:
 
 	if RogueliteCatalog.DUO_SYNERGIES.size() != 8:
 		return "Expected 8 Duo Synergies, got %d" % RogueliteCatalog.DUO_SYNERGIES.size()
+	for d in RogueliteCatalog.DUO_SYNERGIES:
+		var pair: Array = d["pair"]
+		if not heroes.has(pair[0]) or not heroes.has(pair[1]):
+			return "Duo %s references unknown hero ID: %s" % [str(d["id"]), str(pair)]
+		var d0 := RogueliteCatalog.duos_for_hero(str(pair[0]))
+		var d1 := RogueliteCatalog.duos_for_hero(str(pair[1]))
+		if d0.is_empty() or str(d0[0]["partner_id"]) != str(pair[1]) or d1.is_empty() or str(d1[0]["partner_id"]) != str(pair[0]):
+			return "Duo %s failed bidirectional duos_for_hero() lookup" % str(d["id"])
 	if RogueliteCatalog.RELICS.size() != 24:
 		return "Expected 24 Relics, got %d" % RogueliteCatalog.RELICS.size()
 	for rid in RogueliteCatalog.RELICS.keys():
