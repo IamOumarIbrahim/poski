@@ -511,6 +511,16 @@ func _make_title_btn(txt: String) -> TextureButton:
 	b.texture_pressed = _load_tex("res://assets/ui/buttons/btn_light_gold_lg_choice_420x68.png")
 	b.custom_minimum_size = Vector2(440, 58)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var sh := ColorRect.new()
+	sh.color = Color(0.0, 0.0, 0.0, 0.58)
+	sh.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sh.offset_left = 6
+	sh.offset_top = 7
+	sh.offset_right = 6
+	sh.offset_bottom = 7
+	sh.show_behind_parent = true
+	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(sh)
 	var l := Label.new()
 	l.add_theme_font_override("font", font_alagard)
 	l.add_theme_font_size_override("font_size", 28)
