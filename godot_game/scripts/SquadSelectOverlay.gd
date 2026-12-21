@@ -494,20 +494,16 @@ func _refresh_squad() -> void:
 				var pid: String = str(d["partner_id"])
 				if not _selected.has(pid) and heroes.has(pid):
 					var pnm: String = str(heroes[pid]["name"]).split(",")[0].to_lower()
-					suggested.append("%s (%s)" % [pnm, str(d["name"]).to_lower()])
-		if suggested.is_empty():
-			var hint := _make_lbl("pair allies for duo synergy", Vector2.ZERO, Vector2(560, 36), 22, Color(0.72, 0.70, 0.66))
-			hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			_duo_row.add_child(hint)
-		else:
+					if not suggested.has(pnm):
+						suggested.append(pnm)
+		if not suggested.is_empty():
 			var di_h := TextureRect.new()
 			di_h.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			di_h.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			di_h.custom_minimum_size = Vector2(32, 32)
 			di_h.texture = _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png"))
 			_duo_row.add_child(di_h)
-			var hl := _make_lbl("pairs with: " + ", ".join(suggested), Vector2.ZERO, Vector2(780, 36), 22, Color(0.56, 0.90, 0.98))
+			var hl := _make_lbl(", ".join(suggested), Vector2.ZERO, Vector2(780, 36), 22, Color(0.56, 0.90, 0.98))
 			hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			hl.clip_text = true
@@ -553,10 +549,10 @@ func _refresh_inspector() -> void:
 		dic.custom_minimum_size = Vector2(28, 28)
 		dic.texture = _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png"))
 		_inspect_duo_row.add_child(dic)
-		var dl := _make_lbl("duo w/ %s: %s" % [pnm, str(hd["name"]).to_lower()], Vector2.ZERO, Vector2(560, 34), 22, Color(0.56, 0.90, 0.98))
+		var dl := _make_lbl("+ %s" % pnm, Vector2.ZERO, Vector2(560, 34), 22, Color(0.56, 0.90, 0.98))
 		dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		dl.tooltip_text = str(hd["desc"]).to_lower()
+		dl.tooltip_text = "%s: %s" % [str(hd["name"]).to_lower(), str(hd["desc"]).to_lower()]
 		_inspect_duo_row.add_child(dl)
 
 	for f in h["faces"]:
