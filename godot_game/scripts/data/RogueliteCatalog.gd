@@ -511,6 +511,11 @@ const DUO_SYNERGIES := [
 	{"id": "duo_shattered_spire","pair": ["emerald_sorceress", "elder_arcanist"],"name": "Shattered Spire", "desc": "Casting an Arcanist die grants +1 Empower to the next die this turn."},
 	{"id": "duo_ashen_eclipse",  "pair": ["eclipse_light", "eclipse_shadow"],  "name": "Ashen Eclipse",     "desc": "Start every fight with +1 extra Reroll and Ember Ward on all heroes."},
 	{"id": "duo_iron_wall",      "pair": ["stephan", "brigette"],              "name": "Iron Wall",         "desc": "Carry over 50% of unused Shield into the next turn."},
+	{"id": "duo_night_watch",    "pair": ["sova", "vex"],                      "name": "Night Watch",       "desc": "First Cleave or Ranged Strike each turn deals +2 bonus damage."},
+	{"id": "duo_crimson_veil",   "pair": ["empress", "rouge"],                 "name": "Crimson Veil",      "desc": "Vampiric Strikes and Curse Flips grant +1 Empower to the caster."},
+	{"id": "duo_alley_brawlers", "pair": ["brynn", "kora"],                    "name": "Alley Brawlers",    "desc": "First Shield or Steal Shield each turn deals 3 damage to the lowest-HP enemy."},
+	{"id": "duo_abyssal_bloom",  "pair": ["eye_tyrant", "spore_empress"],      "name": "Abyssal Bloom",     "desc": "Applying Poison or Shock heals the lowest-HP ally +2 HP."},
+	{"id": "duo_fey_lantern",    "pair": ["lumi", "mc_default"],               "name": "Fey Lantern",       "desc": "Healing an ally also grants +2 Shield to that ally."},
 ]
 
 ## 24 Gothic Relics using existing verified Hi-Bit icons

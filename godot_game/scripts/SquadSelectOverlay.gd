@@ -547,19 +547,24 @@ func _refresh_inspector() -> void:
 		c.queue_free()
 	var h_duos: Array = RogueliteCatalog.duos_for_hero(str(h["id"]))
 	if not h_duos.is_empty():
-		var hd: Dictionary = h_duos[0]
-		var pid: String = str(hd["partner_id"])
-		var pnm: String = str(heroes.get(pid, {}).get("name", pid)).split(",")[0].to_lower()
+		var pnames: Array[String] = []
+		var tips: Array[String] = []
+		for hd in h_duos:
+			var pid: String = str(hd["partner_id"])
+			var pnm: String = str(heroes.get(pid, {}).get("name", pid)).split(",")[0].to_lower()
+			if not pnames.has(pnm):
+				pnames.append(pnm)
+			tips.append("%s (%s): %s" % [pnm, str(hd["name"]).to_lower(), str(hd["desc"]).to_lower()])
 		var dic := TextureRect.new()
 		dic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		dic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		dic.custom_minimum_size = Vector2(28, 28)
 		dic.texture = _tex(RogueliteCatalog.ui_icon_res("icon_duo_synergy", "ui/icons_extra/status_stats/status_inspired.png"))
 		_inspect_duo_row.add_child(dic)
-		var dl := _make_lbl("+ %s" % pnm, Vector2.ZERO, Vector2(560, 34), 22, Color(0.56, 0.90, 0.98))
+		var dl := _make_lbl("+ " + ", ".join(pnames), Vector2.ZERO, Vector2(560, 34), 22, Color(0.56, 0.90, 0.98))
 		dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		dl.tooltip_text = "%s: %s" % [str(hd["name"]).to_lower(), str(hd["desc"]).to_lower()]
+		dl.tooltip_text = "\n".join(tips)
 		_inspect_duo_row.add_child(dl)
 
 	for f in h["faces"]:

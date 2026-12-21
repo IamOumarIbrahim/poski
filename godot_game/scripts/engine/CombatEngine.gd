@@ -501,11 +501,16 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
 			dmg += 2
+		if _has_duo(combat, "duo_night_watch") and kw == "ranged" and not bool(combat["counters"].get("night_watch_used", false)):
+			dmg += 2
+			combat["counters"]["night_watch_used"] = true
 		var pierce: bool = (kw == "ranged" or str(h["id"]) == "sova")
 		var dealt: int = _damage_enemy(combat, en, dmg, pierce)
 		if kw == "vampiric" and dealt > 0:
 			var vheal: int = dealt + (1 if str(h["id"]) == "empress" else 0)
 			_heal_hero(combat, h, vheal)
+			if _has_duo(combat, "duo_crimson_veil"):
+				h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 		if kw == "pain":
 			h["hp"] = maxi(1, int(h["hp"]) - 2)
 		if _has_duo(combat, "duo_ember_crow") and int(combat["counters"]["strikes_turn"]) == 1:
@@ -516,9 +521,13 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 
 	elif kind == "cleave":
 		var any_kill := false
+		var nw_bonus: int = 0
+		if _has_duo(combat, "duo_night_watch") and not bool(combat["counters"].get("night_watch_used", false)):
+			nw_bonus = 2
+			combat["counters"]["night_watch_used"] = true
 		for en in enemies:
 			if bool(en["alive"]):
-				var dmg: int = val + (2 if (_has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0) else 0)
+				var dmg: int = val + nw_bonus + (2 if (_has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0) else 0)
 				_damage_enemy(combat, en, dmg, false)
 				if not bool(en["alive"]):
 					any_kill = true
@@ -535,12 +544,14 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	elif kind == "shield":
 		var ally: Dictionary = heroes[target_idx] if expected_t == "ally" else h
 		ally["shield"] = int(ally["shield"]) + val
+		_trigger_alley_brawlers(combat)
 		_set_hero_expr(combat, h, "smile", "defend", "", "click")
 
 	elif kind == "shield_all":
 		for ally in heroes:
 			if bool(ally["alive"]):
 				ally["shield"] = int(ally["shield"]) + val
+		_trigger_alley_brawlers(combat)
 		_set_hero_expr(combat, h, "smile", "defend", "", "click")
 
 	elif kind == "heal":
@@ -556,24 +567,36 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 
 	elif kind == "poison":
 		var targets: Array = enemies if expected_t == "all_enemies" else [enemies[target_idx]]
+		var landed := false
 		for en in targets:
 			if bool(en["alive"]):
 				if _apply_enemy_debuff(combat, en, "poison", val):
+					landed = true
 					en["expression"] = "disgust"
 					if str(h["id"]) == "emerald_sorceress":
 						_damage_enemy(combat, en, 1, true)
+		if landed and _has_duo(combat, "duo_abyssal_bloom"):
+			var low_a: Dictionary = _lowest_hp_hero(combat)
+			if not low_a.is_empty():
+				_heal_hero(combat, low_a, 2, h)
 		_set_hero_expr(combat, h, "smile", "attack", "", "potion")
 
 	elif kind == "shock":
 		var targets: Array = enemies if kw == "cleave" else [enemies[target_idx]]
+		var landed := false
 		for en in targets:
 			if bool(en["alive"]):
 				_damage_enemy(combat, en, val, false)
 				if bool(en["alive"]):
 					if _apply_enemy_debuff(combat, en, "shock", 1):
+						landed = true
 						en["expression"] = "discomfort"
 		if _has_duo(combat, "duo_heresy_scalpel"):
 			h["shield"] = int(h["shield"]) + 2
+		if landed and _has_duo(combat, "duo_abyssal_bloom"):
+			var low_a: Dictionary = _lowest_hp_hero(combat)
+			if not low_a.is_empty():
+				_heal_hero(combat, low_a, 2, h)
 		_set_hero_expr(combat, h, "aggression", "attack", "", "dice")
 
 	elif kind == "empower":
@@ -621,6 +644,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		en["shield"] = int(en["shield"]) - stolen
 		h["shield"] = int(h["shield"]) + stolen + 2
 		_damage_enemy(combat, en, maxi(1, val - stolen), false)
+		_trigger_alley_brawlers(combat)
 		_set_hero_expr(combat, h, "laughter", "attack", "", "coin")
 
 	elif kind == "curse_flip":
@@ -632,6 +656,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 				en["intent"]["value"] = maxi(1, int(en["intent"]["value"]) - 2)
 			if str(h["id"]) == "rouge":
 				_apply_enemy_debuff(combat, en, "poison", 2)
+		if _has_duo(combat, "duo_crimson_veil"):
+			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 		if str(h["id"]) == "eye_tyrant":
 			for e2 in enemies:
 				if bool(e2["alive"]):
@@ -702,8 +728,24 @@ static func _heal_hero(combat: Dictionary, ally: Dictionary, amount: int, caster
 		ally["statuses"]["poison"] = 0
 		ally["statuses"]["shock"] = 0
 		ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
+	if _has_duo(combat, "duo_fey_lantern"):
+		ally["shield"] = int(ally["shield"]) + 2
 	if not caster.is_empty() and str(caster.get("id", "")) == "eclipse_light":
 		ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
+
+
+static func _trigger_alley_brawlers(combat: Dictionary) -> void:
+	if not _has_duo(combat, "duo_alley_brawlers") or bool(combat["counters"].get("brawlers_used", false)):
+		return
+	combat["counters"]["brawlers_used"] = true
+	var best: Dictionary = {}
+	var best_hp: int = 99999
+	for en in combat["enemies"]:
+		if bool(en["alive"]) and int(en["hp"]) < best_hp:
+			best_hp = int(en["hp"])
+			best = en
+	if not best.is_empty():
+		_damage_enemy(combat, best, 3, false)
 
 
 static func _lowest_hp_hero(combat: Dictionary) -> Dictionary:
@@ -854,6 +896,8 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	combat["counters"]["strikes_turn"] = 0
 	combat["counters"]["rerolls_turn"] = 0
 	combat["counters"]["next_die_bonus"] = 0
+	combat["counters"]["night_watch_used"] = false
+	combat["counters"]["brawlers_used"] = false
 	combat["rerolls_left"] = int(combat["rerolls_max"])
 
 	var keep_half_shield: bool = _has_duo(combat, "duo_iron_wall")
