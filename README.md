@@ -7,7 +7,7 @@
 *Slice & Dice* × *Darkest Dungeon* × *Slay the Spire* — built **100% standalone in native Godot 4.8 (GDScript)**.
 
 [![Engine](https://img.shields.io/badge/Godot-4.8%20(Pure%20GDScript)-478CBF?logo=godotengine&logoColor=white)](#architecture)
-[![Tests](https://img.shields.io/badge/V--Model%20Tests-9%2F9%20Passing-2ea44f)](#running-the-test-suite)
+[![Tests](https://img.shields.io/badge/V--Model%20Tests-9%2F9%20Passing-2ea44f)](CONTRIBUTING.md)
 [![License](https://img.shields.io/badge/Code%20License-MIT-d4af37)](LICENSE)
 [![Contributions](https://img.shields.io/badge/PRs-Welcome-8b5cf6)](CONTRIBUTING.md)
 
@@ -82,27 +82,6 @@ cd poski
 ### Open in the Godot Editor
 ```bash
 ./play.sh --editor
-```
-
-### Running the Test Suite
-POSKI ships with a complete **headless V-Model verification suite** (engine unit tests, exploit regressions, full 3-Act + Endless simulation, and live `Main.tscn` UI integration):
-
-```bash
-godot --headless --path godot_game --script res://tests/RunTests.gd
-```
-
-Expected output:
-```text
-PASS [RogueliteCatalog (25 Heroes, 48 BGs, 32 UI Icons)]
-PASS [CombatEngine (Dice, Reroll, Anti-Scum Undo, Lethal)]
-PASS [RunMapEngine (3x7 DAG, Daily Determinism, Endless)]
-PASS [MetaStore (Run CRUD, Ascension 0-20, Daily Records)]
-PASS [RogueliteEngine (Full 3-Act Victory + Endless Act 4)]
-PASS [UI Boot, Daily Banner & Alagard Font]
-PASS [UI 25-Hero Sandbox Squad Select]
-PASS [UI Branching 3x7 Parchment Node Map]
-PASS [UI 1920x1080 Portrait-Combat Arena & Custom Ability Dice]
-ALL POSKI ROGUELITE V-MODEL TESTS PASSED!
 ```
 
 ---
