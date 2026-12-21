@@ -57,12 +57,11 @@ Chart your path across **Skirmishes**, **Elites**, **Die-Forges**, **Relic Vault
 
 ## Highlights
 
-- **25 Heroes, 150 Custom Die Faces:** All unlocked Day 1 — 16 face mechanics + `cantrip`, `vampiric`, and `cleave` keywords.
-- **Honest Tactical Combat:** Lock & reroll (2×/turn), Anti-Scum Undo, telegraphed intents, and live lethal alerts.
-- **Daily Replayability:** Seeded **Daily Eclipse** (10 modifiers), **Ascension 0–20**, optional **Endless Act 4+**, and **Fast Daily Mode**.
-- **Deep Buildcraft:** 30 forgeable faces, 24 relics, 8 duo synergies, 48 unique 1080p arenas, 14 loading paintings, and 4 voiced cutscenes.
-- **100% Native Godot 4.8:** Pure GDScript, zero external dependencies, 8 adaptive music tracks, and 25 synthesized character motifs.
-- **Tested V-Model Core:** Pure `RefCounted` engine modules with 1-to-1 headless automated tests.
+- **25 Heroes (Unlocked Day 1)** — each with a custom 6-sided Ability Die.
+- **Tactical Dice Combat** — lock, reroll, undo, telegraphed intents & lethal alerts.
+- **Endless Replayability** — Daily Eclipse seeds, Ascension 0–20 & Endless Act 4+.
+- **Die-Forge & Relics** — 30 forgeable faces, 24 relics, 8 duo synergies & 48 pixel arenas.
+- **Standalone Godot 4.8** — pure GDScript, zero dependencies, adaptive music & 25 character motifs.
 
 ---
 
