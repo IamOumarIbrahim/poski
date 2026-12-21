@@ -43,6 +43,7 @@ var _toast_box: VBoxContainer
 
 var current_screen: String = "title"
 var _last_act_seen: int = 0
+var _last_loading_idx: int = -1
 var _cutscene_return_screen: String = "title"
 
 
@@ -65,7 +66,12 @@ func _ready() -> void:
 	map_overlay.setup(font_alagard, Callable(self, "_load_tex"))
 	map_overlay.node_selected.connect(func(nid: String) -> void:
 		var rid: String = str(GameClient.current_state.get("run_id", ""))
-		if not rid.is_empty():
+		if rid.is_empty():
+			return
+		var nd: Dictionary = RunMapEngine.find_node(GameClient.current_state.get("act_map", {}), nid)
+		if str(nd.get("type", "")) == "boss":
+			_run_with_loading(func() -> void: GameClient.enter_node(rid, nid))
+		else:
 			GameClient.enter_node(rid, nid)
 	)
 	map_overlay.settings_requested.connect(func() -> void: settings_overlay.visible = true)
@@ -110,7 +116,16 @@ func _ready() -> void:
 		GameClient.resolve_curio(str(GameClient.current_state.get("run_id", "")), cid)
 	)
 	reward_overlay.boss_advance_requested.connect(func(endless: bool) -> void:
-		GameClient.advance_after_boss(str(GameClient.current_state.get("run_id", "")), endless)
+		var rid: String = str(GameClient.current_state.get("run_id", ""))
+		if rid.is_empty():
+			return
+		var next_act: int = int(GameClient.current_state.get("act", 1)) + 1
+		var seen: Dictionary = GameClient.profile.get("seen_cutscenes", {})
+		var will_play_cutscene: bool = (next_act >= 2 and next_act <= 4 and not bool(seen.get("act%d" % next_act, false)))
+		if endless and not will_play_cutscene:
+			_run_with_loading(func() -> void: GameClient.advance_after_boss(rid, endless))
+		else:
+			GameClient.advance_after_boss(rid, endless)
 	)
 	reward_overlay.return_title_requested.connect(func() -> void: show_screen("title"))
 	add_child(reward_overlay)
@@ -126,7 +141,7 @@ func _ready() -> void:
 		var peek: Dictionary = GameClient.engine.store.load_run(rid)
 		if not peek.is_empty():
 			_last_act_seen = int(peek.get("act", 1))
-		GameClient.load_run(rid)
+		_run_with_loading(func() -> void: GameClient.load_run(rid))
 	)
 	saves_overlay.duplicate_requested.connect(func(rid: String) -> void: GameClient.duplicate_run(rid))
 	saves_overlay.delete_requested.connect(func(rid: String) -> void: GameClient.delete_run(rid))
@@ -334,12 +349,16 @@ func show_screen(sname: String) -> void:
 
 func _on_start_run_requested(hero_ids: Array, asc: int, is_daily: bool) -> void:
 	_last_act_seen = 0
-	var run_cb := func() -> void:
+	_run_with_loading(func() -> void:
 		GameClient.create_run(hero_ids, asc, is_daily)
+	)
+
+
+func _run_with_loading(on_done: Callable) -> void:
 	if bool(GameClient.profile.get("fast_daily_mode", false)):
-		run_cb.call()
+		on_done.call()
 	else:
-		_show_loading_then(run_cb)
+		_show_loading_then(on_done)
 
 
 func _show_loading_then(on_done: Callable) -> void:
@@ -348,7 +367,11 @@ func _show_loading_then(on_done: Callable) -> void:
 		_loading_tween = null
 	_pending_loading_cb = on_done
 	var pool: Array = RogueliteCatalog.LOADING_PAINTINGS
-	var pick: Dictionary = pool[randi() % pool.size()]
+	var idx: int = randi() % pool.size()
+	if pool.size() > 1 and idx == _last_loading_idx:
+		idx = (idx + 1) % pool.size()
+	_last_loading_idx = idx
+	var pick: Dictionary = pool[idx]
 	loading_bg.texture = _load_tex(str(pick["file"]))
 	loading_bg.scale = Vector2.ONE
 	loading_title_lbl.text = str(pick.get("title", "")).to_lower()
