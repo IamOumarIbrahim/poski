@@ -4,9 +4,9 @@ extends Control
 ## Icon-First 25-Hero Sandbox Squad Picker (All 25 Unlocked Day 1):
 ## - Left: Compact 5x5 portrait grid with Role Icon Filters
 ## - Right: Selected 3-Hero Squad slots, Duo Synergy emblems, visual 6-Face Die Inspector,
-##   Ascension 0-20 stepper, Standard vs Daily Eclipse toggle, Random 3, and Launch button!
+##   Ascension 0-20 stepper, Random 3, and Launch button!
 
-signal start_run_requested(hero_ids: Array, ascension: int, is_daily: bool)
+signal start_run_requested(hero_ids: Array, ascension: int)
 signal back_requested()
 signal help_requested()
 
@@ -26,8 +26,6 @@ var _inspected_id: String = "mc_default"
 var _role_filter: String = "all"
 var _ascension: int = 0
 var _max_asc: int = 0
-var _is_daily: bool = false
-var _daily_info: Dictionary = {}
 
 var _roster_grid: GridContainer
 var _role_btns: Dictionary = {}
@@ -45,9 +43,6 @@ var _asc_tip_lbl: Label
 var _asc_ico: TextureRect
 var _btn_asc_m: TextureButton
 var _btn_asc_p: TextureButton
-var _mode_std_btn: TextureButton
-var _mode_daily_btn: TextureButton
-var _daily_badge_lbl: Label
 var _btn_go: TextureButton
 var _btn_go_lbl: Label
 
@@ -64,11 +59,9 @@ func _tex(path: String) -> Texture2D:
 	return _tex_loader.call(path)
 
 
-func open_picker(profile: Dictionary, daily_info: Dictionary, start_in_daily: bool = false) -> void:
+func open_picker(profile: Dictionary) -> void:
 	_max_asc = clampi(int(profile.get("max_ascension_unlocked", 0)), 0, 20)
 	_ascension = mini(_ascension, _max_asc)
-	_daily_info = daily_info
-	_is_daily = start_in_daily
 	_selected = []
 	_inspected_id = "mc_default"
 	_refresh_all()
@@ -107,27 +100,6 @@ func _build_ui() -> void:
 
 	_role_lbl = _make_lbl("filter: all heroes", Vector2(190, 38), Vector2(420, 36), 24, Color(0.88, 0.84, 0.72))
 	add_child(_role_lbl)
-
-	# Mode Toggle Pills (Standard vs Daily Eclipse) — Top-Right Corner flush with right panels (x=1872)
-	_daily_badge_lbl = _make_lbl("", Vector2(980, 36), Vector2(442, 38), 22, Color(0.96, 0.72, 0.44))
-	_daily_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_child(_daily_badge_lbl)
-
-	_mode_std_btn = _make_pill_btn("standard", _tex("res://assets/ui/rpg_systems/map_factions/hud_xp_star.png"), Vector2(1438, 28), Vector2(210, 54), "standard descent (ascension 0-20)")
-	_mode_std_btn.pressed.connect(func() -> void:
-		AudioManager.play_sfx("click", 0.05)
-		_is_daily = false
-		_refresh_all()
-	)
-	add_child(_mode_std_btn)
-
-	_mode_daily_btn = _make_pill_btn("daily", _tex(RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png")), Vector2(1662, 28), Vector2(210, 54), "daily seeded eclipse run")
-	_mode_daily_btn.pressed.connect(func() -> void:
-		AudioManager.play_sfx("click", 0.05)
-		_is_daily = true
-		_refresh_all()
-	)
-	add_child(_mode_daily_btn)
 
 	# Role Icon Filter Strip (Left Panel Top)
 	var role_bar := HBoxContainer.new()
@@ -325,20 +297,12 @@ func _build_ui() -> void:
 			return
 		AudioManager.play_sfx("nat20", 0.05)
 		visible = false
-		start_run_requested.emit(_selected.duplicate(), 0 if _is_daily else _ascension, _is_daily)
+		start_run_requested.emit(_selected.duplicate(), _ascension)
 	)
 	add_child(_btn_go)
 
 
 func _refresh_all() -> void:
-	_mode_std_btn.modulate = Color(1.15, 1.08, 0.92, 1.0) if not _is_daily else Color(0.72, 0.72, 0.76, 0.85)
-	_mode_daily_btn.modulate = Color(1.15, 1.08, 0.92, 1.0) if _is_daily else Color(0.72, 0.72, 0.76, 0.85)
-	if _is_daily:
-		var mod_d: Dictionary = _daily_info.get("modifier", {})
-		_daily_badge_lbl.text = "%s  -  %s" % [str(_daily_info.get("date", "")), str(mod_d.get("name", "")).to_lower()]
-		_daily_badge_lbl.tooltip_text = str(mod_d.get("desc", "")).to_lower()
-	else:
-		_daily_badge_lbl.text = ""
 	_refresh_role_btns()
 	_refresh_roster()
 	_refresh_squad()
@@ -440,11 +404,13 @@ func _refresh_roster() -> void:
 			_inspected_id = cap_id
 			if _selected.has(cap_id):
 				_selected.erase(cap_id)
+				AudioManager.play_hero_voice(cap_id, "deselect", true)
 			else:
 				if _selected.size() >= 3:
 					_selected.remove_at(0)
 				_selected.append(cap_id)
 				AudioManager.play_hero_voice(cap_id, "select", true)
+				AudioManager.play_character_motif(cap_id)
 			_refresh_all()
 		)
 		_roster_grid.add_child(card)
@@ -473,6 +439,7 @@ func _refresh_squad() -> void:
 			rm_btn.pressed.connect(func() -> void:
 				AudioManager.play_sfx("click", 0.05)
 				_selected.erase(cap_rm_id)
+				AudioManager.play_hero_voice(cap_rm_id, "deselect", true)
 				_refresh_all()
 			)
 			slot.add_child(rm_btn)
@@ -632,36 +599,24 @@ func _refresh_inspector() -> void:
 
 
 func _refresh_ascension() -> void:
-	_btn_asc_m.visible = not _is_daily
-	_btn_asc_p.visible = not _is_daily
-	if _is_daily:
-		_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png"))
-		_asc_ico.position = Vector2(22, 16)
-		_asc_lbl.position = Vector2(78, 18)
-		_asc_lbl.size = Vector2(364, 40)
-		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
-		_asc_lbl.text = str(_daily_info.get("modifier", {}).get("name", "daily eclipse")).to_lower()
-		_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
-		_asc_tip_lbl.text = str(_daily_info.get("modifier", {}).get("desc", "daily eclipse rules")).to_lower()
-	else:
-		_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"))
-		_asc_ico.position = Vector2(68, 16)
-		_asc_lbl.position = Vector2(182, 18)
-		_asc_lbl.size = Vector2(154, 40)
-		_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
-		_asc_lbl.text = "asc %d/%d" % [_ascension, _max_asc]
-		_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
-		_asc_tip_lbl.text = str(RogueliteCatalog.ASCENSION_RULES[_ascension]).to_lower()
-		var can_m: bool = (_ascension > 0)
-		var can_p: bool = (_ascension < _max_asc)
-		_btn_asc_m.modulate = Color.WHITE if can_m else Color(0.50, 0.50, 0.55, 0.55)
-		_btn_asc_p.modulate = Color.WHITE if can_p else Color(0.50, 0.50, 0.55, 0.55)
-		_btn_asc_m.tooltip_text = "lower ascension" if can_m else "already at asc 0"
-		_btn_asc_p.tooltip_text = "raise ascension" if can_p else (("locked - win asc %d to unlock asc %d" % [_max_asc, _max_asc + 1]) if _max_asc < 20 else "max ascension reached")
+	_btn_asc_m.visible = true
+	_btn_asc_p.visible = true
+	_asc_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"))
+	_asc_ico.position = Vector2(68, 16)
+	_asc_lbl.position = Vector2(182, 18)
+	_asc_lbl.size = Vector2(154, 40)
+	_asc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_asc_lbl.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
+	_asc_lbl.text = "asc %d/%d" % [_ascension, _max_asc]
+	_asc_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_asc_tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+	_asc_tip_lbl.text = str(RogueliteCatalog.ASCENSION_RULES[_ascension]).to_lower()
+	var can_m: bool = (_ascension > 0)
+	var can_p: bool = (_ascension < _max_asc)
+	_btn_asc_m.modulate = Color.WHITE if can_m else Color(0.50, 0.50, 0.55, 0.55)
+	_btn_asc_p.modulate = Color.WHITE if can_p else Color(0.50, 0.50, 0.55, 0.55)
+	_btn_asc_m.tooltip_text = "lower ascension" if can_m else "already at asc 0"
+	_btn_asc_p.tooltip_text = "raise ascension" if can_p else (("locked - win asc %d to unlock asc %d" % [_max_asc, _max_asc + 1]) if _max_asc < 20 else "max ascension reached")
 
 
 func _flash_asc_limit(reason: String) -> void:
@@ -676,8 +631,7 @@ func _flash_asc_limit(reason: String) -> void:
 	tw.tween_property(_asc_lbl, "position:x", base_x, 0.04)
 	tw.tween_interval(1.6)
 	tw.tween_callback(func() -> void:
-		if not _is_daily:
-			_refresh_ascension()
+		_refresh_ascension()
 	)
 
 

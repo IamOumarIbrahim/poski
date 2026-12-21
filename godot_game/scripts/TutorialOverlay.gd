@@ -1,16 +1,25 @@
 class_name TutorialOverlay
 extends Control
 
-## Top-Down, Step-by-Step Illustrated "How to Play" Guide:
-## Scroll straight down — every step is short plain text (with inline icons)
-## followed immediately by ONE clean, up-to-date cropped gameplay screenshot.
+## Sleek 4-Tab "How to Play" Field Guide (1120x660 Gothic Panel):
+## 1. Combat & Dice | 2. Map & Economy | 3. Bosses & Endless | 4. Glossary
 
 signal close_requested()
 
+const TAB_TITLES := [
+	"1. combat & dice",
+	"2. map & economy",
+	"3. bosses & endless",
+	"4. glossary",
+]
+
 var _font: Font
 var _tex_loader: Callable
+var _active_tab: int = 0
+
+var _tab_btns: Array[Button] = []
 var _scroll: ScrollContainer
-var _step_count: int = 0
+var _content_col: VBoxContainer
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -25,9 +34,8 @@ func _tex(path: String) -> Texture2D:
 	return _tex_loader.call(path)
 
 
-func open_tutorial(_start_page: int = 0) -> void:
-	if _scroll != null:
-		_scroll.scroll_vertical = 0
+func open_tutorial(start_tab: int = 0) -> void:
+	_select_tab(clampi(start_tab, 0, TAB_TITLES.size() - 1), false)
 	visible = true
 
 
@@ -38,19 +46,24 @@ func _build_ui() -> void:
 	add_child(shade)
 
 	var frame := Panel.new()
-	frame.position = Vector2(140, 52)
-	frame.size = Vector2(1640, 976)
+	frame.position = Vector2(400, 210)
+	frame.size = Vector2(1120, 660)
+	var fsb := StyleBoxFlat.new()
+	fsb.bg_color = Color(0.06, 0.05, 0.09, 0.97)
+	fsb.border_color = Color(0.58, 0.46, 0.28, 0.95)
+	fsb.set_border_width_all(2)
+	fsb.set_corner_radius_all(10)
+	fsb.shadow_color = Color(0.0, 0.0, 0.0, 0.85)
+	fsb.shadow_size = 24
+	frame.add_theme_stylebox_override("panel", fsb)
 	add_child(frame)
 
-	# Clean Header Bar: Title + Subtle Scroll Hint + Close X
-	var title := _make_lbl("how to play", Vector2(44, 22), Vector2(480, 48), 40, Color(0.98, 0.84, 0.44))
+	# Header
+	var title := _make_lbl("how to play", Vector2(28, 16), Vector2(640, 40), 32, Color(0.98, 0.84, 0.44))
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	frame.add_child(title)
 
-	var sub := _make_lbl("scroll down step by step", Vector2(540, 32), Vector2(560, 32), 22, Color(0.76, 0.74, 0.68))
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	frame.add_child(sub)
-
-	var bx := _make_btn("x", Vector2(1544, 20), Vector2(58, 56), 24)
+	var bx := _make_close_btn("x", Vector2(1046, 14), Vector2(48, 44))
 	bx.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		visible = false
@@ -58,116 +71,49 @@ func _build_ui() -> void:
 	)
 	frame.add_child(bx)
 
-	# Subtle divider under header
+	# 4-Tab Bar
+	var tab_row := HBoxContainer.new()
+	tab_row.position = Vector2(28, 66)
+	tab_row.size = Vector2(1064, 44)
+	tab_row.add_theme_constant_override("separation", 10)
+	frame.add_child(tab_row)
+
+	_tab_btns.clear()
+	for i in range(TAB_TITLES.size()):
+		var tb := Button.new()
+		tb.custom_minimum_size = Vector2(258, 44)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tb.text = TAB_TITLES[i]
+		tb.add_theme_font_override("font", _font)
+		tb.add_theme_font_size_override("font_size", 20)
+		var cap_i: int = i
+		tb.pressed.connect(func() -> void:
+			_select_tab(cap_i, true)
+		)
+		tab_row.add_child(tb)
+		_tab_btns.append(tb)
+
 	var sep := ColorRect.new()
 	sep.color = Color(0.46, 0.38, 0.26, 0.55)
-	sep.position = Vector2(36, 86)
-	sep.size = Vector2(1568, 2)
+	sep.position = Vector2(28, 118)
+	sep.size = Vector2(1064, 2)
 	frame.add_child(sep)
 
-	# Top-Down Scrollable Reading Column
+	# Scrollable Content Body
 	_scroll = ScrollContainer.new()
-	_scroll.position = Vector2(36, 98)
-	_scroll.size = Vector2(1568, 782)
+	_scroll.position = Vector2(28, 128)
+	_scroll.size = Vector2(1064, 456)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	frame.add_child(_scroll)
 
-	var center_wrap := CenterContainer.new()
-	center_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(center_wrap)
+	_content_col = VBoxContainer.new()
+	_content_col.custom_minimum_size = Vector2(1044, 0)
+	_content_col.add_theme_constant_override("separation", 12)
+	_scroll.add_child(_content_col)
 
-	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(1180, 0)
-	col.add_theme_constant_override("separation", 34)
-	center_wrap.add_child(col)
-
-	var top_pad := Control.new()
-	top_pad.custom_minimum_size = Vector2(0, 4)
-	col.add_child(top_pad)
-
-	# 11 Linear Top-Down Steps (1 Concept Per Step): Text First -> Followed Directly by ONE Clean Image
-	var steps := [
-		{
-			"title": "1. pick 3 heroes & match duo pairs",
-			"desc": "pick any 3 heroes to start your run. heroes glowing in blue pair with your squad to unlock a free duo bonus!",
-			"img": "res://assets/ui/tutorial/tut_step1_pick.png",
-			"img_h": 540.0,
-		},
-		{
-			"title": "2. check each hero's 6-sided die",
-			"desc": "every hero has a unique passive and their own 6-sided die. hover any hero to inspect all 6 faces.",
-			"img": "res://assets/ui/tutorial/tut_step2_die.png",
-			"img_h": 520.0,
-		},
-		{
-			"title": "3. attack glowing blue enemies",
-			"desc": "click an attack die, then click or drag onto any enemy glowing blue to deal damage or apply debuffs.",
-			"img": "res://assets/ui/tutorial/tut_step3_targets.png",
-			"img_h": 590.0,
-		},
-		{
-			"title": "4. protect glowing green allies & read enemy intents",
-			"desc": "shield and heal dice light up allies in green. self and team dice cast in 1 click! watch enemy arrows on the right - a red skull means that hero will die unless you shield, heal, or kill the attacker.",
-			"img": "res://assets/ui/tutorial/tut_step4_ally.png",
-			"img_h": 590.0,
-		},
-		{
-			"title": "5. lock good dice, reroll & undo",
-			"desc": "click the padlock on a hero's die to keep it, then click reroll to roll unlocked dice again. misclicked? hit undo freely before rerolling or clicking end.",
-			"img": "res://assets/ui/tutorial/tut_step5_lock_reroll.png",
-			"img_h": 240.0,
-		},
-		{
-			"title": "6. the ashen eclipse: umbra, twilight & radiance",
-			"desc": "the top-center bar swings every time you cast a die. attacks pull left to umbra; shields and heals pull right to radiance.\n- total umbra (far left): ALL hero and enemy attacks deal +3 damage!\n- total radiance (far right): +2 shield & heal for your team (and enemies fortify +2 too).\n- twilight surge (middle): crossing twilight gives your very next die +2 power!",
-			"img": "res://assets/ui/tutorial/tut_step6_eclipse.png",
-			"img_h": 150.0,
-		},
-		{
-			"title": "7. hollow overclock (push your luck)",
-			"desc": "out of free rerolls? click the red hollow +2 button (up to 3x per turn) to force an extra reroll. a random unlocked hero loses 2 hp and gets hollowed (turning a future roll blank), but gains +2 empower this turn!",
-			"img": "res://assets/ui/tutorial/tut_step7_hollow.png",
-			"img_h": 240.0,
-		},
-		{
-			"title": "8. choose your path on the map",
-			"desc": "click glowing pins from left to right: fights, elites (bonus relics), vaults, die-forges, taverns, and mystery curios. beat 3 act bosses to win - or continue into endless act 4+!",
-			"img": "res://assets/ui/tutorial/tut_step6_map.png",
-			"img_h": 550.0,
-		},
-		{
-			"title": "9. upgrade your dice in 3 simple steps",
-			"desc": "after battles or at a die-forge: 1. pick a new face, 2. pick a hero, 3. click one of their faces to replace it - or skip forging to claim a passive relic or gold + hp.",
-			"img": "res://assets/ui/tutorial/tut_step7_forge.png",
-			"img_h": 640.0,
-		},
-		{
-			"title": "10. heal, promote & recruit at the hearth tavern",
-			"desc": "spend gold at taverns to heal all 3 heroes (+45% hp), promote a hero (+1 to EVERY die face and +4 max hp, up to tier 3), or swap in a fresh hero for free.",
-			"img": "res://assets/ui/tutorial/tut_step10_tavern.png",
-			"img_h": 640.0,
-		},
-		{
-			"title": "11. daily eclipse & ascension 0-20",
-			"desc": "daily eclipse gives everyone the same daily seed plus a special twist modifier. winning standard runs unlocks harder ascension levels (0 to 20) with tougher bosses and tighter economy.",
-			"img": "res://assets/ui/tutorial/tut_step10_daily_asc.png",
-			"img_h": 320.0,
-		},
-	]
-
-	_step_count = steps.size() + 1
-	for s in steps:
-		_add_step_block(col, str(s["title"]), str(s["desc"]), str(s["img"]), float(s["img_h"]))
-
-	# Step 12: Clean Visual Icon Cheat Sheet at the Bottom
-	_add_icon_cheatsheet(col)
-
-	var bot_pad := Control.new()
-	bot_pad.custom_minimum_size = Vector2(0, 18)
-	col.add_child(bot_pad)
-
-	# Bottom Footer: Single Clean "got it!" Button
-	var btn_ok := _make_btn("got it!", Vector2(690, 898), Vector2(260, 58), 26)
+	# Footer "got it!" button
+	var btn_ok := _make_footer_btn("got it!", Vector2(440, 598), Vector2(240, 46))
 	btn_ok.pressed.connect(func() -> void:
 		AudioManager.play_sfx("nat20", 0.05)
 		visible = false
@@ -175,145 +121,280 @@ func _build_ui() -> void:
 	)
 	frame.add_child(btn_ok)
 
+	_select_tab(0, false)
 
-func _add_step_block(parent: VBoxContainer, step_title: String, step_desc: String, img_res: String, img_h: float) -> void:
-	var block := VBoxContainer.new()
-	block.custom_minimum_size = Vector2(1180, 0)
-	block.add_theme_constant_override("separation", 12)
-	parent.add_child(block)
 
-	# Step Heading
-	var tl := Label.new()
-	tl.text = step_title.to_lower()
-	tl.add_theme_font_override("font", _font)
-	tl.add_theme_font_size_override("font_size", 32)
-	tl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
-	block.add_child(tl)
+func _select_tab(tab_idx: int, play_sfx: bool) -> void:
+	_active_tab = tab_idx
+	if play_sfx:
+		AudioManager.play_sfx("page", 0.05)
+	for i in range(_tab_btns.size()):
+		var b: Button = _tab_btns[i]
+		var is_act: bool = (i == _active_tab)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.18, 0.14, 0.08, 0.98) if is_act else Color(0.09, 0.08, 0.13, 0.92)
+		sb.border_color = Color(0.98, 0.82, 0.36, 0.98) if is_act else Color(0.42, 0.35, 0.26, 0.85)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		b.add_theme_stylebox_override("normal", sb)
+		var sbh := sb.duplicate() as StyleBoxFlat
+		sbh.bg_color = Color(0.22, 0.17, 0.10, 0.98)
+		sbh.border_color = Color(1.0, 0.90, 0.56, 0.98)
+		b.add_theme_stylebox_override("hover", sbh)
+		b.add_theme_stylebox_override("pressed", sbh)
+		b.add_theme_color_override("font_color", Color(0.98, 0.86, 0.48) if is_act else Color(0.86, 0.82, 0.74))
+		b.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.62))
 
-	# Short Plain-English Description (100% pure readable text — zero mid-sentence icons!)
-	var dl := Label.new()
-	dl.text = step_desc.to_lower()
-	dl.custom_minimum_size = Vector2(1180, 0)
-	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dl.add_theme_font_override("font", _font)
-	dl.add_theme_font_size_override("font_size", 24)
-	dl.add_theme_color_override("font_color", Color(0.92, 0.90, 0.84))
-	block.add_child(dl)
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
+	_rebuild_tab_content()
 
-	# Directly Underneath: ONE Clean Framed Screenshot
-	var frame_box := PanelContainer.new()
+
+func _rebuild_tab_content() -> void:
+	if _content_col == null:
+		return
+	for ch in _content_col.get_children():
+		ch.queue_free()
+
+	match _active_tab:
+		0:
+			_build_tab_combat()
+		1:
+			_build_tab_map_economy()
+		2:
+			_build_tab_bosses_endless()
+		_:
+			_build_tab_glossary()
+
+
+func _build_tab_combat() -> void:
+	_add_callout(
+		"3-hero squad & dice tray",
+		"each hero rolls one face from their bespoke 6-sided die every turn. hover any hero portrait or die header to inspect their passive and all 6 faces."
+	)
+	var cards := [
+		{
+			"icon": RogueliteCatalog.icon_res("reroll"),
+			"title": "roll, lock & undo",
+			"desc": "click the padlock on any die to keep it, then hit reroll (r) to re-cast unlocked dice. misclicked? press undo (z) freely before rerolling or ending turn.",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("strike"),
+			"title": "click or drag onto targets",
+			"desc": "drag a die directly onto a glowing blue enemy or green ally, or click the die then click a target. self and team dice cast in 1 click!",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("wounded"),
+			"title": "targeting & enemy intents",
+			"desc": "enemy cards telegraph their next move and target arrow. a red lethal skull warns that an incoming hit will ko your hero unless you shield, heal, or kill the foe.",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("empower"),
+			"title": "umbra -> radiance track",
+			"desc": "attacks pull left toward umbra (+3 attack dmg for all at far left); shields & heals pull right toward radiance (+2 shield & heal at far right). crossing twilight (0) empowers your next die +2!",
+		},
+	]
+	_add_icon_cards_grid(cards, 2)
+
+
+func _build_tab_map_economy() -> void:
+	_add_callout(
+		"chart your descent across 3 acts",
+		"follow connected pins from left to right. every node type shapes your squad's strength before the act boss."
+	)
+	var cards := [
+		{
+			"icon": RogueliteCatalog.icon_res("strike"),
+			"title": "battle & elite nodes",
+			"desc": "skirmishes award gold and a die-forge draft. elites are tougher foes that drop bonus passive relics and rare alchemical tinctures.",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("heal"),
+			"title": "hearth tavern & campfire",
+			"desc": "spend gold at taverns to heal all heroes (+45% hp), promote a hero (+1 to all dice & +4 max hp), or swap in a fresh hero for your squad.",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("gold"),
+			"title": "vault / merchant & tincture belt",
+			"desc": "buy relics and alchemical tinctures with gold. your belt holds up to 3 tinctures — drink them mid-combat without spending a die!",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("copy_die"),
+			"title": "die-forge & mystery curios",
+			"desc": "at a die-forge, pick a new face, choose a hero, and overwrite any of their 6 slots. curio (?) nodes offer high-stakes bargains and blind tarots.",
+		},
+	]
+	_add_icon_cards_grid(cards, 2)
+
+
+func _build_tab_bosses_endless() -> void:
+	_add_callout(
+		"act bosses, eclipse phase ii & endless descent",
+		"defeat the act 3 boss to claim standard victory — or descend into endless act 4+ where enemies, bosses, and hero tier caps continue scaling."
+	)
+	var cards := [
+		{
+			"icon": RogueliteCatalog.icon_res("boss_phase2"),
+			"title": "boss traits & 50% hp phase ii",
+			"desc": "every act boss carries a signature passive trait. dropping a boss to the 50% hp notch triggers eclipse phase ii with new shields, buffs, or twists.",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("execute"),
+			"title": "act 3 victory vs endless act 4+",
+			"desc": "clearing act 3 unlocks victory and endless mode. in act 4+, enemy hp and intent values scale each act while heroes can promote beyond tier 3.",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("revenge"),
+			"title": "spurned heroes & redemption",
+			"desc": "heroes passed over at a tavern may ambush you later as vengeful foes. defeat them in battle to earn bonus gold and redeem them back to the tavern pool!",
+		},
+		{
+			"icon": RogueliteCatalog.icon_res("cursed"),
+			"title": "ascensions (0 to 20)",
+			"desc": "winning runs unlocks higher ascension tiers on squad select, adding cumulative rules: tougher elites, tighter gold, boss wards, and lethal apex challenges.",
+		},
+	]
+	_add_icon_cards_grid(cards, 2)
+
+
+func _build_tab_glossary() -> void:
+	_add_callout(
+		"hotkeys: [r] reroll   |   [space] end turn   |   [z] undo   |   [esc] settings / close",
+		""
+	)
+	var entries := [
+		{"icon": RogueliteCatalog.icon_res("poison"),     "title": "poison",   "desc": "deals damage equal to stacks at end of turn, then ticks down."},
+		{"icon": RogueliteCatalog.icon_res("shield"),     "title": "shield",   "desc": "absorbs incoming hp damage until the start of your next turn."},
+		{"icon": RogueliteCatalog.icon_res("shock"),      "title": "shock",    "desc": "reduces the target's outgoing attack damage by its stack count."},
+		{"icon": RogueliteCatalog.icon_res("empower"),    "title": "empower",  "desc": "adds bonus power to the hero's next cast die this turn."},
+		{"icon": RogueliteCatalog.icon_res("cleanse"),    "title": "cleanse",  "desc": "strips negative debuffs (poison, shock, hollow) and blesses allies."},
+		{"icon": RogueliteCatalog.icon_res("vampiric"),   "title": "vampiric", "desc": "heals the caster for half of the unblocked damage dealt."},
+		{"icon": RogueliteCatalog.icon_res("execute"),    "title": "execute",  "desc": "deals 2x damage against enemies already below 50% hp."},
+		{"icon": RogueliteCatalog.icon_res("revenge"),    "title": "revenge",  "desc": "spurned tavern heroes invade combat; defeat them to redeem them."},
+		{"icon": RogueliteCatalog.icon_res("blank"),      "title": "hollowed", "desc": "corrupts a future roll into a blank miss; cleanse or forge to remove."},
+	]
+	_add_icon_cards_grid(entries, 3)
+
+
+func _add_callout(heading: String, body: String) -> void:
+	var box := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.05, 0.09, 0.98)
-	sb.border_color = Color(0.54, 0.44, 0.28, 0.95)
-	sb.set_border_width_all(2)
+	sb.bg_color = Color(0.10, 0.09, 0.14, 0.94)
+	sb.border_color = Color(0.56, 0.45, 0.28, 0.85)
+	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(8)
 	sb.set_content_margin_all(12)
-	frame_box.add_theme_stylebox_override("panel", sb)
-	block.add_child(frame_box)
+	box.add_theme_stylebox_override("panel", sb)
 
-	var shot := TextureRect.new()
-	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	shot.custom_minimum_size = Vector2(1152, img_h)
-	shot.texture = _tex(img_res)
-	frame_box.add_child(shot)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	box.add_child(vb)
+
+	var hl := Label.new()
+	hl.text = heading.to_lower()
+	hl.add_theme_font_override("font", _font)
+	hl.add_theme_font_size_override("font_size", 21)
+	hl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
+	vb.add_child(hl)
+
+	if not body.is_empty():
+		var bl := Label.new()
+		bl.text = body.to_lower()
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.add_theme_font_override("font", _font)
+		bl.add_theme_font_size_override("font_size", 18)
+		bl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82))
+		vb.add_child(bl)
+
+	_content_col.add_child(box)
 
 
-func _add_icon_cheatsheet(parent: VBoxContainer) -> void:
-	var block := VBoxContainer.new()
-	block.custom_minimum_size = Vector2(1180, 0)
-	block.add_theme_constant_override("separation", 14)
-	parent.add_child(block)
-
-	var tl := Label.new()
-	tl.text = "12. icon cheat sheet"
-	tl.add_theme_font_override("font", _font)
-	tl.add_theme_font_size_override("font_size", 32)
-	tl.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
-	block.add_child(tl)
-
-	var sub := Label.new()
-	sub.text = "every battle icon at a glance:"
-	sub.add_theme_font_override("font", _font)
-	sub.add_theme_font_size_override("font_size", 24)
-	sub.add_theme_color_override("font_color", Color(0.90, 0.88, 0.80))
-	block.add_child(sub)
-
+func _add_icon_cards_grid(items: Array, cols: int) -> void:
 	var grid := GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 14)
-	block.add_child(grid)
+	grid.columns = cols
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	_content_col.add_child(grid)
 
-	var items := [
-		["res://assets/ui/roguelite/icon_intent_attack.png", "strike",   "hit 1 enemy."],
-		["res://assets/ui/roguelite/icon_cleave.png",        "cleave",   "hit all enemies."],
-		["res://assets/ui/rpg_systems/classes_stats/class_vanguard.png", "shield", "block hits this turn."],
-		["res://assets/ui/rpg_systems/inventory_items/item_health_vial.png", "heal", "restore lost hp."],
+	var card_w: float = 500.0 if cols == 2 else 330.0
+	var card_h: float = 138.0 if cols == 2 else 118.0
+	var ico_sz: float = 52.0 if cols == 2 else 42.0
 
-		["res://assets/ui/roguelite/icon_cantrip.png",       "cantrip",  "fires free on roll!"],
-		["res://assets/ui/roguelite/icon_vampiric.png",      "vampiric", "heals half damage."],
-		["res://assets/ui/roguelite/icon_execute.png",       "execute",  "2x vs hurt foes!"],
-		["res://assets/ui/roguelite/icon_copy_mirror.png",   "copy die", "copy an ally's die."],
-
-		["res://assets/ui/icons_extra/status_stats/status_poisoned.png",   "poison",  "hurts every turn."],
-		["res://assets/ui/roguelite/icon_shocked.png",                     "shock",   "foe hits softer."],
-		["res://assets/ui/icons_extra/status_stats/status_ember_ward.png", "ward",    "blocks 1 debuff."],
-		["res://assets/ui/icons_extra/status_stats/status_inspired.png",   "empower", "boosts next die."],
-
-		["res://assets/ui/roguelite/icon_lock_padlock.png",  "lock",    "keep die on reroll."],
-		["res://assets/ui/roguelite/icon_undo.png",          "undo",    "undo last move."],
-		["res://assets/ui/roguelite/icon_lethal_skull.png",  "danger!", "hit will ko hero!"],
-		["res://assets/ui/icons_extra/status_stats/status_hollowed.png", "blank", "miss! reroll or forge."],
-	]
-	for it in items:
-		var card := Panel.new()
-		card.custom_minimum_size = Vector2(283, 118)
+	for raw_it in items:
+		var it: Dictionary = raw_it
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(card_w, card_h)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.08, 0.07, 0.11, 0.96)
 		sb.border_color = Color(0.46, 0.38, 0.24, 0.90)
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(8)
+		sb.set_content_margin_all(12)
 		card.add_theme_stylebox_override("panel", sb)
+
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 12)
+		card.add_child(hb)
 
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = _tex(str(it[0]))
-		ic.position = Vector2(14, 27)
-		ic.size = Vector2(64, 64)
-		card.add_child(ic)
+		ic.texture = _tex(str(it.get("icon", "")))
+		ic.custom_minimum_size = Vector2(ico_sz, ico_sz)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(ic)
 
-		var nm := _make_lbl(str(it[1]), Vector2(90, 18), Vector2(184, 30), 23, Color(0.98, 0.84, 0.44))
-		card.add_child(nm)
-		var dl := _make_lbl(str(it[2]), Vector2(90, 52), Vector2(184, 54), 19, Color(0.90, 0.88, 0.80))
+		var tvb := VBoxContainer.new()
+		tvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tvb.add_theme_constant_override("separation", 4)
+		hb.add_child(tvb)
+
+		var nm := Label.new()
+		nm.text = str(it.get("title", "")).to_lower()
+		nm.add_theme_font_override("font", _font)
+		nm.add_theme_font_size_override("font_size", 20 if cols == 2 else 18)
+		nm.add_theme_color_override("font_color", Color(0.98, 0.84, 0.44))
+		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tvb.add_child(nm)
+
+		var dl := Label.new()
+		dl.text = str(it.get("desc", "")).to_lower()
+		dl.add_theme_font_override("font", _font)
+		dl.add_theme_font_size_override("font_size", 16 if cols == 2 else 15)
+		dl.add_theme_color_override("font_color", Color(0.90, 0.88, 0.80))
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(dl)
+		dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tvb.add_child(dl)
+
 		grid.add_child(card)
 
 
-func _make_btn(txt: String, pos: Vector2, sz: Vector2, fsz: int) -> TextureButton:
-	var b := TextureButton.new()
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_SCALE
-	b.texture_normal = _tex("res://assets/ui/buttons/btn_dark_md_menu_260x64.png")
-	b.texture_hover = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
-	b.texture_pressed = _tex("res://assets/ui/buttons/btn_light_gold_md_menu_260x64.png")
+func _make_close_btn(txt: String, pos: Vector2, sz: Vector2) -> Button:
+	var b := Button.new()
 	b.position = pos
 	b.size = sz
+	b.text = txt.to_lower()
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var l := Label.new()
-	l.add_theme_font_override("font", _font)
-	l.add_theme_font_size_override("font_size", fsz)
-	l.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
-	l.text = txt.to_lower()
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(l)
-	b.mouse_entered.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.16, 0.10, 0.04)))
-	b.mouse_exited.connect(func() -> void: l.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77)))
+	b.add_theme_font_override("font", _font)
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_color_override("font_color", Color(0.95, 0.89, 0.77))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.11, 0.09, 0.14, 0.94)
+	sb.border_color = Color(0.54, 0.44, 0.28, 0.90)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	b.add_theme_stylebox_override("normal", sb)
+	var sbh := sb.duplicate() as StyleBoxFlat
+	sbh.bg_color = Color(0.20, 0.15, 0.10, 0.98)
+	sbh.border_color = Color(0.98, 0.84, 0.44, 0.98)
+	b.add_theme_stylebox_override("hover", sbh)
+	b.add_theme_stylebox_override("pressed", sbh)
+	return b
+
+
+func _make_footer_btn(txt: String, pos: Vector2, sz: Vector2) -> Button:
+	var b := _make_close_btn(txt, pos, sz)
+	b.add_theme_font_size_override("font_size", 24)
 	return b
 
 

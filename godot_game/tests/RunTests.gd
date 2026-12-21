@@ -28,10 +28,10 @@ func _run() -> void:
 	# --- PHASE 1: 1-to-1 V-Model Engine Unit & 3-Act + Endless Simulation Tests ---
 	if not _assert_ok("RogueliteCatalog (25 Heroes, 48 BGs, 32 UI Icons)", T_CATALOG.run()): return
 	if not _assert_ok("CombatEngine (Dice, Reroll, Anti-Scum Undo, Lethal)", T_COMBAT.run()): return
-	if not _assert_ok("RunMapEngine (3x7 DAG, Daily Determinism, Endless)", T_MAP.run()): return
-	if not _assert_ok("MetaStore (Run CRUD, Ascension 0-20, Daily Records)", T_META.run()): return
+	if not _assert_ok("RunMapEngine (3x7 Planar DAG, Endless)", T_MAP.run()): return
+	if not _assert_ok("MetaStore (Run CRUD, Ascension 0-20)", T_META.run()): return
 	if not _assert_ok("RogueliteEngine (Full 3-Act Victory + Endless Act 4)", T_ENGINE.run()): return
-	if not _assert_ok("Audio & Polish (Zero Mirror Foes, 8 Seamless Loops, 58 SFX, 25 Vocals)", T_AUDIO.run(root.get_node("AudioManager"))): return
+	if not _assert_ok("Audio & Polish (Zero Mirror Foes, 10 Seamless Loops, 58 SFX, 25 Vocals)", T_AUDIO.run(root.get_node("AudioManager"))): return
 
 	# --- PHASE 2: Full Main.tscn Live UI & Screen Flow Integration ---
 	var packed: PackedScene = load("res://Main.tscn")
@@ -49,11 +49,11 @@ func _run() -> void:
 		push_error("FAIL [UI Boot]: Expected title screen & Alagard font")
 		quit(1)
 		return
-	print("PASS [UI Boot, Daily Banner & Alagard Font]")
+	print("PASS [UI Boot & Alagard Font]")
 
 	# Verify 25-Hero Squad Select Overlay
 	var gc := root.get_node("GameClient")
-	main.squad_overlay.open_picker(gc.profile, gc.get_daily_preview(), false)
+	main.squad_overlay.open_picker(gc.profile)
 	main.show_screen("squad")
 	await process_frame
 	if not main.squad_overlay.visible or main.squad_overlay._roster_grid.get_child_count() != 25:
@@ -63,7 +63,7 @@ func _run() -> void:
 	print("PASS [UI 25-Hero Sandbox Squad Select]")
 
 	# Start a real Run -> Verify Branching Node Map on Parchment
-	gc.create_run(["mc_default", "feathered_armor", "alchemist_boss"], 0, false)
+	gc.create_run(["mc_default", "feathered_armor", "alchemist_boss"], 0)
 	await process_frame
 	var rid: String = str(gc.current_state.get("run_id", ""))
 	if main.current_screen != "map" or not main.map_overlay.visible:
@@ -89,26 +89,57 @@ func _run() -> void:
 	await process_frame
 	print("PASS [UI 1920x1080 Portrait-Combat Arena & Custom Ability Dice]")
 
-	# Verify TutorialOverlay ("How to Play" 12-step top-down illustrated guide)
+	# Verify TutorialOverlay ("How to Play" 4-tab Field Guide)
 	main.tutorial_overlay.open_tutorial(0)
 	main.show_screen("tutorial")
 	await process_frame
-	if not main.tutorial_overlay.visible or main.tutorial_overlay._step_count != 12:
-		push_error("FAIL [Tutorial]: TutorialOverlay did not open with 12 top-down steps")
+	if not main.tutorial_overlay.visible or main.tutorial_overlay._tab_btns.size() != 4:
+		push_error("FAIL [Tutorial]: TutorialOverlay did not open with 4 Field Guide tabs")
 		quit(1)
 		return
+	main.tutorial_overlay.close_requested.emit()
+	await process_frame
 
-	# Verify Gallery Overlay (4 Cutscenes + 14 Paintings + Daily Records) & Settings Fast Daily Toggle
-	main.gallery_overlay.open_gallery(gc.profile)
-	main.show_screen("gallery")
+	# Verify Settings & Music LPF Muffle Sync
+	var am_chk := root.get_node("AudioManager")
+	main.settings_overlay.visible = true
+	main._sync_music_muffle()
 	await process_frame
-	if not main.gallery_overlay.visible:
-		push_error("FAIL [Gallery]: GalleryOverlay did not open")
+	if not am_chk._is_music_muffled:
+		push_error("FAIL [Music Muffle]: Opening SettingsOverlay did not muffle Music LPF")
 		quit(1)
 		return
-	main.settings_overlay.visible = true
-	await process_frame
+	var prev_fs: bool = bool(gc.profile.get("fullscreen", false))
+	var f11_ev := InputEventKey.new()
+	f11_ev.keycode = KEY_F11
+	f11_ev.pressed = true
+	f11_ev.echo = false
+	main._input(f11_ev)
+	if main.is_fullscreen() == prev_fs or main.settings_overlay._fullscreen_enabled != main.is_fullscreen():
+		push_error("FAIL [Fullscreen F11]: F11 did not toggle fullscreen & sync SettingsOverlay")
+		quit(1)
+		return
+	main.settings_overlay._fullscreen_btn.pressed.emit()
+	if main.is_fullscreen() != prev_fs or main.settings_overlay._fullscreen_enabled != prev_fs:
+		push_error("FAIL [Fullscreen Setting]: Settings toggle did not restore fullscreen state")
+		quit(1)
+		return
+	main.set_fullscreen(prev_fs, true)
 	main.settings_overlay.visible = false
+	main._sync_music_muffle()
+	if am_chk._is_music_muffled:
+		push_error("FAIL [Music Muffle]: Closing SettingsOverlay did not unmuffle Music LPF")
+		quit(1)
+		return
+	print("PASS [UI F11 Fullscreen, Settings Toggle & Music LPF Muffle Sync]")
+
+	var arrow_cur: Texture2D = main._load_tex(main.CURSOR_ARROW_PATH)
+	var hand_cur: Texture2D = main._load_tex(main.CURSOR_HAND_PATH)
+	if arrow_cur == null or hand_cur == null or arrow_cur.get_width() > 64 or arrow_cur.get_height() > 64 or hand_cur.get_width() > 64 or hand_cur.get_height() > 64:
+		push_error("FAIL [Cursors]: Custom gothic cursor textures missing or oversized")
+		quit(1)
+		return
+	print("PASS [UI Custom Gothic Cursors Loaded]")
 
 	# Verify 6-toast single-frame cap (no infinite loop regression)
 	for ti in range(6):

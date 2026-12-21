@@ -25,16 +25,12 @@ func refresh_meta() -> void:
 	meta_updated.emit(profile)
 
 
-func get_daily_preview(date_str: String = "") -> Dictionary:
-	return engine.get_daily_preview(date_str)
-
-
 func fetch_runs() -> void:
 	saves_loaded.emit(engine.store.list_runs())
 
 
-func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, daily_date: String = "") -> void:
-	current_state = engine.create_run(hero_ids, ascension, is_daily, daily_date)
+func create_run(hero_ids: Array, ascension: int = 0) -> void:
+	current_state = engine.create_run(hero_ids, ascension)
 	run_updated.emit(current_state)
 
 
@@ -84,6 +80,14 @@ func combat_end_turn(run_id: String) -> void:
 	_handle(engine.combat_end_turn(run_id))
 
 
+func combat_use_tincture(run_id: String, slot_idx: int) -> void:
+	_handle(engine.combat_use_tincture(run_id, slot_idx))
+
+
+func buy_tincture(run_id: String, tincture_id: String) -> void:
+	_handle(engine.buy_tincture(run_id, tincture_id))
+
+
 func claim_forge_face(run_id: String, offer_idx: int, hero_idx: int, face_slot_idx: int) -> void:
 	_handle(engine.claim_forge_face(run_id, offer_idx, hero_idx, face_slot_idx))
 
@@ -94,6 +98,10 @@ func claim_relic(run_id: String, relic_id: String) -> void:
 
 func claim_bonus_gold_or_skip(run_id: String) -> void:
 	_handle(engine.claim_bonus_gold_or_skip(run_id))
+
+
+func reroll_draft_offers(run_id: String) -> void:
+	_handle(engine.reroll_draft_offers(run_id))
 
 
 func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_idx: int = 0) -> void:
@@ -113,8 +121,8 @@ func mark_cutscene_seen(cutscene_id: String) -> void:
 	meta_updated.emit(profile)
 
 
-func set_fast_daily_mode(enabled: bool) -> void:
-	profile = engine.store.set_fast_daily_mode(enabled)
+func set_fullscreen(enabled: bool) -> void:
+	profile = engine.store.set_fullscreen(enabled)
 	meta_updated.emit(profile)
 
 
@@ -127,6 +135,8 @@ func _handle(res: Dictionary) -> void:
 	if not bool(res.get("ok", false)):
 		request_failed.emit(str(res.get("error", "action failed")).to_lower())
 		return
+	if res.has("sfx") and not str(res["sfx"]).is_empty():
+		AudioManager.play_sfx(str(res["sfx"]), 0.04)
 	if res.has("msg"):
 		toast_feedback.emit(str(res["msg"]).to_lower())
 	current_state = res["state"]

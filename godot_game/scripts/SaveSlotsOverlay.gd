@@ -130,10 +130,7 @@ func populate_runs(runs: Array) -> void:
 		row.add_child(meta_row)
 
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/pin_location.png", "act %d" % int(r.get("act", 1)), Color(0.94, 0.88, 0.74))
-		if bool(r.get("is_daily", false)):
-			_add_chip(meta_row, RogueliteCatalog.ui_icon_res("icon_daily_eclipse", "ui/icons_extra/factions_twists/twist_blood_moon.png"), str(r.get("daily_date", "daily")), Color(0.98, 0.66, 0.44))
-		else:
-			_add_chip(meta_row, RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"), "asc %d" % int(r.get("ascension", 0)), Color(0.88, 0.76, 0.96))
+		_add_chip(meta_row, RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"), "asc %d" % int(r.get("ascension", 0)), Color(0.88, 0.76, 0.96))
 		_add_chip(meta_row, "res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png", str(int(r.get("gold", 0))), Color(1.0, 0.86, 0.36))
 
 		var b_load := _make_btn("resume", Vector2(856, 29), Vector2(154, 64), 22)

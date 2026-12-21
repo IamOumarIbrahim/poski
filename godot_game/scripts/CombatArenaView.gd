@@ -11,6 +11,7 @@ signal reroll_requested()
 signal allocate_requested(hero_idx: int, target_side: String, target_idx: int)
 signal undo_requested()
 signal end_turn_requested()
+signal use_tincture_requested(slot_idx: int)
 signal settings_requested()
 signal help_requested()
 
@@ -58,6 +59,7 @@ var _eclipse_panel: Panel = null
 var _eclipse_pips: Array[Panel] = []
 var _eclipse_lbl: Label = null
 var _callout_box: VBoxContainer = null
+var _tincture_row: HBoxContainer = null
 
 
 func setup(font_alagard: Font, tex_loader: Callable, living_sh: Shader, atmo_sh: Shader) -> void:
@@ -107,20 +109,22 @@ func _build_ui() -> void:
 	hud.size = Vector2(1824, 64)
 	add_child(hud)
 
-	var t_ico := _make_ico(_tex(RogueliteCatalog.ui_icon_res("icon_turn_bolt", "ui/icons_extra/status_stats/stat_initiative.png")), Vector2(18, 14), Vector2(36, 36), "turn")
+	var t_ico := _make_ico(_tex(RogueliteCatalog.ui_icon_res("icon_turn_bolt", "ui/icons_extra/status_stats/stat_initiative.png")), Vector2(20, 14), Vector2(36, 36), "turn")
 	hud.add_child(t_ico)
-	_turn_lbl = _make_lbl("1", Vector2(62, 14), Vector2(82, 36), 28, Color(0.96, 0.82, 0.46))
+	_turn_lbl = _make_lbl("1", Vector2(66, 14), Vector2(54, 36), 26, Color(0.96, 0.82, 0.46))
+	_turn_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud.add_child(_turn_lbl)
 
-	var g_ico := _make_ico(_tex("res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png"), Vector2(156, 14), Vector2(36, 36), "gold")
+	var g_ico := _make_ico(_tex("res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png"), Vector2(140, 14), Vector2(36, 36), "gold")
 	hud.add_child(g_ico)
-	_gold_lbl = _make_lbl("35", Vector2(200, 14), Vector2(96, 36), 26, Color(1.0, 0.86, 0.36))
+	_gold_lbl = _make_lbl("35", Vector2(186, 14), Vector2(76, 36), 26, Color(1.0, 0.86, 0.36))
+	_gold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud.add_child(_gold_lbl)
 
 	_duo_row = HBoxContainer.new()
-	_duo_row.position = Vector2(316, 12)
-	_duo_row.size = Vector2(440, 40)
-	_duo_row.add_theme_constant_override("separation", 14)
+	_duo_row.position = Vector2(282, 12)
+	_duo_row.size = Vector2(470, 40)
+	_duo_row.add_theme_constant_override("separation", 12)
 	hud.add_child(_duo_row)
 
 	_relic_row = HBoxContainer.new()
@@ -162,8 +166,8 @@ func _build_ui() -> void:
 
 	# Center Ashen Eclipse Pendulum Bar (☾ ☾ ✦ ☀ ☀ — between portrait columns, zero overlap!)
 	_eclipse_panel = Panel.new()
-	_eclipse_panel.position = Vector2(736, 92)
-	_eclipse_panel.size = Vector2(448, 76)
+	_eclipse_panel.position = Vector2(704, 88)
+	_eclipse_panel.size = Vector2(512, 92)
 	_eclipse_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ep_sb := StyleBoxFlat.new()
 	ep_sb.bg_color = Color(0.06, 0.05, 0.09, 0.88)
@@ -174,10 +178,10 @@ func _build_ui() -> void:
 	add_child(_eclipse_panel)
 
 	var pip_row := HBoxContainer.new()
-	pip_row.position = Vector2(18, 8)
-	pip_row.size = Vector2(412, 34)
+	pip_row.position = Vector2(12, 10)
+	pip_row.size = Vector2(488, 38)
 	pip_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	pip_row.add_theme_constant_override("separation", 10)
+	pip_row.add_theme_constant_override("separation", 12)
 	pip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_eclipse_panel.add_child(pip_row)
 
@@ -192,9 +196,9 @@ func _build_ui() -> void:
 	_eclipse_pips.clear()
 	for pi in range(5):
 		var pp := Panel.new()
-		pp.custom_minimum_size = Vector2(72, 32)
+		pp.custom_minimum_size = Vector2(88, 38)
 		pp.tooltip_text = pip_tips[pi]
-		var pl := _make_lbl(pip_syms[pi], Vector2.ZERO, Vector2(72, 32), 18, Color(0.86, 0.84, 0.78))
+		var pl := _make_lbl(pip_syms[pi], Vector2.ZERO, Vector2(88, 38), 17, Color(0.86, 0.84, 0.78))
 		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -203,28 +207,48 @@ func _build_ui() -> void:
 		pip_row.add_child(pp)
 		_eclipse_pips.append(pp)
 
-	_eclipse_lbl = _make_lbl("twilight balance", Vector2(12, 46), Vector2(424, 24), 17, Color(0.96, 0.86, 0.52))
+	_eclipse_lbl = _make_lbl("twilight balance", Vector2(12, 56), Vector2(488, 28), 18, Color(0.96, 0.86, 0.52))
 	_eclipse_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_eclipse_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.92))
+	_eclipse_lbl.add_theme_constant_override("outline_size", 2)
 	_eclipse_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_eclipse_panel.add_child(_eclipse_lbl)
 
 	# Center Floating Combat Callouts (Twilight Surge / Hollow Overclock / Duo & Relic procs)
 	_callout_box = VBoxContainer.new()
-	_callout_box.position = Vector2(704, 178)
+	_callout_box.position = Vector2(704, 188)
 	_callout_box.size = Vector2(512, 160)
 	_callout_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callout_box.add_theme_constant_override("separation", 6)
 	_callout_box.z_index = 4
 	add_child(_callout_box)
 
+	# 3-Slot Alchemical Tincture Belt (center lane, below callouts, above hint_bg)
+	var tinc_panel := Panel.new()
+	tinc_panel.position = Vector2(764, 634)
+	tinc_panel.size = Vector2(392, 68)
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(0.06, 0.05, 0.09, 0.90)
+	tsb.border_color = Color(0.56, 0.46, 0.30, 0.95)
+	tsb.set_border_width_all(2)
+	tsb.set_corner_radius_all(8)
+	tinc_panel.add_theme_stylebox_override("panel", tsb)
+	add_child(tinc_panel)
+
+	_tincture_row = HBoxContainer.new()
+	_tincture_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tincture_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tincture_row.add_theme_constant_override("separation", 18)
+	tinc_panel.add_child(_tincture_row)
+
 	# Center Floating Micro-Hint Pill (high-contrast backdrop over bright campfire/snow arenas!)
 	var hint_bg := Panel.new()
-	hint_bg.position = Vector2(710, 730)
+	hint_bg.position = Vector2(710, 724)
 	hint_bg.size = Vector2(500, 34)
 	hint_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hpsb := StyleBoxFlat.new()
-	hpsb.bg_color = Color(0.05, 0.04, 0.08, 0.80)
-	hpsb.border_color = Color(0.56, 0.46, 0.28, 0.65)
+	hpsb.bg_color = Color(0.05, 0.04, 0.08, 0.90)
+	hpsb.border_color = Color(0.56, 0.46, 0.28, 0.78)
 	hpsb.set_border_width_all(1)
 	hpsb.set_corner_radius_all(6)
 	hint_bg.add_theme_stylebox_override("panel", hpsb)
@@ -534,6 +558,7 @@ func refresh(run_state: Dictionary) -> void:
 	_rebuild_heroes(c, sel_target_mode, sel_kind, sel_icon)
 	_rebuild_enemies(c, sel_target_mode, sel_kind, sel_icon)
 	_rebuild_dice_tray(c)
+	_rebuild_tincture_belt()
 
 	# Play tactile VFX (lunges, hit shakes, slash/shield/heal flashes, callouts) from last action!
 	var fx_list: Array = c.get("fx_events", [])
@@ -664,7 +689,7 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, s
 		var h_key: String = "h_%s" % str(h["id"])
 		var h_prev_hp: int = int(_prev_hp_map.get(h_key, h_cur_hp))
 		_prev_hp_map[h_key] = h_cur_hp
-		_build_animated_hp_bar(card, Vector2(286, 52), Vector2(228, 26), h_prev_hp, h_cur_hp, h_max_hp, Color(0.76, 0.20, 0.24, 1.0))
+		_build_animated_hp_bar(card, Vector2(286, 52), Vector2(228, 26), h_prev_hp, h_cur_hp, h_max_hp, RogueliteCatalog.hp_color(h_cur_hp, h_max_hp))
 
 		if int(h.get("shield", 0)) > 0:
 			card.add_child(_make_ico(_tex("res://assets/ui/rpg_systems/classes_stats/class_vanguard.png"), Vector2(524, 48), Vector2(34, 34), "shield (%d): blocks incoming damage this turn (resets next turn unless iron wall duo is active)" % int(h["shield"])))
@@ -762,17 +787,53 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, 
 		card.add_child(pt)
 
 		# Name + HP + Shield on LEFT side of enemy card
-		var nm := _make_lbl(str(en["name"]).split(",")[0], Vector2(16, 12), Vector2(340, 32), 24, Color(0.98, 0.62, 0.56) if bool(en.get("is_boss", false)) else Color(0.94, 0.86, 0.78))
+		var is_boss_en: bool = bool(en.get("is_boss", false))
+		var nm := _make_lbl(str(en["name"]).split(",")[0], Vector2(16, 12), Vector2(306 if is_boss_en else 340, 32), 24, Color(0.98, 0.62, 0.56) if is_boss_en else Color(0.94, 0.86, 0.78))
 		nm.clip_text = true
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(nm)
+
+		if is_boss_en:
+			var tr: Dictionary = en.get("trait", {})
+			var p2: Dictionary = en.get("phase2", {})
+			var p2_active: bool = int(en.get("phase", 1)) >= 2
+			var tip_lines: Array[String] = []
+			if not tr.is_empty():
+				tip_lines.append("%s: %s" % [str(tr.get("name", "trait")).to_lower(), str(tr.get("desc", "")).to_lower()])
+			if not p2.is_empty():
+				tip_lines.append("phase ii (%s): %s" % [("active!" if p2_active else "50% hp"), str(p2.get("desc", "")).to_lower()])
+			var p2_badge := TextureRect.new()
+			p2_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			p2_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			p2_badge.texture = _tex(RogueliteCatalog.icon_res("boss_phase2"))
+			p2_badge.position = Vector2(328, 14)
+			p2_badge.size = Vector2(26, 26)
+			p2_badge.mouse_filter = Control.MOUSE_FILTER_PASS
+			p2_badge.tooltip_text = "\n".join(tip_lines)
+			p2_badge.modulate = Color(1.3, 0.72, 0.42, 1.0) if p2_active else Color(0.96, 0.86, 0.56, 0.88)
+			card.add_child(p2_badge)
+
+		# Hoverable Enemy Intent-Pool Inspector on portrait & name header
+		var cap_en: Dictionary = en
+		for hit_rect in [Rect2(366, 12, 262, 184), Rect2(16, 12, 306 if is_boss_en else 340, 32)]:
+			var en_insp := Control.new()
+			en_insp.position = hit_rect.position
+			en_insp.size = hit_rect.size
+			en_insp.mouse_filter = Control.MOUSE_FILTER_PASS
+			en_insp.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_valid_target else Control.CURSOR_HELP
+			en_insp.mouse_entered.connect(func() -> void: _show_enemy_inspect_popup(cap_en))
+			en_insp.mouse_exited.connect(func() -> void:
+				if _hero_inspect_popup != null:
+					_hero_inspect_popup.visible = false
+			)
+			card.add_child(en_insp)
 
 		var e_cur_hp: int = int(en["hp"])
 		var e_max_hp: int = maxi(1, int(en["hp_max"]))
 		var e_key: String = "e_%s" % str(en["uid"])
 		var e_prev_hp: int = int(_prev_hp_map.get(e_key, e_cur_hp))
 		_prev_hp_map[e_key] = e_cur_hp
-		_build_animated_hp_bar(card, Vector2(16, 52), Vector2(236, 26), e_prev_hp, e_cur_hp, e_max_hp, Color(0.84, 0.18, 0.24, 1.0))
+		_build_animated_hp_bar(card, Vector2(16, 52), Vector2(236, 26), e_prev_hp, e_cur_hp, e_max_hp, RogueliteCatalog.hp_color(e_cur_hp, e_max_hp), is_boss_en)
 
 		if int(en.get("shield", 0)) > 0:
 			card.add_child(_make_ico(_tex("res://assets/ui/rpg_systems/classes_stats/class_vanguard.png"), Vector2(262, 48), Vector2(34, 34), "enemy shield"))
@@ -795,12 +856,13 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, 
 			var intent_bar := Panel.new()
 			intent_bar.position = Vector2(16, 128)
 			intent_bar.size = Vector2(336, 64)
-			intent_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			intent_bar.mouse_filter = Control.MOUSE_FILTER_PASS
 			card.add_child(intent_bar)
 
 			var ikind: String = str(it.get("kind", "attack"))
 			var raw_val: int = int(it.get("value", 0))
 			var ival: int = CombatEngine.effective_enemy_intent_value(c, en)
+			intent_bar.tooltip_text = _intent_tip(ikind, ival, str(it.get("label", ikind)))
 			var i_ico := _intent_icon_tex(ikind)
 			intent_bar.add_child(_make_ico(i_ico, Vector2(12, 10), Vector2(44, 44), _intent_tip(ikind, ival, str(it.get("label", ikind)))))
 
@@ -855,6 +917,14 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, 
 					pill_bd = Color(1.0, 0.82, 0.34)
 				elif sel_kind == "poison":
 					e_pill = "click -> +%d poison" % int(prev_atk.get("val", 0))
+				elif sel_kind == "steal_shield":
+					var st_n: int = int(prev_atk.get("stolen", 0))
+					if st_n > 0:
+						e_pill = "steal %d (+%d sh)" % [st_n, st_n * 2]
+					else:
+						e_pill = "no shield (0)"
+						pill_bg = Color(0.14, 0.14, 0.18, 0.94)
+						pill_bd = Color(0.55, 0.55, 0.60)
 				elif hp_d > 0:
 					e_pill = "click -> -%d%s" % [hp_d, " (pierce)" if (bool(prev_atk.get("pierce", false)) and int(en.get("shield", 0)) > 0) else ""]
 				elif int(prev_atk.get("raw_dmg", 0)) > 0:
@@ -917,20 +987,20 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 		mini_p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		mini_p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		mini_p.texture = _tex(RogueliteCatalog.portrait_res(str(h["id"]), "calm"))
-		mini_p.position = Vector2(10, 8)
+		mini_p.position = Vector2(4, 4)
 		mini_p.size = Vector2(56, 40)
 		mini_p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(mini_p)
+		insp_hit.add_child(mini_p)
 
-		var hn := _make_lbl(str(h["name"]).split(",")[0], Vector2(72, 12), Vector2(196, 32), 21, Color(0.94, 0.86, 0.72))
+		var hn := _make_lbl(str(h["name"]).split(",")[0], Vector2(66, 8), Vector2(196, 32), 21, Color(0.94, 0.86, 0.72))
 		hn.clip_text = true
 		hn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(hn)
+		insp_hit.add_child(hn)
 
-		var i_badge := _make_lbl("i", Vector2(272, 14), Vector2(24, 28), 18, Color(0.76, 0.86, 0.96, 0.88))
+		var i_badge := _make_lbl("i", Vector2(266, 10), Vector2(24, 28), 18, Color(0.76, 0.86, 0.96, 0.88))
 		i_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		i_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(i_badge)
+		insp_hit.add_child(i_badge)
 
 		var lock_btn := _make_sq_btn(_tex(RogueliteCatalog.ui_icon_res("icon_lock_padlock", "ui/icons_extra/utility/icon_locked_padlock.png")), Vector2(304, 6), Vector2(46, 46), "lock die against reroll")
 		lock_btn.disabled = (not alive or used)
@@ -1050,7 +1120,7 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 		holder.add_child(die_btn)
 
 
-func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp: int, cur_hp: int, max_hp: int, fill_col: Color) -> void:
+func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp: int, cur_hp: int, max_hp: int, fill_col: Color, show_phase_notch: bool = false) -> void:
 	var hp_bg := ColorRect.new()
 	hp_bg.color = Color(0.14, 0.05, 0.07, 0.95)
 	hp_bg.position = pos
@@ -1096,9 +1166,23 @@ func _build_animated_hp_bar(parent: Control, pos: Vector2, sz: Vector2, prev_hp:
 		hp_trail.visible = false
 		hp_fill.size.x = inner_w * cur_r
 
-	var hpl := _make_lbl("%d/%d" % [cur_hp, max_hp], pos, sz, 19, Color(0.98, 0.94, 0.88))
+	if show_phase_notch:
+		var notch := ColorRect.new()
+		notch.color = Color(0.98, 0.82, 0.34, 0.90)
+		notch.position = Vector2(pos.x + sz.x * 0.5 - 1.0, pos.y)
+		notch.size = Vector2(2.0, sz.y)
+		notch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(notch)
+
+	var hpl := _make_lbl("%d/%d" % [cur_hp, max_hp], pos, sz, 19, Color.WHITE)
 	hpl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hpl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hpl.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.04, 0.96))
+	hpl.add_theme_constant_override("outline_size", 4)
+	hpl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	hpl.add_theme_constant_override("shadow_offset_x", 1)
+	hpl.add_theme_constant_override("shadow_offset_y", 2)
+	hpl.add_theme_constant_override("shadow_outline_size", 2)
 	hpl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(hpl)
 
@@ -1176,7 +1260,8 @@ func _update_eclipse_bar(eclipse_val: int, next_bonus: int, preview_delta: int =
 			psb.shadow_color = Color(dst_border.r, dst_border.g, dst_border.b, 0.55)
 			psb.shadow_size = 6
 		pp.add_theme_stylebox_override("panel", psb)
-		pl.add_theme_color_override("font_color", Color(0.06, 0.04, 0.06) if is_act else (dst_border if is_dst else Color(0.68, 0.65, 0.60)))
+		var act_text_col := Color(1.0, 0.97, 0.92) if pi <= 1 else Color(0.07, 0.05, 0.06)
+		pl.add_theme_color_override("font_color", act_text_col if is_act else (dst_border if is_dst else Color(0.84, 0.82, 0.78)))
 
 	var bonus_tag: String = ("  |  next +%d" % next_bonus) if next_bonus > 0 else ""
 	var e_txt: String = "twilight balance" + bonus_tag
@@ -1328,14 +1413,20 @@ func _spawn_combat_callout(txt: String, col_key: String) -> void:
 
 
 func _populate_statuses(row: HBoxContainer, statuses: Dictionary) -> void:
-	for k in ["poison", "shock", "blessed", "empower", "ember_ward", "hollowed"]:
+	for k in ["poison", "shock", "blessed", "empower", "ember_ward", "hollowed", "revenge"]:
 		var v: int = int(statuses.get(k, 0))
 		if v <= 0:
 			continue
 		var box := HBoxContainer.new()
 		box.add_theme_constant_override("separation", 3)
 		box.tooltip_text = _status_tip(k, v)
-		var ico_path: String = RogueliteCatalog.ui_icon_res("icon_shocked", "ui/icons_extra/status_stats/status_shocked.png") if k == "shock" else ("res://assets/ui/icons_extra/status_stats/status_%s.png" % ("inspired" if k == "empower" else ("poisoned" if k == "poison" else k)))
+		var ico_path: String = ""
+		if k == "shock":
+			ico_path = RogueliteCatalog.ui_icon_res("icon_shocked", "ui/icons_extra/status_stats/status_shocked.png")
+		elif k == "revenge":
+			ico_path = RogueliteCatalog.icon_res("revenge")
+		else:
+			ico_path = "res://assets/ui/icons_extra/status_stats/status_%s.png" % ("inspired" if k == "empower" else ("poisoned" if k == "poison" else k))
 		var ic := TextureRect.new()
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1481,7 +1572,7 @@ func _show_hero_inspect_popup(h: Dictionary) -> void:
 	var hp_ico := _make_ico(_tex("res://assets/ui/rpg_systems/classes_stats/stat_con.png"), Vector2(726, 18), Vector2(28, 28), "")
 	hp_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero_inspect_popup.add_child(hp_ico)
-	var hp_val := _make_lbl("%d/%d" % [int(h.get("hp", 0)), int(h.get("hp_max", 0))], Vector2(758, 18), Vector2(72, 30), 23, Color(0.96, 0.68, 0.64))
+	var hp_val := _make_lbl("%d/%d" % [int(h.get("hp", 0)), int(h.get("hp_max", 0))], Vector2(758, 18), Vector2(72, 30), 23, RogueliteCatalog.hp_color(int(h.get("hp", 0)), int(h.get("hp_max", 0))))
 	hp_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hero_inspect_popup.add_child(hp_val)
 
@@ -1540,6 +1631,154 @@ func _show_hero_inspect_popup(h: Dictionary) -> void:
 	_hero_inspect_popup.visible = true
 
 
+func _rebuild_tincture_belt() -> void:
+	if _tincture_row == null:
+		return
+	for ch in _tincture_row.get_children():
+		ch.queue_free()
+	var tinctures: Array = _run_state.get("tinctures", [])
+	for slot_idx in range(3):
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(56, 56)
+		var bsb := StyleBoxFlat.new()
+		bsb.set_corner_radius_all(6)
+		if slot_idx < tinctures.size():
+			var tinc: Dictionary = tinctures[slot_idx]
+			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			b.tooltip_text = "%s: %s\n(click to drink — free action)" % [str(tinc.get("name", "")).to_lower(), str(tinc.get("desc", "")).to_lower()]
+			bsb.bg_color = Color(0.12, 0.10, 0.16, 0.94)
+			bsb.border_color = Color(0.84, 0.68, 0.34, 0.95)
+			bsb.set_border_width_all(2)
+			b.add_theme_stylebox_override("normal", bsb)
+			var bsbh := bsb.duplicate() as StyleBoxFlat
+			bsbh.bg_color = Color(0.20, 0.16, 0.10, 0.98)
+			bsbh.border_color = Color(1.0, 0.90, 0.56)
+			b.add_theme_stylebox_override("hover", bsbh)
+			b.add_theme_stylebox_override("pressed", bsbh)
+			var ico := TextureRect.new()
+			ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ico.texture = _tex(RogueliteCatalog.icon_res(str(tinc.get("icon", "ui/roguelite/tinc_hearth_elixir.png"))))
+			ico.set_anchors_preset(Control.PRESET_FULL_RECT)
+			ico.offset_left = 6
+			ico.offset_right = -6
+			ico.offset_top = 6
+			ico.offset_bottom = -6
+			ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(ico)
+			var cap_slot: int = slot_idx
+			b.pressed.connect(func() -> void:
+				AudioManager.play_sfx("click", 0.05)
+				use_tincture_requested.emit(cap_slot)
+			)
+		else:
+			b.disabled = true
+			b.tooltip_text = "empty tincture slot"
+			bsb.bg_color = Color(0.04, 0.04, 0.06, 0.65)
+			bsb.border_color = Color(0.28, 0.24, 0.20, 0.55)
+			bsb.set_border_width_all(1)
+			b.add_theme_stylebox_override("normal", bsb)
+			b.add_theme_stylebox_override("disabled", bsb)
+		_tincture_row.add_child(b)
+
+
+func _show_enemy_inspect_popup(en: Dictionary) -> void:
+	if _hero_inspect_popup == null or en.is_empty():
+		return
+	for ch in _hero_inspect_popup.get_children():
+		ch.queue_free()
+	var pid: String = str(en.get("portrait_id", "alchemist_boss"))
+	var is_boss_en: bool = bool(en.get("is_boss", false))
+	var is_rev: bool = bool(en.get("is_revenge_hero", false)) or int(en.get("statuses", {}).get("revenge", 0)) > 0
+
+	var pt := TextureRect.new()
+	pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pt.texture = _tex(RogueliteCatalog.portrait_res(pid, str(en.get("expression", "aggression"))))
+	pt.position = Vector2(22, 20)
+	pt.size = Vector2(142, 100)
+	pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_inspect_popup.add_child(pt)
+	var pfr := _make_ico(_tex("res://assets/ui/frames/frame_portrait.png"), Vector2(18, 16), Vector2(150, 108), "")
+	pfr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_inspect_popup.add_child(pfr)
+
+	var nm_col := Color(0.98, 0.62, 0.56) if is_boss_en else Color(0.98, 0.84, 0.44)
+	var nm := _make_lbl(str(en.get("name", pid)), Vector2(184, 16), Vector2(510, 34), 28, nm_col)
+	_hero_inspect_popup.add_child(nm)
+
+	var hp_ico := _make_ico(_tex("res://assets/ui/rpg_systems/classes_stats/stat_con.png"), Vector2(726, 18), Vector2(28, 28), "")
+	hp_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_inspect_popup.add_child(hp_ico)
+	var hp_val := _make_lbl("%d/%d" % [int(en.get("hp", 0)), int(en.get("hp_max", 0))], Vector2(758, 18), Vector2(72, 30), 23, RogueliteCatalog.hp_color(int(en.get("hp", 0)), int(en.get("hp_max", 0))))
+	hp_val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hero_inspect_popup.add_child(hp_val)
+
+	var sub_lines: Array[String] = []
+	if is_boss_en:
+		var tr: Dictionary = en.get("trait", {})
+		var p2: Dictionary = en.get("phase2", {})
+		if not tr.is_empty():
+			sub_lines.append("%s: %s" % [str(tr.get("name", "trait")).to_lower(), str(tr.get("desc", "")).to_lower()])
+		if not p2.is_empty():
+			var p2_state: String = "active!" if int(en.get("phase", 1)) >= 2 else "at 50% hp"
+			sub_lines.append("phase ii (%s): %s" % [p2_state, str(p2.get("desc", "")).to_lower()])
+	elif is_rev:
+		sub_lines.append("revenge: spurned at the hearth — 50% chance each turn to act twice!")
+	else:
+		sub_lines.append("intent pool — possible actions each turn:")
+	var sub_lbl := _make_lbl("\n".join(sub_lines), Vector2(184, 54), Vector2(640, 68), 20, Color(0.90, 0.90, 0.82))
+	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hero_inspect_popup.add_child(sub_lbl)
+
+	var pool: Array = en.get("intents", [])
+	if pool.is_empty():
+		var ecat: Dictionary = RogueliteCatalog.get_enemies().get(str(en.get("id", "")), {})
+		pool = ecat.get("intents", [])
+	var grid := GridContainer.new()
+	grid.columns = 2 if pool.size() <= 4 else 3
+	grid.position = Vector2(20, 134)
+	grid.size = Vector2(808, 190)
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_inspect_popup.add_child(grid)
+
+	var cur_lbl: String = str(en.get("intent", {}).get("label", ""))
+	var tile_w: float = 396.0 if grid.columns == 2 else 260.0
+	for it_raw in pool:
+		if typeof(it_raw) != TYPE_DICTIONARY:
+			continue
+		var it: Dictionary = it_raw
+		var ikind: String = str(it.get("kind", "attack"))
+		var ival: int = int(it.get("value", 0))
+		var ilbl: String = str(it.get("label", ikind))
+		var is_cur: bool = (not cur_lbl.is_empty() and ilbl == cur_lbl)
+		var tile := Panel.new()
+		tile.custom_minimum_size = Vector2(tile_w, 86)
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tsb := StyleBoxFlat.new()
+		tsb.bg_color = Color(0.18, 0.14, 0.08, 0.96) if is_cur else Color(0.10, 0.09, 0.13, 0.94)
+		tsb.border_color = Color(0.98, 0.84, 0.40) if is_cur else Color(0.42, 0.36, 0.26)
+		tsb.set_border_width_all(2 if is_cur else 1)
+		tsb.set_corner_radius_all(6)
+		tile.add_theme_stylebox_override("panel", tsb)
+
+		var ico := _make_ico(_intent_icon_tex(ikind), Vector2(12, 13), Vector2(56, 56), "")
+		ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(ico)
+
+		var vl := _make_lbl(str(ival), Vector2(78, 8), Vector2(64, 38), 32, Color(0.98, 0.86, 0.46))
+		tile.add_child(vl)
+
+		var fl := _make_lbl(ilbl, Vector2(78, 46), Vector2(tile_w - 88.0, 28), 19, Color(0.88, 0.86, 0.78))
+		fl.clip_text = true
+		tile.add_child(fl)
+		grid.add_child(tile)
+
+	_hero_inspect_popup.visible = true
+
+
 func _make_text_sq_btn(txt: String, pos: Vector2, sz: Vector2, tip: String) -> TextureButton:
 	var b := TextureButton.new()
 	b.ignore_texture_size = true
@@ -1584,6 +1823,7 @@ static func _status_tip(k: String, v: int) -> String:
 		"empower":    return "empower (+%d): adds +%d power to the next die cast this turn" % [v, v]
 		"ember_ward": return "ember ward (%d): blocks the next negative status (poison, shock, or hollowed)" % v
 		"hollowed":   return "hollowed (%d): turns this hero's next non-blank roll into a blank face" % v
+		"revenge":    return "revenge: spurned at the hearth — 50% chance each turn to act twice!"
 		_:            return "%s: %d" % [k.replace("_", " "), v]
 
 

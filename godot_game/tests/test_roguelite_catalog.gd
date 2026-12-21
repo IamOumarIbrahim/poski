@@ -28,8 +28,8 @@ static func run() -> String:
 			if not _exists(ip):
 				return "Missing face icon %s for hero %s" % [ip, hid]
 
-	if RogueliteCatalog.DUO_SYNERGIES.size() != 14:
-		return "Expected 14 Duo Synergies (25/25 lore hero coverage), got %d" % RogueliteCatalog.DUO_SYNERGIES.size()
+	if RogueliteCatalog.DUO_SYNERGIES.size() != 18:
+		return "Expected 18 Duo Synergies (25/25 lore hero coverage), got %d" % RogueliteCatalog.DUO_SYNERGIES.size()
 	for d in RogueliteCatalog.DUO_SYNERGIES:
 		var pair: Array = d["pair"]
 		if not heroes.has(pair[0]) or not heroes.has(pair[1]):
@@ -89,7 +89,7 @@ static func run() -> String:
 	for key in [
 		"pin_skirmish", "pin_elite", "pin_forge", "pin_vault", "pin_curio",
 		"icon_reroll", "icon_undo", "icon_lethal_skull", "icon_intent_attack", "icon_intent_aoe",
-		"icon_duo_synergy", "icon_daily_eclipse", "icon_end_turn", "icon_random", "icon_promote",
+		"icon_duo_synergy", "icon_end_turn", "icon_random", "icon_promote",
 		"icon_recruit", "icon_heal_camp", "icon_cleave", "icon_vampiric", "icon_cantrip",
 		"icon_execute", "icon_copy_mirror", "icon_ascension", "icon_gallery",
 		"icon_shocked", "icon_turn_bolt", "icon_lock_padlock", "icon_settings_gear",
@@ -98,7 +98,15 @@ static func run() -> String:
 		if not _exists("res://assets/ui/roguelite/%s.png" % key):
 			return "Missing bespoke roguelite UI icon: %s.png" % key
 
-	if RogueliteCatalog.ASCENSION_RULES.size() != 21 or RogueliteCatalog.DAILY_MODIFIERS.size() != 10:
-		return "Expected 21 Ascension rules (0-20) and 10 Daily Modifiers"
+	if RogueliteCatalog.ASCENSION_RULES.size() != 21:
+		return "Expected 21 Ascension rules (0-20)"
+
+	if RogueliteCatalog.TINCTURES.size() != 6:
+		return "Expected 6 Alchemical Tinctures, got %d" % RogueliteCatalog.TINCTURES.size()
+	for tid in RogueliteCatalog.TINCTURES.keys():
+		var t: Dictionary = RogueliteCatalog.TINCTURES[tid]
+		var tip: String = RogueliteCatalog.icon_res(str(t["icon"]))
+		if not _exists(tip):
+			return "Missing tincture icon: %s" % tip
 
 	return ""

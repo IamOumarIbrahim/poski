@@ -45,7 +45,7 @@
 
 ## Read the Comics — Vol. 1 & Vol. 2
 
-**2 volumes · 11 issues · 33 pages** of noir ink graphic novels exploring all 25 heroes, 14 duo bonds, and Ashenspire's hidden past. Expand any issue below to read right here, or use the [**Master Anthology & Chronological Reading Order**](docs/comics/README.md).
+**2 volumes · 11 issues · 33 pages** of noir ink graphic novels exploring all 25 heroes, 18 duo bonds, and Ashenspire's hidden past. Expand any issue below to read right here, or use the [**Master Anthology & Chronological Reading Order**](docs/comics/README.md).
 
 <table>
   <tr>
@@ -195,8 +195,8 @@ The entire game is pure, dependency-free GDScript with decoupled engine logic (`
 
 | What you want to add | Where to edit | Effort |
 |---|---|---|
-| **A new Relic or Daily Modifier** | `godot_game/scripts/data/RogueliteCatalog.gd` + `CombatEngine.gd` | ~20 lines |
-| **A new Forgeable Die Face** | `RogueliteCatalog.get_forge_faces()` + `CombatEngine._resolve_face()` | ~15 lines |
+| **A new Relic or Duo Synergy** | `godot_game/scripts/data/RogueliteCatalog.gd` + `CombatEngine.gd` | ~20 lines |
+| **A new Forgeable Die Face** | `RogueliteCatalog.get_forge_faces()` + `CombatEngine.allocate_die()` | ~15 lines |
 | **A new Mystery Curio event** | `RogueliteCatalog.CURIOS` + `RogueliteEngine.resolve_curio()` | ~20 lines |
 | **Combat juice (hit-stop, floating damage, hotkeys)** | `godot_game/scripts/CombatArenaView.gd` | 1 file |
 | **A custom hero soundtrack** | Drop `<hero_id>.ogg` into `godot_game/assets/audio/music/themes/` | 0 code |

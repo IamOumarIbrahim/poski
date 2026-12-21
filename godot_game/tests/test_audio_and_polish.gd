@@ -3,7 +3,7 @@ extends RefCounted
 
 ## 1-to-1 V-Model Verification for:
 ## 1. Anti-mirror-self enemy spawning across all 25 heroes & all 3 acts
-## 2. All 8 seamless music loops & all 58 registered combat/item/vocal SFX files
+## 2. All 10 seamless music loops & all 58 registered combat/item/vocal SFX files
 ## 3. Gendered/creature hurt & death vocal mapping for 25/25 characters
 ## 4. Exact SFX + vocal event emission for every die face mechanic & combat outcome
 
@@ -39,7 +39,7 @@ static func run(audio_mgr: Node) -> String:
 		if squad_ids.has(ep):
 			return "CombatEngine.start_combat failed to sanitize mirror enemy portrait %s" % ep
 
-	# 2. Verify all 8 seamless loop OGGs load with loop=true
+	# 2. Verify all 10 seamless loop OGGs load with loop=true
 	for track_id in audio_mgr.MUSIC_PATHS.keys():
 		var path: String = str(audio_mgr.MUSIC_PATHS[track_id])
 		var st: AudioStream = audio_mgr._load_audio_stream(path)
@@ -224,9 +224,9 @@ static func run(audio_mgr: Node) -> String:
 	if int(audio_mgr._audio_epoch) <= ep_before:
 		return "Regression: AudioManager.stop_all() did not bump _audio_epoch!"
 
-	# 8. Verify all 166 Eleven v4 Voicelines (150 hero lines + 12 narrator stingers + 4 cutscene narrations)
+	# 8. Verify all 162 Eleven v4 Voicelines (150 hero lines + 12 narrator stingers)
 	#    exist, parse cleanly as valid PCM WAVs, and route uniformly to the adjustable Voice bus!
-	var voice_slots := ["select", "attack", "crit", "defend", "hurt", "blank"]
+	var voice_slots := ["select", "deselect", "attack", "crit", "defend", "hurt", "blank"]
 	for hid in RogueliteCatalog.HERO_ORDER:
 		for sl in voice_slots:
 			var vp: String = ProjectSettings.globalize_path("res://assets/audio/voices/heroes/%s/%s.wav" % [hid, sl])
@@ -249,15 +249,6 @@ static func run(audio_mgr: Node) -> String:
 		var nw: AudioStreamWAV = audio_mgr.parse_wav_bytes(nf.get_buffer(nf.get_length()))
 		if nw == null or nw.data.size() < 8000:
 			return "Corrupt/empty narrator stinger WAV: %s.wav" % nk
-
-	for cid in ["prologue", "act2", "act3", "act4"]:
-		var cp: String = ProjectSettings.globalize_path("res://assets/cutscenes/%s_narration.wav" % cid)
-		if not FileAccess.file_exists(cp):
-			return "Missing cutscene narration WAV: %s_narration.wav" % cid
-		var cf := FileAccess.open(cp, FileAccess.READ)
-		var cw: AudioStreamWAV = audio_mgr.parse_wav_bytes(cf.get_buffer(cf.get_length()))
-		if cw == null or cw.data.size() < 100000:
-			return "Corrupt/empty cutscene narration WAV: %s_narration.wav" % cid
 
 	if audio_mgr._hero_voice_player == null or audio_mgr._narrator_player == null:
 		return "AudioManager missing dedicated _hero_voice_player or _narrator_player!"
@@ -327,15 +318,27 @@ static func run(audio_mgr: Node) -> String:
 		return "AudioManager allowed >1 concurrent speaker after play_hero_voice!"
 	audio_mgr.play_hero_voice("stephan", "crit", false)
 	audio_mgr.play_narrator("total_umbra", false)
-	audio_mgr.play_vocal_reaction("celeste", "hurt", 0.0, false)
+	audio_mgr.play_vocal_reaction("celeste", "hurt", 0.0, false, 0.7)
+	audio_mgr.play_sfx("strike", 0.05, 1.0, 0.7)
 	if audio_mgr.active_speaker_count() > 1:
-		return "AudioManager allowed >1 concurrent speaker on non-forced calls!"
-	# Rapid play 1.0s later (even if previous line finished): global cooldown MUST silence rapid chatter!
+		return "AudioManager allowed >1 concurrent spoken voiceline!"
+	var last_sfx_idx: int = (audio_mgr._sfx_idx - 1 + audio_mgr._sfx_players.size()) % audio_mgr._sfx_players.size()
+	if absf(audio_mgr._sfx_players[last_sfx_idx].position.x - 960.0) <= 500.0:
+		return "Wider 2D panning did not shift SFX player far enough from center"
+	# Rapid play 1.0s later (even if previous line finished): global cooldown MUST silence rapid spoken chatter, while allowing hurt groans (>0.35s)!
 	audio_mgr.stop_voices()
 	audio_mgr._clock_override_sec = 101.0
-	var sp_fast: Dictionary = audio_mgr.pick_single_combat_speaker(aoeh_events, srng, audio_mgr)
+	var spoken_only_events := [
+		{"actor_id": "mc_default", "voice_line": "hurt"},
+		{"actor_id": "feathered_armor", "voice_line": "hurt"},
+		{"actor_id": "celeste", "voice_line": "hurt"},
+	]
+	var sp_fast: Dictionary = audio_mgr.pick_single_combat_speaker(spoken_only_events, srng, audio_mgr)
 	if not sp_fast.is_empty():
 		return "Rapid-play global cooldown (2.8s) failed to silence quick chatter at +1.0s: %s" % str(sp_fast)
+	var voc_fast: Dictionary = audio_mgr.pick_combat_vocal_reaction(aoeh_events, srng, audio_mgr)
+	if str(voc_fast.get("type", "")) != "vocal":
+		return "Hurt/death vocal reaction should be available at +1.0s (>0.35s vocal cooldown): %s" % str(voc_fast)
 	# At +3.5s: global cooldown expired, but mc_default is still on 6.0s actor cooldown -> MUST pick another hero!
 	audio_mgr._clock_override_sec = 103.5
 	for _k in range(15):
@@ -404,5 +407,118 @@ static func run(audio_mgr: Node) -> String:
 	CombatEngine.allocate_die(cp, 1, "enemy", 1)
 	if bool(cp["enemies"][1]["alive"]):
 		return "preview_attack_on_enemy predicted lethal execute, but enemy survived!"
+
+	# 6. Verify district/biome reverb, character motifs, and music ducking hooks
+	audio_mgr.set_reverb_for_context(1, "combat", "boss", "01_cathedral_street.png")
+	if audio_mgr._current_reverb_zone != "cathedral_quarter" or audio_mgr._voice_reverb.room_size < 0.40 or audio_mgr._sfx_reverb == null:
+		return "set_reverb_for_context failed for cathedral boss"
+	audio_mgr.set_reverb_for_context(1, "tavern")
+	if audio_mgr._current_reverb_zone != "tavern":
+		return "set_reverb_for_context failed for tavern"
+	audio_mgr.play_character_motif("mc_default")
+	if not audio_mgr._motif_cache.has("mc_default") or not (audio_mgr._motif_cache["mc_default"] is AudioStreamWAV):
+		return "play_character_motif did not cache AudioStreamWAV for mc_default"
+	audio_mgr.duck_music(true)
+	if not audio_mgr._is_ducked:
+		return "duck_music(true) did not set _is_ducked"
+	audio_mgr.duck_music(false)
+	if audio_mgr._is_ducked:
+		return "duck_music(false) did not clear _is_ducked"
+
+	# 7. Verify Master limiter, Music LPF muffle, Ambience bus + looping bed, 2D panner, and sub-bass thud
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	if master_idx < 0 or AudioServer.get_bus_effect_count(master_idx) < 1 or not (AudioServer.get_bus_effect(master_idx, 0) is AudioEffectLimiter):
+		return "Master bus missing AudioEffectLimiter"
+	var music_idx: int = AudioServer.get_bus_index("Music")
+	if music_idx < 0 or audio_mgr._music_lpf == null:
+		return "Music bus missing AudioEffectLowPassFilter"
+	audio_mgr.set_music_muffled(true, 0.0)
+	if not audio_mgr._is_music_muffled or not is_equal_approx(audio_mgr._music_lpf.cutoff_hz, 1200.0):
+		return "set_music_muffled(true) did not drop cutoff_hz to 1200 Hz"
+	audio_mgr.set_music_muffled(false, 0.0)
+	if audio_mgr._is_music_muffled or not is_equal_approx(audio_mgr._music_lpf.cutoff_hz, 20500.0):
+		return "set_music_muffled(false) did not restore cutoff_hz to 20500 Hz"
+	if AudioServer.get_bus_index("Ambience") < 0:
+		return "Ambience bus missing from AudioBusLayout"
+	audio_mgr.play_ambience("tavern_hearth")
+	if not audio_mgr._amb_cache.has("tavern_hearth") or (audio_mgr._amb_cache["tavern_hearth"] as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_FORWARD:
+		return "play_ambience('tavern_hearth') did not cache a LOOP_FORWARD AudioStreamWAV"
+	audio_mgr.play_sub_thud(0.8, 0.3)
+	if audio_mgr._sub_thud_wav == null or not (audio_mgr._sfx_players[0] is AudioStreamPlayer2D):
+		return "play_sub_thud or AudioStreamPlayer2D setup failed"
+
+	# 8. Verify 0.2s voiceline fade-in and fade-out envelope
+	var fade_wav := AudioStreamWAV.new()
+	fade_wav.mix_rate = 24000
+	fade_wav.stereo = false
+	fade_wav.format = AudioStreamWAV.FORMAT_16_BITS
+	var fbytes := PackedByteArray()
+	fbytes.resize(24000 * 2)
+	for fi in range(24000):
+		fbytes.encode_s16(fi * 2, 16000)
+	fade_wav.data = fbytes
+	audio_mgr.apply_wav_fade(fade_wav, 0.2)
+	if fade_wav.data.decode_s16(0) != 0 or fade_wav.data.decode_s16((24000 - 1) * 2) != 0 or fade_wav.data.decode_s16(12000 * 2) < 15900:
+		return "apply_wav_fade did not produce expected 0.2s fade-in/out envelope"
+
+	# 9. Exhaustive 25-hero voice routing proof (ZERO mid-combat narrator theft + exact actor_id match)
+	for hid_raw in RogueliteCatalog.HERO_ORDER:
+		var hid: String = str(hid_raw)
+		var h_tmpl: Dictionary = (heroes_cat[hid] as Dictionary).duplicate(true)
+		h_tmpl["hp"] = int(h_tmpl["hp_max"])
+		h_tmpl["tier"] = 1
+		var c_run := {"act": 1, "ascension": 0, "relics": [], "squad": [h_tmpl]}
+		var c_state := CombatEngine.start_combat(c_run, ["en_alley_cutthroat"], "skirmish", "01_cathedral_street.png", rng)
+		c_state["eclipse"] = 1 # Shifting -1 via strike lands on 0 (formerly triggered twilight_surge!)
+		c_state["heroes"][0]["used"] = false
+		c_state["heroes"][0]["rolled_face"] = RogueliteCatalog.face("strike", 6, "strike 6", "enemy")
+		var alloc_res := CombatEngine.allocate_die(c_state, 0, "enemy", 0)
+		if not bool(alloc_res.get("ok", false)):
+			return "25-hero voice proof: allocate_die failed for %s" % hid
+		var evs: Array = c_state.get("events", [])
+		for ev_raw in evs:
+			if typeof(ev_raw) == TYPE_DICTIONARY and not str((ev_raw as Dictionary).get("narrator", "")).is_empty():
+				return "Mid-combat narrator leaked on %s strike (e.g. twilight_surge): %s" % [hid, str(ev_raw)]
+		var chosen: Dictionary = audio_mgr.pick_single_combat_speaker(evs, srng)
+		if str(chosen.get("type", "")) != "hero" or str(chosen.get("actor_id", "")) != hid or not (str(chosen.get("line", "")) in ["attack", "crit"]):
+			return "25-hero voice proof failed for %s: got %s" % [hid, str(chosen)]
+		var voc_enemy: Dictionary = audio_mgr.pick_combat_vocal_reaction(evs, srng, null, hid)
+		if str(voc_enemy.get("type", "")) != "vocal" or str(voc_enemy.get("actor_id", "")) == hid:
+			return "Concurrent enemy groan failed during %s strike: got %s" % [hid, str(voc_enemy)]
+
+	# 10. Verify end_player_turn does NOT leak next-turn blank voice_line into enemy-turn events
+	var turn_run := {"act": 1, "ascension": 0, "relics": [], "squad": []}
+	for hid in ["mc_default", "jinn", "celeste"]:
+		var ht: Dictionary = (heroes_cat[hid] as Dictionary).duplicate(true)
+		ht["hp"] = int(ht["hp_max"])
+		ht["tier"] = 1
+		turn_run["squad"].append(ht)
+	var tc := CombatEngine.start_combat(turn_run, ["en_alley_cutthroat"], "skirmish", "01_cathedral_street.png", rng)
+	tc["heroes"][1]["faces"] = [RogueliteCatalog.face("blank", 0, "blank", "self")]
+	CombatEngine.end_player_turn(tc, rng)
+	for ev_raw in tc.get("events", []):
+		if typeof(ev_raw) == TYPE_DICTIONARY:
+			var evd: Dictionary = ev_raw
+			if not str(evd.get("narrator", "")).is_empty():
+				return "end_player_turn leaked mid-combat narrator: %s" % str(evd)
+			if str(evd.get("voice_line", "")) == "blank":
+				return "end_player_turn leaked next-turn blank voice_line into enemy-turn batch: %s" % str(evd)
+
+	# 11. Verify lethal _hit_hero emits death vocal ONLY (never spoken hurt) + exclude_actor_id skips self-groan
+	var dead_run := {"act": 1, "ascension": 0, "relics": [], "squad": []}
+	for hid in ["mc_default", "jinn", "celeste"]:
+		var ht2: Dictionary = (heroes_cat[hid] as Dictionary).duplicate(true)
+		ht2["hp"] = 1
+		ht2["tier"] = 1
+		dead_run["squad"].append(ht2)
+	var dc := CombatEngine.start_combat(dead_run, ["en_alley_cutthroat"], "skirmish", "01_cathedral_street.png", rng)
+	dc["events"] = []
+	CombatEngine._hit_hero(dc, 1, 10, "")
+	for ev_raw in dc.get("events", []):
+		if typeof(ev_raw) == TYPE_DICTIONARY and str((ev_raw as Dictionary).get("voice_line", "")) == "hurt":
+			return "Lethal _hit_hero emitted spoken 'hurt' voiceline on dying hero!"
+	var self_hurt_evs := [{"actor_id": "mc_default", "voice_line": "hurt", "vocal": "hurt"}]
+	if not audio_mgr.pick_combat_vocal_reaction(self_hurt_evs, srng, null, "mc_default").is_empty():
+		return "pick_combat_vocal_reaction did not exclude speaking hurt hero from double-groaning!"
 
 	return ""

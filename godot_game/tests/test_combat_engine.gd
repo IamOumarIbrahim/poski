@@ -8,7 +8,7 @@ static func run() -> String:
 	rng.seed = 4242
 	var heroes_cat := RogueliteCatalog.get_heroes()
 	var run_st := {
-		"act": 1, "ascension": 0, "daily_modifier": {},
+		"act": 1, "ascension": 0,
 		"relics": ["relic_voss_coil", "relic_ember_lantern"],
 		"squad": [
 			{"id": "mc_default", "name": "Kaelia", "role": "striker", "hp": 22, "hp_max": 22, "tier": 1, "faces": heroes_cat["mc_default"]["faces"].duplicate(true)},
@@ -126,17 +126,72 @@ static func run() -> String:
 	if int(prev_fb[1]["after_shield"]) != 7 or not bool(prev_fb[1]["lethal"]):
 		return "Regression: compute_incoming_preview did not fall back to first living hero when target dead!"
 
-	# 5. Alchemical Fog enemy poison intent must honestly match actual applied poison!
-	var fog_run := run_st.duplicate(true)
-	fog_run["daily_modifier"] = {"id": "mod_alchemical_fog", "name": "Alchemical Fog"}
-	var cf := CombatEngine.start_combat(fog_run, ["en_plague_brewer"], "skirmish", "01_cathedral_street.png", rng)
-	cf["enemies"][0]["intent"] = {"kind": "poison", "value": 3, "target_hero_idx": 0}
-	cf["heroes"][0]["statuses"]["ember_ward"] = 0
-	cf["heroes"][0]["statuses"]["poison"] = 0
-	# Ensure _roll_enemy_intents bakes +1 into intent value and end_player_turn does not add a hidden extra +1
-	CombatEngine.end_player_turn(cf, rng)
-	# Poison applied was 3 (not 4), then decayed by 1 on end of turn -> 2 remaining!
-	if int(cf["heroes"][0]["statuses"].get("poison", 0)) != 2:
-		return "Regression: Alchemical Fog added hidden un-telegraphed extra poison on end_player_turn! Got %d" % int(cf["heroes"][0]["statuses"].get("poison", 0))
+	# 5. steal_shield when en.shield == 0: 0 HP damage, 0 shield gained
+	var ss_run := run_st.duplicate(true)
+	var css := CombatEngine.start_combat(ss_run, ["en_alley_cutthroat"], "skirmish", "01_cathedral_street.png", rng)
+	css["enemies"][0]["shield"] = 0
+	var ss_en_hp0: int = int(css["enemies"][0]["hp"])
+	var ss_h_sh0: int = int(css["heroes"][0]["shield"])
+	css["heroes"][0]["used"] = false
+	css["heroes"][0]["rolled_face"] = RogueliteCatalog.face("steal_shield", 4, "steal 4", "enemy")
+	var ss_res0 := CombatEngine.allocate_die(css, 0, "enemy", 0)
+	if not bool(ss_res0["ok"]) or int(css["enemies"][0]["hp"]) != ss_en_hp0 or int(css["heroes"][0]["shield"]) != ss_h_sh0:
+		return "steal_shield on 0-shield enemy must deal 0 HP dmg and grant 0 shield!"
+
+	# 6. steal_shield when en.shield > 0: strips stolen = mini(en.shield, val), grants stolen*2 shield, 0 HP dmg
+	css["enemies"][0]["shield"] = 3
+	var ss_en_hp1: int = int(css["enemies"][0]["hp"])
+	var ss_h_sh1: int = int(css["heroes"][0]["shield"])
+	css["heroes"][0]["used"] = false
+	css["heroes"][0]["rolled_face"] = RogueliteCatalog.face("steal_shield", 5, "steal 5", "enemy")
+	var ss_res1 := CombatEngine.allocate_die(css, 0, "enemy", 0)
+	if not bool(ss_res1["ok"]) or int(css["enemies"][0]["shield"]) != 0 or int(css["heroes"][0]["shield"]) != ss_h_sh1 + 6 or int(css["enemies"][0]["hp"]) != ss_en_hp1:
+		return "steal_shield on shielded enemy must strip 3, grant 6 (2x) shield, and deal 0 HP dmg! (en_sh=%d h_sh=%d->%d hp=%d->%d)" % [int(css["enemies"][0]["shield"]), ss_h_sh1, int(css["heroes"][0]["shield"]), ss_en_hp1, int(css["enemies"][0]["hp"])]
+
+	# 7. Boss Phase II triggers at <= 50% HP on Act bosses
+	var p2_run := run_st.duplicate(true)
+	var cp2 := CombatEngine.start_combat(p2_run, ["boss_isolde"], "boss", "01_cathedral_street.png", rng)
+	var boss_max: int = int(cp2["enemies"][0]["hp_max"])
+	cp2["enemies"][0]["shield"] = 0
+	cp2["enemies"][0]["hp"] = int(ceil(float(boss_max) * 0.5)) + 2
+	cp2["heroes"][0]["used"] = false
+	cp2["heroes"][0]["rolled_face"] = RogueliteCatalog.face("strike", 5, "strike 5", "enemy")
+	CombatEngine.allocate_die(cp2, 0, "enemy", 0)
+	if int(cp2["enemies"][0].get("phase", 1)) != 2 or int(cp2["enemies"][0]["shield"]) < 12:
+		return "Boss Phase II did not trigger at <= 50%% HP on boss_isolde (phase=%d, shield=%d)" % [int(cp2["enemies"][0].get("phase", 1)), int(cp2["enemies"][0]["shield"])]
+
+	# 8. Anti-Repeat Enemy Intent AI never repeats consecutive intents when intent_pool.size() >= 2
+	var ai_run := run_st.duplicate(true)
+	var cai := CombatEngine.start_combat(ai_run, ["en_synod_acolyte"], "skirmish", "01_cathedral_street.png", rng)
+	if (cai["enemies"][0]["intents"] as Array).size() >= 2:
+		var prev_idx: int = int(cai["enemies"][0].get("last_intent_idx", -1))
+		for _turn_i in range(25):
+			CombatEngine._roll_enemy_intents(cai, rng)
+			var cur_idx: int = int(cai["enemies"][0].get("last_intent_idx", -1))
+			if cur_idx == prev_idx:
+				return "Anti-Repeat Enemy Intent AI repeated consecutive intent index %d!" % cur_idx
+			prev_idx = cur_idx
+
+	# 9. Alchemical Tincture combat effects
+	var tinc_run := run_st.duplicate(true)
+	var ct := CombatEngine.start_combat(tinc_run, ["en_alley_cutthroat", "en_iron_deserter"], "skirmish", "01_cathedral_street.png", rng)
+	var t_belt: Array = [
+		RogueliteCatalog.TINCTURES["tinc_hearth_elixir"].duplicate(true),
+		RogueliteCatalog.TINCTURES["tinc_iron_ward"].duplicate(true),
+		RogueliteCatalog.TINCTURES["tinc_aether_oil"].duplicate(true),
+	]
+	ct["heroes"][0]["hp"] = 5
+	ct["heroes"][0]["statuses"]["poison"] = 3
+	var sh_before_tinc: int = int(ct["heroes"][1]["shield"])
+	var rr_before_tinc: int = int(ct["rerolls_left"])
+	var tr1 := CombatEngine.use_tincture(ct, t_belt, 0) # Hearth Elixir
+	if not bool(tr1["ok"]) or int(ct["heroes"][0]["hp"]) != 13 or int(ct["heroes"][0]["statuses"]["poison"]) != 0:
+		return "tinc_hearth_elixir did not heal +8 HP and cleanse poison!"
+	var tr2 := CombatEngine.use_tincture(ct, t_belt, 0) # Iron Ward (now at idx 0)
+	if not bool(tr2["ok"]) or int(ct["heroes"][1]["shield"]) != sh_before_tinc + 7:
+		return "tinc_iron_ward did not grant +7 shield to all living heroes!"
+	var tr3 := CombatEngine.use_tincture(ct, t_belt, 0) # Aether Oil (now at idx 0)
+	if not bool(tr3["ok"]) or int(ct["rerolls_left"]) != rr_before_tinc + 2 or not t_belt.is_empty():
+		return "tinc_aether_oil did not grant +2 rerolls!"
 
 	return ""

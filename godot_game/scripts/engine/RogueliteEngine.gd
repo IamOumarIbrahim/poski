@@ -2,8 +2,8 @@ class_name RogueliteEngine
 extends RefCounted
 
 ## Master Orchestrator for POSKI's Pure Tactical Portrait-Combat Dice-Allocation Roguelite.
-## Drives Standard Runs, Daily Eclipse Seeded Runs (YYYY-MM-DD), Ascension 0-20, 3-Act Map +
-## Optional Endless Loop (Act 4+), Combat Turns, Die-Forge, Relic Vaults, Hearth Tavern, & Curios.
+## Drives Standard Runs, Ascension 0-20, 3-Act Map + Optional Endless Loop (Act 4+),
+## Combat Turns, Die-Forge, Relic Vaults, Tinctures, Hearth Tavern, & Curios.
 
 var store: MetaStore
 var _fixed_seed: int = 0
@@ -20,20 +20,33 @@ func _make_rng(seed_val: int) -> RandomNumberGenerator:
 	return r
 
 
-func get_daily_preview(date_str: String = "") -> Dictionary:
-	var dstr: String = date_str if not date_str.is_empty() else Time.get_date_string_from_system()
-	var prof: Dictionary = store.load_profile()
-	var rec: Dictionary = prof.get("daily_records", {}).get(dstr, {})
-	return {
-		"date": dstr,
-		"seed": RogueliteCatalog.daily_seed_for_date(dstr),
-		"modifier": RogueliteCatalog.daily_modifier_for_date(dstr),
-		"suggested_squad": RogueliteCatalog.daily_squad_for_date(dstr),
-		"best_record": rec,
-	}
+static func max_hero_tier_for_act(act: int) -> int:
+	return 3 if act <= 3 else mini(10, 3 + (act - 3))
 
 
-func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, daily_date: String = "") -> Dictionary:
+func _build_vault_stock(st: Dictionary, rng: RandomNumberGenerator) -> Array:
+	var stock: Array = []
+	var rolled: Array = RunMapEngine.roll_relic_offers(st["relics"], 3, rng, st.get("shattered_relics", []))
+	for r in rolled:
+		var item: Dictionary = (r as Dictionary).duplicate(true)
+		item["price"] = RogueliteCatalog.relic_price(str(item.get("rarity", "common")))
+		item["bought"] = false
+		item["is_boon"] = false
+		stock.append(item)
+	if stock.size() < 3:
+		var boons: Array = [
+			{"id": "boon_max_hp", "name": "Bloodstone Tonic", "rarity": "rare", "icon": "item_health_vial", "desc": "All heroes gain +4 Max HP and heal +4 HP.", "price": 60, "bought": false, "is_boon": true},
+			{"id": "boon_temper_dice", "name": "Astral Whetstone", "rarity": "legendary", "icon": "item_dagger", "desc": "Upgrade +1 value on a random die face for every hero.", "price": 80, "bought": false, "is_boon": true},
+			{"id": "boon_full_heal", "name": "Hearth Draught", "rarity": "uncommon", "icon": "item_lantern", "desc": "Restore all 3 heroes to full HP.", "price": 40, "bought": false, "is_boon": true},
+		]
+		var bi: int = 0
+		while stock.size() < 3 and bi < boons.size():
+			stock.append((boons[bi] as Dictionary).duplicate(true))
+			bi += 1
+	return stock
+
+
+func create_run(hero_ids: Array, ascension: int = 0) -> Dictionary:
 	var heroes_cat: Dictionary = RogueliteCatalog.get_heroes()
 	var clean_ids: Array = []
 	for hid_raw in hero_ids:
@@ -46,19 +59,14 @@ func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, dai
 				clean_ids.append(fallback)
 				break
 
-	var dstr: String = daily_date if not daily_date.is_empty() else Time.get_date_string_from_system()
 	var seed_val: int = 0
-	if is_daily:
-		seed_val = RogueliteCatalog.daily_seed_for_date(dstr)
-	elif _fixed_seed != 0:
+	if _fixed_seed != 0:
 		seed_val = _fixed_seed
 	else:
 		seed_val = int(Time.get_unix_time_from_system()) ^ (randi() & 0x7FFFFFFF)
 
 	var rng := _make_rng(seed_val)
 	var asc: int = clampi(ascension, 0, 20)
-	var daily_mod: Dictionary = RogueliteCatalog.daily_modifier_for_date(dstr) if is_daily else {}
-	var dmod_id: String = str(daily_mod.get("id", ""))
 
 	var squad: Array = []
 	for hid in clean_ids:
@@ -66,11 +74,6 @@ func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, dai
 		var hp_m: int = int(tmpl["hp_max"])
 		if asc >= 13:
 			hp_m = maxi(10, hp_m - 2)
-		if dmod_id == "mod_glass_eclipse":
-			hp_m = maxi(10, int(roundf(float(hp_m) * 0.75)))
-		var start_tier: int = 2 if dmod_id == "mod_high_council" else 1
-		if start_tier > 1:
-			hp_m += 4
 		squad.append({
 			"id": str(tmpl["id"]),
 			"name": str(tmpl["name"]),
@@ -78,23 +81,12 @@ func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, dai
 			"role": str(tmpl["role"]),
 			"hp": hp_m,
 			"hp_max": hp_m,
-			"tier": start_tier,
+			"tier": 1,
 			"passive": tmpl["passive"],
 			"faces": (tmpl["faces"] as Array).duplicate(true),
 		})
 
 	var relics: Array = []
-	if dmod_id == "mod_twin_relics":
-		for r in RunMapEngine.roll_relic_offers(relics, 2, rng):
-			relics.append(str(r["id"]))
-	elif dmod_id == "mod_cursed_tide":
-		var leg_pool: Array = []
-		for rid in RogueliteCatalog.RELICS.keys():
-			if str(RogueliteCatalog.RELICS[rid]["rarity"]) == "legendary":
-				leg_pool.append(rid)
-		if not leg_pool.is_empty():
-			relics.append(leg_pool[rng.randi_range(0, leg_pool.size() - 1)])
-
 	var act_map: Dictionary = RunMapEngine.generate_act_map(1, asc, rng, clean_ids)
 	var rid_str: String = "run_%d_%d" % [int(Time.get_unix_time_from_system()), rng.randi_range(1000, 99999)]
 	var run_state := {
@@ -105,15 +97,15 @@ func create_run(hero_ids: Array, ascension: int = 0, is_daily: bool = false, dai
 		"current_col": -1,
 		"last_node_id": "",
 		"ascension": asc,
-		"is_daily": is_daily,
-		"daily_date": dstr if is_daily else "",
-		"daily_modifier": daily_mod,
 		"gold": 0 if asc >= 9 else 35,
 		"score": 0,
 		"combats_won": 0,
 		"bosses_defeated": 0,
 		"squad": squad,
 		"relics": relics,
+		"shattered_relics": [],
+		"tinctures": [],
+		"spurned_heroes": [],
 		"active_duos": RogueliteCatalog.active_duos_for_squad(clean_ids),
 		"act_map": act_map,
 		"status": "map", # map | combat | reward | forge | vault | tavern | curio | act_victory | victory | defeat
@@ -156,31 +148,39 @@ func enter_node(run_id: String, node_id: String) -> Dictionary:
 			"kind": "forge",
 			"bg": str(node["bg"]),
 			"offers": RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng),
+			"reroll_cost": 20,
 		}
 	elif ntype == "vault":
 		node["cleared"] = true
 		var bonus_g: int = 20 if (st["relics"] as Array).has("relic_skeleton_key") else 0
 		st["gold"] = int(st["gold"]) + bonus_g
+		var tinc_offers: Array = RunMapEngine.roll_tincture_offers(2, rng)
+		for to in tinc_offers:
+			to["bought"] = false
 		st["status"] = "vault"
 		st["pending_modal"] = {
 			"kind": "vault",
 			"bg": str(node["bg"]),
-			"offers": RunMapEngine.roll_relic_offers(st["relics"], 3, rng),
+			"offers": _build_vault_stock(st, rng),
+			"tincture_offers": tinc_offers,
 			"vault_key_gold": bonus_g,
+			"reroll_cost": 25,
 		}
 	elif ntype == "tavern":
 		node["cleared"] = true
-		var dmod_id: String = str(st.get("daily_modifier", {}).get("id", ""))
 		var asc_tax: int = 20 if int(st["ascension"]) >= 6 else 0
-		var prom_cost: int = int(roundf(float(40 + asc_tax) * (0.5 if dmod_id == "mod_gilded_hunt" else 1.0)))
-		var heal_cost: int = 20 + asc_tax
+		var endless_tax: int = maxi(0, int(st["act"]) - 3) * 5
+		var prom_cost: int = 55 + asc_tax + endless_tax
+		var heal_cost: int = 25 + asc_tax + endless_tax
+		var recruit_cost: int = 30 + endless_tax
 		st["status"] = "tavern"
 		st["pending_modal"] = {
 			"kind": "tavern",
 			"bg": str(node["bg"]),
 			"heal_cost": heal_cost,
 			"promote_cost": prom_cost,
-			"recruits": RunMapEngine.roll_tavern_recruits(st["squad"], 3, rng),
+			"recruit_cost": recruit_cost,
+			"recruits": RunMapEngine.roll_tavern_recruits(st["squad"], 3, rng, st.get("spurned_heroes", [])),
 			"used_heal": false,
 			"used_promote": false,
 			"used_recruit": false,
@@ -262,6 +262,23 @@ func combat_end_turn(run_id: String) -> Dictionary:
 	return {"ok": true, "state": st, "events": st["combat"].get("events", [])}
 
 
+func combat_use_tincture(run_id: String, slot_idx: int) -> Dictionary:
+	var st: Dictionary = store.load_run(run_id)
+	if st.is_empty() or str(st["status"]) != "combat":
+		return {"ok": false, "error": "Not in combat"}
+	if not st.has("tinctures"):
+		st["tinctures"] = []
+	var res := CombatEngine.use_tincture(st["combat"], st["tinctures"], slot_idx)
+	if not bool(res["ok"]):
+		return res
+	var rng := _make_rng(int(st["seed"]))
+	rng.state = int(st.get("rng_state", rng.state))
+	_check_post_combat(st, rng)
+	store.save_run(st)
+	var tinc_name: String = str((res.get("tincture", {}) as Dictionary).get("name", "Tincture"))
+	return {"ok": true, "state": st, "events": st["combat"].get("events", []), "msg": "Used %s!" % tinc_name}
+
+
 func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 	var c: Dictionary = st["combat"]
 	var cstat: String = str(c.get("status", "active"))
@@ -283,6 +300,13 @@ func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 				hp_val = mini(int(sh["hp_max"]), hp_val + h_amt)
 		sh["hp"] = hp_val
 
+	if bool((c.get("counters", {}) as Dictionary).get("straw_charm_shattered", false)):
+		(st["relics"] as Array).erase("relic_straw_charm")
+		if not st.has("shattered_relics"):
+			st["shattered_relics"] = []
+		if not (st["shattered_relics"] as Array).has("relic_straw_charm"):
+			(st["shattered_relics"] as Array).append("relic_straw_charm")
+
 	if cstat == "defeat":
 		st["status"] = "defeat"
 		st["score"] = _compute_score(st, bool(st.get("act3_cleared", false)))
@@ -302,6 +326,7 @@ func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 	st["combats_won"] = int(st["combats_won"]) + 1
 
 	var gold_gain: int = 25 if ntype == "skirmish" else (45 if ntype == "elite" else 80)
+	gold_gain += maxi(0, int(st["act"]) - 3) * 5
 	for h in st["squad"]:
 		if str(h["id"]) == "kora":
 			gold_gain += 10
@@ -309,13 +334,30 @@ func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 		gold_gain += 15
 	if relics.has("relic_skeleton_key"):
 		gold_gain += 20
-	if str(st.get("daily_modifier", {}).get("id", "")) == "mod_gilded_hunt":
-		gold_gain *= 2
+
+	var redeemed_names: Array = []
+	var spurned: Array = st.get("spurned_heroes", [])
+	if not st.has("spurned_heroes"):
+		st["spurned_heroes"] = spurned
+	for en in c.get("enemies", []):
+		if bool(en.get("is_revenge_hero", false)):
+			var rhid: String = str(en.get("revenge_hero_id", ""))
+			spurned.erase(rhid)
+			gold_gain += 15
+			redeemed_names.append(str(en.get("name", rhid)).split(",")[0])
+
 	st["gold"] = int(st["gold"]) + gold_gain
 
 	if ntype == "boss":
 		st["bosses_defeated"] = int(st["bosses_defeated"]) + 1
 		st["score"] = _compute_score(st, int(st["act"]) >= 3)
+		var boss_relics := RunMapEngine.roll_relic_offers(st["relics"], 3, rng, st.get("shattered_relics", []))
+		var endless_trophy: bool = boss_relics.is_empty()
+		if endless_trophy:
+			st["gold"] = int(st["gold"]) + 100
+			for h in st["squad"]:
+				h["hp_max"] = int(h["hp_max"]) + 4
+				h["hp"] = int(h["hp"]) + 4
 		if int(st["act"]) == 3 and not bool(st.get("act3_cleared", false)):
 			st["act3_cleared"] = true
 			if not bool(st.get("outcome_recorded", false)):
@@ -325,7 +367,9 @@ func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 			st["pending_modal"] = {
 				"kind": "act3_victory",
 				"gold_gained": gold_gain,
-				"relic_offers": RunMapEngine.roll_relic_offers(st["relics"], 3, rng),
+				"relic_offers": boss_relics,
+				"relic_claimed": endless_trophy,
+				"endless_trophy": endless_trophy,
 			}
 		else:
 			if bool(st.get("act3_cleared", false)):
@@ -334,18 +378,29 @@ func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 			st["pending_modal"] = {
 				"kind": "act_clear",
 				"gold_gained": gold_gain,
-				"relic_offers": RunMapEngine.roll_relic_offers(st["relics"], 3, rng),
+				"relic_offers": boss_relics,
+				"relic_claimed": endless_trophy,
+				"endless_trophy": endless_trophy,
 			}
 	else:
 		st["score"] = _compute_score(st, false)
 		st["status"] = "reward"
-		st["pending_modal"] = {
+		var pm_reward := {
 			"kind": "reward",
 			"gold_gained": gold_gain,
 			"forge_offers": RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng),
-			"relic_offers": RunMapEngine.roll_relic_offers(st["relics"], 2 if ntype == "elite" else 1, rng),
-			"bonus_gold": 35,
+			"relic_offers": RunMapEngine.roll_relic_offers(st["relics"], 2, rng, st.get("shattered_relics", [])) if ntype == "elite" else [],
+			"bonus_gold": 40 if ntype == "elite" else 25,
+			"reroll_cost": 20,
+			"redeemed_heroes": redeemed_names,
 		}
+		if ntype == "elite" and (st.get("tinctures", []) as Array).size() < 3:
+			var t_rolled: Array = RunMapEngine.roll_tincture_offers(1, rng)
+			if not t_rolled.is_empty():
+				var tdrop: Dictionary = (t_rolled[0] as Dictionary).duplicate(true)
+				tdrop["bought"] = false
+				pm_reward["tincture_drop"] = tdrop
+		st["pending_modal"] = pm_reward
 	st["rng_state"] = rng.state
 
 
@@ -390,6 +445,59 @@ func claim_relic(run_id: String, relic_id: String) -> Dictionary:
 	if not (mode in ["reward", "vault", "act_victory"]):
 		return {"ok": false, "error": "No relic claim available"}
 	var pm: Dictionary = st.get("pending_modal", {})
+
+	if mode == "vault":
+		var offers: Array = pm.get("offers", [])
+		var found_offer: Dictionary = {}
+		for o in offers:
+			if str(o.get("id", "")) == relic_id:
+				found_offer = o
+				break
+		if found_offer.is_empty():
+			return {"ok": false, "error": "Item not in vault stock"}
+		if bool(found_offer.get("bought", false)):
+			return {"ok": false, "error": "Item already purchased"}
+		var price: int = int(found_offer.get("price", 0))
+		if int(st["gold"]) < price:
+			return {"ok": false, "error": "Need %dg to buy %s" % [price, str(found_offer.get("name", "item"))]}
+		st["gold"] = int(st["gold"]) - price
+		var rng := _make_rng(int(st["seed"]))
+		rng.state = int(st.get("rng_state", rng.state))
+		if bool(found_offer.get("is_boon", false)):
+			if relic_id == "boon_max_hp":
+				for h in st["squad"]:
+					h["hp_max"] = int(h["hp_max"]) + 4
+					h["hp"] = int(h["hp"]) + 4
+			elif relic_id == "boon_temper_dice":
+				for h in st["squad"]:
+					var cands: Array = []
+					for f in h["faces"]:
+						if int(f["value"]) > 0 and not (str(f["kind"]) in ["copy_die", "reroll", "blank"]):
+							cands.append(f)
+					if not cands.is_empty():
+						var f: Dictionary = cands[rng.randi_range(0, cands.size() - 1)]
+						var new_val: int = int(f["value"]) + 1
+						f["value"] = new_val
+						var lbl: String = str(f["label"])
+						var parts: PackedStringArray = lbl.split(" ", false)
+						if parts.size() > 0 and parts[parts.size() - 1].is_valid_int():
+							var prefix_plus: String = "+" if parts[parts.size() - 1].begins_with("+") else ""
+							parts[parts.size() - 1] = prefix_plus + str(new_val)
+							f["label"] = " ".join(parts)
+						else:
+							f["label"] = "%s +1" % lbl
+			elif relic_id == "boon_full_heal":
+				for h in st["squad"]:
+					h["hp"] = int(h["hp_max"])
+		else:
+			if not RogueliteCatalog.RELICS.has(relic_id):
+				return {"ok": false, "error": "Relic not in catalog"}
+			_grant_relic(st, relic_id)
+		found_offer["bought"] = true
+		st["rng_state"] = rng.state
+		store.save_run(st)
+		return {"ok": true, "state": st, "msg": "Purchased %s (-%dg)!" % [str(found_offer["name"]), price]}
+
 	if bool(pm.get("relic_claimed", false)):
 		return {"ok": false, "error": "Relic already claimed"}
 	var allowed: Array = pm.get("offers", pm.get("relic_offers", []))
@@ -408,6 +516,87 @@ func claim_relic(run_id: String, relic_id: String) -> Dictionary:
 		st["pending_modal"] = {}
 	store.save_run(st)
 	return {"ok": true, "state": st, "msg": "Claimed %s!" % str(RogueliteCatalog.RELICS[relic_id]["name"])}
+
+
+func reroll_draft_offers(run_id: String) -> Dictionary:
+	var st: Dictionary = store.load_run(run_id)
+	if st.is_empty():
+		return {"ok": false, "error": "Run not found"}
+	var mode: String = str(st.get("status", ""))
+	if not (mode in ["reward", "forge", "vault"]):
+		return {"ok": false, "error": "Cannot reroll offers here"}
+	var pm: Dictionary = st.get("pending_modal", {})
+	var cost: int = int(pm.get("reroll_cost", 25 if mode == "vault" else 20))
+	if int(st["gold"]) < cost:
+		return {"ok": false, "error": "Need %dg to reroll" % cost}
+	st["gold"] = int(st["gold"]) - cost
+	pm["reroll_cost"] = cost + 10
+	var rng := _make_rng(int(st["seed"]))
+	rng.state = int(st.get("rng_state", rng.state))
+	if mode == "reward":
+		pm["forge_offers"] = RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng)
+	elif mode == "forge":
+		pm["offers"] = RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng)
+	elif mode == "vault":
+		pm["offers"] = _build_vault_stock(st, rng)
+		var tinc_offers: Array = RunMapEngine.roll_tincture_offers(2, rng)
+		for to in tinc_offers:
+			to["bought"] = false
+		pm["tincture_offers"] = tinc_offers
+	st["rng_state"] = rng.state
+	store.save_run(st)
+	return {"ok": true, "state": st, "msg": "Offers rerolled (-%dg)!" % cost}
+
+
+func buy_tincture(run_id: String, tincture_id: String) -> Dictionary:
+	var st: Dictionary = store.load_run(run_id)
+	if st.is_empty():
+		return {"ok": false, "error": "Run not found"}
+	var mode: String = str(st.get("status", ""))
+	if not (mode in ["vault", "reward"]):
+		return {"ok": false, "error": "No tincture available here"}
+	var tincs: Array = st.get("tinctures", [])
+	st["tinctures"] = tincs
+	if tincs.size() >= 3:
+		return {"ok": false, "error": "Tincture belt full (max 3)"}
+	var pm: Dictionary = st.get("pending_modal", {})
+
+	if mode == "vault":
+		var toffers: Array = pm.get("tincture_offers", [])
+		var found: Dictionary = {}
+		for to in toffers:
+			if str(to.get("id", "")) == tincture_id:
+				found = to
+				break
+		if found.is_empty():
+			return {"ok": false, "error": "Tincture not in vault stock"}
+		if bool(found.get("bought", false)):
+			return {"ok": false, "error": "Tincture already purchased"}
+		var price: int = int(found.get("price", 20))
+		if int(st["gold"]) < price:
+			return {"ok": false, "error": "Need %dg to buy %s" % [price, str(found.get("name", "tincture"))]}
+		st["gold"] = int(st["gold"]) - price
+		found["bought"] = true
+		if RogueliteCatalog.TINCTURES.has(tincture_id):
+			tincs.append((RogueliteCatalog.TINCTURES[tincture_id] as Dictionary).duplicate(true))
+		else:
+			tincs.append(found.duplicate(true))
+		store.save_run(st)
+		return {"ok": true, "state": st, "msg": "Purchased %s (-%dg)!" % [str(found["name"]), price]}
+
+	# mode == "reward" (free claim for tincture_drop)
+	var tdrop: Dictionary = pm.get("tincture_drop", {})
+	if tdrop.is_empty() or str(tdrop.get("id", "")) != tincture_id:
+		return {"ok": false, "error": "Tincture drop not available"}
+	if bool(tdrop.get("bought", false)):
+		return {"ok": false, "error": "Tincture already claimed"}
+	tdrop["bought"] = true
+	if RogueliteCatalog.TINCTURES.has(tincture_id):
+		tincs.append((RogueliteCatalog.TINCTURES[tincture_id] as Dictionary).duplicate(true))
+	else:
+		tincs.append(tdrop.duplicate(true))
+	store.save_run(st)
+	return {"ok": true, "state": st, "msg": "Claimed %s!" % str(tdrop["name"])}
 
 
 func claim_bonus_gold_or_skip(run_id: String) -> Dictionary:
@@ -436,14 +625,23 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 	var squad: Array = st["squad"]
 
 	if action == "leave":
+		var squad_ids: Array = []
+		for sh in squad:
+			squad_ids.append(str(sh["id"]))
+		var spurned: Array = st.get("spurned_heroes", [])
+		st["spurned_heroes"] = spurned
+		for rec in pm.get("recruits", []):
+			var rid: String = str(rec.get("id", ""))
+			if not rid.is_empty() and not squad_ids.has(rid) and not spurned.has(rid):
+				spurned.append(rid)
 		st["status"] = "map"
 		st["pending_modal"] = {}
 		store.save_run(st)
 		return {"ok": true, "state": st}
 
 	if action == "heal":
-		if bool(pm.get("used_heal", false)):
-			return {"ok": false, "error": "Already rested here"}
+		if bool(pm.get("used_heal", false)) or bool(pm.get("used_promote", false)):
+			return {"ok": false, "error": "Already used hearth action (rest or promote) here"}
 		var cost: int = int(pm.get("heal_cost", 20))
 		if int(st["gold"]) < cost:
 			return {"ok": false, "error": "Need %dg to rest" % cost}
@@ -456,14 +654,15 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 		return {"ok": true, "state": st, "msg": "Squad healed +45% HP!"}
 
 	if action == "promote":
-		if bool(pm.get("used_promote", false)):
-			return {"ok": false, "error": "Already promoted a hero here"}
+		if bool(pm.get("used_heal", false)) or bool(pm.get("used_promote", false)):
+			return {"ok": false, "error": "Already used hearth action (rest or promote) here"}
 		if hero_idx < 0 or hero_idx >= squad.size():
 			return {"ok": false, "error": "Invalid hero"}
 		var h: Dictionary = squad[hero_idx]
-		if int(h["tier"]) >= 3:
-			return {"ok": false, "error": "Hero already at max Tier III"}
-		var cost: int = int(pm.get("promote_cost", 40))
+		var max_t: int = max_hero_tier_for_act(int(st["act"]))
+		if int(h["tier"]) >= max_t:
+			return {"ok": false, "error": "Hero already at max Tier %d for Act %d" % [max_t, int(st["act"])]}
+		var cost: int = int(pm.get("promote_cost", 55))
 		if int(st["gold"]) < cost:
 			return {"ok": false, "error": "Need %dg to promote" % cost}
 		st["gold"] = int(st["gold"]) - cost
@@ -477,16 +676,18 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 	if action == "recruit":
 		if bool(pm.get("used_recruit", false)):
 			return {"ok": false, "error": "Already swapped a hero here"}
+		var rcost: int = int(pm.get("recruit_cost", 30))
+		if int(st["gold"]) < rcost:
+			return {"ok": false, "error": "Need %dg to recruit" % rcost}
 		var recruits: Array = pm.get("recruits", [])
 		if recruit_idx < 0 or recruit_idx >= recruits.size() or hero_idx < 0 or hero_idx >= squad.size():
 			return {"ok": false, "error": "Invalid recruit or slot"}
+		st["gold"] = int(st["gold"]) - rcost
 		var tmpl: Dictionary = (recruits[recruit_idx] as Dictionary).duplicate(true)
 		var old_tier: int = int(squad[hero_idx]["tier"])
 		var hp_m: int = int(tmpl["hp_max"])
 		if int(st["ascension"]) >= 13:
 			hp_m = maxi(10, hp_m - 2)
-		if str(st.get("daily_modifier", {}).get("id", "")) == "mod_glass_eclipse":
-			hp_m = maxi(10, int(roundf(float(hp_m) * 0.75)))
 		hp_m += (old_tier - 1) * 4
 		squad[hero_idx] = {
 			"id": str(tmpl["id"]),
@@ -510,6 +711,18 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 	return {"ok": false, "error": "Unknown tavern action"}
 
 
+func _grant_relic_or_endless_fallback(st: Dictionary, rng: RandomNumberGenerator) -> String:
+	var ro := RunMapEngine.roll_relic_offers(st["relics"], 1, rng, st.get("shattered_relics", []))
+	if not ro.is_empty():
+		_grant_relic(st, str(ro[0]["id"]))
+		return str(ro[0]["name"])
+	st["gold"] = int(st["gold"]) + 60
+	for h in st["squad"]:
+		h["hp_max"] = int(h["hp_max"]) + 3
+		h["hp"] = int(h["hp"]) + 3
+	return "+60 gold & +3 max hp (all relics owned)"
+
+
 func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 	var st: Dictionary = store.load_run(run_id)
 	if st.is_empty() or str(st["status"]) != "curio":
@@ -527,15 +740,13 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 	rng.state = int(st.get("rng_state", rng.state))
 	var op: String = str(chosen["op"])
 	var msg: String = "Curio resolved."
+	var outcome_sfx: String = ""
 	var squad: Array = st["squad"]
 
 	if op == "hp_for_relic":
 		for h in squad:
 			h["hp"] = maxi(1, int(h["hp"]) - 5)
-		var ro := RunMapEngine.roll_relic_offers(st["relics"], 1, rng)
-		if not ro.is_empty():
-			_grant_relic(st, str(ro[0]["id"]))
-			msg = "Claimed %s!" % str(ro[0]["name"])
+		msg = "Claimed %s!" % _grant_relic_or_endless_fallback(st, rng)
 	elif op == "gain_gold_55":
 		st["gold"] = int(st["gold"]) + 55
 		msg = "Gained +55 Gold!"
@@ -546,9 +757,12 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 		for h in squad:
 			h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + 4)
 		msg = "All heroes healed +4 HP."
+	elif op == "leave_curio":
+		msg = "Left the curio untouched."
 	elif op == "promote_lead":
-		if int(squad[0]["tier"]) >= 3:
-			return {"ok": false, "error": "Lead hero already max Tier III"}
+		var max_t: int = max_hero_tier_for_act(int(st["act"]))
+		if int(squad[0]["tier"]) >= max_t:
+			return {"ok": false, "error": "Lead hero already max Tier %d for Act %d" % [max_t, int(st["act"])]}
 		if int(st["gold"]) < 30:
 			return {"ok": false, "error": "Need 30g"}
 		st["gold"] = int(st["gold"]) - 30
@@ -562,6 +776,7 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 			"kind": "forge",
 			"bg": str(curio.get("bg", "35_blacksmith_forge.png")),
 			"offers": RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng),
+			"reroll_cost": 20,
 		}
 		st["rng_state"] = rng.state
 		store.save_run(st)
@@ -570,10 +785,7 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 		if int(st["gold"]) < 45:
 			return {"ok": false, "error": "Need 45g"}
 		st["gold"] = int(st["gold"]) - 45
-		var ro2 := RunMapEngine.roll_relic_offers(st["relics"], 1, rng)
-		if not ro2.is_empty():
-			_grant_relic(st, str(ro2[0]["id"]))
-			msg = "Claimed %s!" % str(ro2[0]["name"])
+		msg = "Claimed %s!" % _grant_relic_or_endless_fallback(st, rng)
 	elif op == "heal_half":
 		for h in squad:
 			h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + int(roundf(float(h["hp_max"]) * 0.5)))
@@ -588,21 +800,66 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 		st["gold"] = int(st["gold"]) + 70
 		msg = "Pried open chest for +70 Gold!"
 	elif op == "free_relic":
-		var ro3 := RunMapEngine.roll_relic_offers(st["relics"], 1, rng)
-		if not ro3.is_empty():
-			_grant_relic(st, str(ro3[0]["id"]))
-			msg = "Found %s!" % str(ro3[0]["name"])
+		msg = "Found %s!" % _grant_relic_or_endless_fallback(st, rng)
 	elif op == "max_hp_3":
 		for h in squad:
 			h["hp_max"] = int(h["hp_max"]) + 3
 			h["hp"] = int(h["hp"]) + 3
 		msg = "All heroes gained +3 Max HP!"
+	elif op == "tarot_random":
+		var roll_t: float = rng.randf()
+		if roll_t < 0.25:
+			msg = "Tarot revealed: %s!" % _grant_relic_or_endless_fallback(st, rng)
+			outcome_sfx = "nat20"
+		elif roll_t < 0.45:
+			st["gold"] = int(st["gold"]) + 60
+			msg = "Tarot of Coin: gained +60 Gold!"
+			outcome_sfx = "coin_pickup"
+		elif roll_t < 0.65:
+			for h in squad:
+				h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + int(roundf(float(h["hp_max"]) * 0.5)))
+			msg = "Tarot of Starlight: party healed +50% HP!"
+			outcome_sfx = "tavern_heal"
+		elif roll_t < 0.80:
+			for h in squad:
+				h["hp_max"] = int(h["hp_max"]) + 3
+				h["hp"] = int(h["hp"]) + 3
+			msg = "Tarot of Vitality: all heroes gained +3 Max HP!"
+			outcome_sfx = "nat20"
+		elif roll_t < 0.90:
+			for h in squad:
+				h["hp"] = maxi(1, int(h["hp"]) - 4)
+			st["gold"] = int(st["gold"]) + 85
+			msg = "Eclipsed Tarot: +85 Gold, -4 HP each!"
+			outcome_sfx = "curse_flip"
+		else:
+			squad[0]["hp"] = maxi(1, int(squad[0]["hp"]) - 5)
+			st["gold"] = int(st["gold"]) + 25
+			msg = "Hollow Tarot: trap! Lead -5 HP, +25 Gold."
+			outcome_sfx = "hollowed"
+	elif op == "blind_chest":
+		var roll_c: float = rng.randf()
+		if roll_c < 0.45:
+			msg = "Found %s!" % _grant_relic_or_endless_fallback(st, rng)
+			outcome_sfx = "relic_pickup"
+		elif roll_c < 0.75:
+			st["gold"] = int(st["gold"]) + 65
+			msg = "Found a hidden pouch (+65 Gold)!"
+			outcome_sfx = "coin_pickup"
+		else:
+			squad[0]["hp"] = maxi(1, int(squad[0]["hp"]) - 5)
+			st["gold"] = int(st["gold"]) + 20
+			msg = "Mimic needle trap! Lead -5 HP, +20 Gold."
+			outcome_sfx = "hollowed"
 
 	st["rng_state"] = rng.state
 	st["status"] = "map"
 	st["pending_modal"] = {}
 	store.save_run(st)
-	return {"ok": true, "state": st, "msg": msg}
+	var out := {"ok": true, "state": st, "msg": msg}
+	if not outcome_sfx.is_empty():
+		out["sfx"] = outcome_sfx
+	return out
 
 
 func advance_after_boss(run_id: String, continue_endless: bool = false) -> Dictionary:
@@ -610,7 +867,7 @@ func advance_after_boss(run_id: String, continue_endless: bool = false) -> Dicti
 	if st.is_empty() or str(st["status"]) != "act_victory":
 		return {"ok": false, "error": "Not awaiting act transition"}
 	var cur_act: int = int(st["act"])
-	if cur_act == 3 and not continue_endless:
+	if cur_act >= 3 and not continue_endless:
 		st["status"] = "victory"
 		st["score"] = _compute_score(st, true)
 		store.save_run(st)
@@ -639,6 +896,7 @@ func advance_after_boss(run_id: String, continue_endless: bool = false) -> Dicti
 func _compute_score(st: Dictionary, won_act3: bool) -> int:
 	var base: int = int(st.get("combats_won", 0)) * 50 + int(st.get("bosses_defeated", 0)) * 200
 	base += (st.get("relics", []) as Array).size() * 35 + int(st.get("gold", 0))
+	base += maxi(0, int(st.get("act", 1)) - 3) * 300
 	if won_act3:
 		base += 500
 	var asc_mult: float = 1.0 + float(int(st.get("ascension", 0))) * 0.10

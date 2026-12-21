@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Atomic JSON persistence for POSKI's Roguelite Runs (CRUD) + Persistent Meta Profile:
 ## - Active/archived runs saved in `<base_dir>/runs/<run_id>.json`
-## - Meta profile saved in `<base_dir>/profile.json` (Ascension 0-20 unlock, Daily YYYY-MM-DD
-##   personal-best scores, seen cutscenes, total runs/wins, Fast Daily Mode toggle).
+## - Meta profile saved in `<base_dir>/profile.json` (Ascension 0-20 unlock, seen cutscenes,
+##   total runs/wins, best score, best endless act, fullscreen & audio settings).
 
 var base_dir: String
 var runs_dir: String
@@ -50,13 +50,12 @@ func load_profile() -> Dictionary:
 	var p: Dictionary = _read_json(profile_path)
 	var out: Dictionary = {
 		"max_ascension_unlocked": clampi(int(p.get("max_ascension_unlocked", 0)), 0, 20),
-		"daily_records": p.get("daily_records", {}) if typeof(p.get("daily_records")) == TYPE_DICTIONARY else {},
 		"seen_cutscenes": p.get("seen_cutscenes", {}) if typeof(p.get("seen_cutscenes")) == TYPE_DICTIONARY else {},
 		"total_runs": int(p.get("total_runs", 0)),
 		"total_wins": int(p.get("total_wins", 0)),
 		"best_score": int(p.get("best_score", 0)),
 		"best_endless_act": int(p.get("best_endless_act", 0)),
-		"fast_daily_mode": bool(p.get("fast_daily_mode", false)),
+		"fullscreen": bool(p.get("fullscreen", false)),
 		"audio": p.get("audio", {}) if typeof(p.get("audio")) == TYPE_DICTIONARY else {},
 	}
 	return out
@@ -81,24 +80,6 @@ func record_run_outcome(run_state: Dictionary, is_victory: bool, is_endless_upda
 		var asc: int = int(run_state.get("ascension", 0))
 		if asc >= int(prof["max_ascension_unlocked"]) and asc < 20:
 			prof["max_ascension_unlocked"] = asc + 1
-	if bool(run_state.get("is_daily", false)):
-		var dkey: String = str(run_state.get("daily_date", ""))
-		if not dkey.is_empty():
-			var drec: Dictionary = prof["daily_records"]
-			var prev: Dictionary = drec.get(dkey, {}) if typeof(drec.get(dkey)) == TYPE_DICTIONARY else {}
-			if score >= int(prev.get("score", -1)):
-				var hero_ids: Array = []
-				for h in run_state.get("squad", []):
-					hero_ids.append(str(h.get("id", "")))
-				drec[dkey] = {
-					"date": dkey,
-					"score": score,
-					"won": is_victory or bool(prev.get("won", false)),
-					"act": act,
-					"modifier": str(run_state.get("daily_modifier", {}).get("name", "")),
-					"squad": hero_ids,
-				}
-				prof["daily_records"] = drec
 	save_profile(prof)
 	return prof
 
@@ -110,9 +91,9 @@ func mark_cutscene_seen(cutscene_id: String) -> Dictionary:
 	return prof
 
 
-func set_fast_daily_mode(enabled: bool) -> Dictionary:
+func set_fullscreen(enabled: bool) -> Dictionary:
 	var prof: Dictionary = load_profile()
-	prof["fast_daily_mode"] = enabled
+	prof["fullscreen"] = enabled
 	save_profile(prof)
 	return prof
 
@@ -174,8 +155,6 @@ func list_runs() -> Array:
 					"act": int(st.get("act", 1)),
 					"col": int(st.get("current_col", 0)),
 					"ascension": int(st.get("ascension", 0)),
-					"is_daily": bool(st.get("is_daily", false)),
-					"daily_date": str(st.get("daily_date", "")),
 					"gold": int(st.get("gold", 0)),
 					"score": int(st.get("score", 0)),
 					"status": str(st.get("status", "map")),

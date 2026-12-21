@@ -2,10 +2,10 @@ class_name RogueliteCatalog
 extends RefCounted
 
 ## Single source of truth for POSKI's Pure Tactical Portrait-Combat Dice-Allocation Roguelite.
-## All 25 heroes unlocked Day 1 with bespoke 6-face Ability Dice, 8 Duo Synergies,
-## 24 Gothic Relics, 30 Forgeable Die Faces, 24 Enemies & 7 Act Bosses,
+## All 25 heroes unlocked Day 1 with bespoke 6-face Ability Dice, 18 Duo Synergies,
+## 24 Gothic Relics, 6 Tinctures, 30 Forgeable Die Faces, 24 Enemies & 8 Act Bosses,
 ## all 48 native 1080p pixel backgrounds, 14 painterly loading cards, 20 Ascensions,
-## 10 Daily Eclipse Modifiers, and 12 Mystery Curios.
+## and 4 Mystery Curios.
 
 const EXPRESSIONS := [
 	"calm", "talking", "laughter", "disgust",
@@ -36,6 +36,8 @@ const ICON_PATHS := {
 	"gold":         "ui/rpg_systems/map_factions/hud_gold_coin.png",
 	"hp":           "ui/rpg_systems/classes_stats/stat_con.png",
 	"vampiric":     "ui/roguelite/icon_vampiric.png",
+	"revenge":      "ui/roguelite/icon_revenge.png",
+	"boss_phase2":  "ui/roguelite/icon_boss_phase2.png",
 }
 
 static func face(kind: String, val: int, lbl: String, target: String, kw: String = "", icon_key: String = "") -> Dictionary:
@@ -68,12 +70,35 @@ static func ui_icon_res(name_key: String, fallback_rel: String) -> String:
 	return "res://assets/" + fallback_rel
 
 
+static func relic_price(rarity: String) -> int:
+	match rarity:
+		"common":
+			return 45
+		"uncommon":
+			return 65
+		"rare":
+			return 85
+		"legendary":
+			return 115
+		_:
+			return 65
+
+
+static func hp_color(hp: int, hp_max: int) -> Color:
+	var ratio: float = clampf(float(hp) / maxf(1.0, float(hp_max)), 0.0, 1.0)
+	if ratio >= 0.5:
+		return Color(0.98, 0.78, 0.30).lerp(Color(0.42, 0.92, 0.52), (ratio - 0.5) / 0.5)
+	return Color(0.98, 0.32, 0.30).lerp(Color(0.98, 0.78, 0.30), ratio / 0.5)
+
+
 const INLINE_ICON_TOKENS := [
 	{"pat": "ember ward",  "icon": "ember_ward"},
 	{"pat": "copy die",    "icon": "copy_die"},
 	{"pat": "curse-flips", "icon": "curse_flip"},
 	{"pat": "curse flips", "icon": "curse_flip"},
+	{"pat": "curse flip",  "icon": "curse_flip"},
 	{"pat": "curse-flip",  "icon": "curse_flip"},
+	{"pat": "steal shield","icon": "steal_shield"},
 	{"pat": "heal faces",  "icon": "heal", "suffix": " faces"},
 	{"pat": "& heal",      "icon": "heal", "prefix": "& "},
 	{"pat": "max hp",      "icon": "hp",   "prefix": "max "},
@@ -599,7 +624,7 @@ static func get_heroes() -> Dictionary:
 		},
 	}
 
-## 8 Named Duo Synergies (auto-active when both characters are in your 3-hero squad)
+## 18 Named Duo Synergies (auto-active when both characters are in your 3-hero squad)
 const DUO_SYNERGIES := [
 	{"id": "duo_ember_crow",     "pair": ["mc_default", "feathered_armor"],    "name": "Ember & Crow",      "desc": "First Strike each turn grants +2 Shield to the lowest-HP ally."},
 	{"id": "duo_clockwork_grace","pair": ["gnome_tinkerer", "celeste"],        "name": "Clockwork Grace",   "desc": "Healing an ally also cleanses 1 debuff and grants Blessed (+1)."},
@@ -609,12 +634,16 @@ const DUO_SYNERGIES := [
 	{"id": "duo_shattered_spire","pair": ["emerald_sorceress", "elder_arcanist"],"name": "Shattered Spire", "desc": "Casting an Arcanist die grants +1 Empower to the next die this turn."},
 	{"id": "duo_ashen_eclipse",  "pair": ["eclipse_light", "eclipse_shadow"],  "name": "Ashen Eclipse",     "desc": "Start every fight with +1 extra Reroll and Ember Ward on all heroes."},
 	{"id": "duo_iron_wall",      "pair": ["stephan", "brigette"],              "name": "Iron Wall",         "desc": "Carry over 50% of unused Shield into the next turn."},
-	{"id": "duo_tavern_scouts",  "pair": ["kora", "vex"],                      "name": "Tavern Scouts",     "desc": "First Shield or Steal Shield each turn deals 3 damage to the lowest-HP enemy."},
-	{"id": "duo_sanctum_guard",  "pair": ["sova", "brynn"],                    "name": "Sanctum Guard",     "desc": "First Cleave or Ranged Strike each turn deals +2 bonus damage."},
+	{"id": "duo_tavern_scouts",  "pair": ["kora", "vex"],                      "name": "Perch & Pocket",    "desc": "First Shield or Steal Shield each turn deals 3 damage to the lowest-HP enemy."},
+	{"id": "duo_sanctum_guard",  "pair": ["sova", "brynn"],                    "name": "Great War Vets",    "desc": "First Cleave or Ranged Strike each turn deals +2 bonus damage."},
 	{"id": "duo_vanguard_coven", "pair": ["lumi", "rouge"],                    "name": "Vanguard Coven",    "desc": "Healing an ally also grants +2 Shield to that ally."},
-	{"id": "duo_two_empresses",  "pair": ["empress", "emerald_sorceress"],     "name": "Two Empresses",     "desc": "Vampiric Strikes and Curse Flips grant +1 Empower to the caster."},
+	{"id": "duo_two_empresses",  "pair": ["empress", "spore_empress"],         "name": "Two Empresses",     "desc": "Vampiric Strikes and Poison casts grant +1 Empower to the caster."},
 	{"id": "duo_sunken_pact",    "pair": ["eye_tyrant", "elder_arcanist"],     "name": "Sunken Pact",       "desc": "Applying Shock or Copy Die heals the lowest-HP ally +2 HP."},
 	{"id": "duo_under_root",     "pair": ["spore_empress", "fiddlestik"],      "name": "Under-Root",        "desc": "Applying Poison heals the lowest-HP ally +2 HP."},
+	{"id": "duo_house_on_bend",  "pair": ["shadow_duelist", "jinn"],           "name": "House on the Bend", "desc": "Killing an enemy grants +2 Shield and +1 Empower to all living allies."},
+	{"id": "duo_separated_coils","pair": ["alchemist_boss", "gnome_tinkerer"], "name": "Separated Coils",   "desc": "Every Reroll deals 2 lightning damage to the lowest-HP enemy."},
+	{"id": "duo_pauldron_bell",  "pair": ["celeste", "pale_inquisitor"],       "name": "Pauldron & Bell",   "desc": "Cleanse or Heal casts also grant +2 Shield to the target."},
+	{"id": "duo_black_cat",      "pair": ["rouge", "baski"],                   "name": "Black Cat's Lesson","desc": "Curse Flip or Steal Shield grants +1 Reroll (once per turn)."},
 ]
 
 ## 24 Gothic Relics using existing verified Hi-Bit icons
@@ -624,16 +653,16 @@ const RELICS := {
 	"relic_ember_lantern":  {"id": "relic_ember_lantern",  "name": "Ember-Kin Lantern",   "rarity": "legendary", "icon": "item_lantern",       "desc": "All heroes start battle with +3 Shield and Ember Ward."},
 	"relic_fletch_gear":    {"id": "relic_fletch_gear",    "name": "Aether Escapement",   "rarity": "rare",      "icon": "item_clockwork_gear","desc": "+1 max Reroll every turn."},
 	"relic_crimson_crown":  {"id": "relic_crimson_crown",  "name": "Crimson Crown Shard", "rarity": "legendary", "icon": "item_crimson_crown", "desc": "All Strikes & Cleaves deal +1 bonus damage."},
-	"relic_straw_charm":    {"id": "relic_straw_charm",    "name": "Fiddlestik's Charm",  "rarity": "uncommon",  "icon": "item_straw_charm",   "desc": "First time a hero would die each battle, survive with 3 HP."},
+	"relic_straw_charm":    {"id": "relic_straw_charm",    "name": "Fiddlestik's Charm",  "rarity": "legendary", "icon": "item_straw_charm",   "desc": "Once per run: when a hero would die, survive with 4 HP & +4 Shield, then the charm shatters."},
 	"relic_tori_tome":      {"id": "relic_tori_tome",      "name": "Master Tori's Tome",  "rarity": "rare",      "icon": "item_spellbook",     "desc": "Turn 1 of every battle: all heroes gain Blessed (+1)."},
-	"relic_signet_ring":    {"id": "relic_signet_ring",    "name": "Oathspeaker Signet",  "rarity": "common",    "icon": "item_signet_ring",   "desc": "All Shield faces grant +1 extra Shield."},
+	"relic_signet_ring":    {"id": "relic_signet_ring",    "name": "Oathspeaker Signet",  "rarity": "common",    "icon": "item_signet_ring",   "desc": "All Shield faces grant +2 extra Shield."},
 	"relic_skeleton_key":   {"id": "relic_skeleton_key",   "name": "Wrought Skeleton Key","rarity": "uncommon",  "icon": "item_skeleton_key",  "desc": "Relic Vaults & Post-Fight Drafts yield +20 bonus Gold."},
 	"relic_ancient_map":    {"id": "relic_ancient_map",    "name": "Valley Leyline Map",  "rarity": "common",    "icon": "item_ancient_map",   "desc": "Heal all heroes +3 HP after every combat victory."},
 	"relic_emerald_shard":  {"id": "relic_emerald_shard",  "name": "Emerald Fire Shard",  "rarity": "rare",      "icon": "item_emerald_shard", "desc": "Applying Poison applies +1 extra Poison stack."},
 	"relic_thief_lockpick": {"id": "relic_thief_lockpick", "name": "Thief's Lockpicks",   "rarity": "common",    "icon": "item_lockpick",      "desc": "First enemy killed each combat drops +15 Gold."},
 	"relic_iron_dagger":    {"id": "relic_iron_dagger",    "name": "Gothic Iron Dagger",  "rarity": "common",    "icon": "item_dagger",        "desc": "First Strike each combat deals +3 bonus damage."},
 	"relic_seal_scroll":    {"id": "relic_seal_scroll",    "name": "Academy Seal Scroll", "rarity": "uncommon",  "icon": "item_arcane_scroll", "desc": "Shock faces deal +2 bonus damage."},
-	"relic_vitality_vial":  {"id": "relic_vitality_vial",  "name": "Alchemical Flask",    "rarity": "common",    "icon": "item_health_vial",   "desc": "All Heal faces restore +1 extra HP."},
+	"relic_vitality_vial":  {"id": "relic_vitality_vial",  "name": "Alchemical Flask",    "rarity": "common",    "icon": "item_health_vial",   "desc": "All Heal faces restore +2 extra HP."},
 	"relic_gold_pouch":     {"id": "relic_gold_pouch",     "name": "Quartermaster Pouch", "rarity": "common",    "icon": "item_gold_pouch",    "desc": "Gain +50 Gold immediately when claimed."},
 	"relic_blood_moon":     {"id": "relic_blood_moon",     "name": "Blood Moon Sigil",    "rarity": "legendary", "icon": "ui/icons_extra/factions_twists/twist_blood_moon.png", "desc": "All heroes gain +2 Strike/Cleave damage, enemies gain +1 attack."},
 	"relic_fog_censer":     {"id": "relic_fog_censer",     "name": "Alchemical Censer",   "rarity": "uncommon",  "icon": "ui/icons_extra/factions_twists/twist_alchemical_fog.png", "desc": "Start every battle applying 2 Poison to all enemies."},
@@ -643,6 +672,40 @@ const RELICS := {
 	"relic_emerald_ring":   {"id": "relic_emerald_ring",   "name": "Emerald Ring",        "rarity": "uncommon",  "icon": "ui/icons_extra/factions_twists/faction_emerald_empire.png", "desc": "Execute faces trigger threshold increases to 60% enemy HP."},
 	"relic_rebel_banner":   {"id": "relic_rebel_banner",   "name": "Resistance Banner",   "rarity": "rare",      "icon": "ui/icons_extra/factions_twists/faction_resistance.png", "desc": "Heroes below 50% HP gain +2 to all die values."},
 	"relic_blessed_bell":   {"id": "relic_blessed_bell",   "name": "Cathedral Handbell",  "rarity": "uncommon",  "icon": "ui/icons_extra/status_stats/status_blessed.png", "desc": "Cleanse also heals +3 HP."},
+}
+
+## 6 Gothic Tinctures (single-use combat consumables, max 3 slots)
+const TINCTURES := {
+	"tinc_hearth_elixir": {
+		"id": "tinc_hearth_elixir", "name": "Hearth Elixir", "price": 25,
+		"icon": "ui/roguelite/tinc_hearth_elixir.png",
+		"desc": "Hearth-Hall tonic: heal lowest-HP hero +8 HP and cleanse debuffs.",
+	},
+	"tinc_voltaic_draught": {
+		"id": "tinc_voltaic_draught", "name": "Voltaic Draught", "price": 25,
+		"icon": "ui/roguelite/tinc_voltaic_draught.png",
+		"desc": "Voss's coil brew: deal 7 damage and apply Shock to all enemies.",
+	},
+	"tinc_iron_ward": {
+		"id": "tinc_iron_ward", "name": "Iron Ward Phial", "price": 25,
+		"icon": "ui/roguelite/tinc_iron_ward.png",
+		"desc": "Synod vanguard oil: grant +7 Shield to all living heroes.",
+	},
+	"tinc_aether_oil": {
+		"id": "tinc_aether_oil", "name": "Aether Oil", "price": 20,
+		"icon": "ui/roguelite/tinc_aether_oil.png",
+		"desc": "Fletch's gear-loft oil: gain +2 Rerolls this turn.",
+	},
+	"tinc_eclipse_ash": {
+		"id": "tinc_eclipse_ash", "name": "Eclipse Ash", "price": 20,
+		"icon": "ui/roguelite/tinc_eclipse_ash.png",
+		"desc": "Solenne & Nyxara's ash: shift Eclipse toward Twilight and +2 to next die.",
+	},
+	"tinc_blight_vial": {
+		"id": "tinc_blight_vial", "name": "Blight Vial", "price": 25,
+		"icon": "ui/roguelite/tinc_blight_vial.png",
+		"desc": "Vaelora's Low-Mire sap: apply 4 Poison to all enemies.",
+	},
 }
 
 ## 30 Forgeable Die Faces (offered at Die-Forge Shrines & Post-Combat Drafts)
@@ -774,68 +837,94 @@ static func get_enemies() -> Dictionary:
 			{"kind": "hollow", "value": 8, "label": "forget 8"},
 			{"kind": "shield", "value": 10, "label": "mantle 10"},
 		]},
-		# 7 Act Bosses
-		"boss_voss": {"id": "boss_voss", "name": "Doctor Voss, Lightning Surgeon", "portrait_id": "alchemist_boss", "act": 1, "tier": "boss", "hp": 60, "intents": [
-			{"kind": "shock",      "value": 8, "label": "voltaic surge 8"},
-			{"kind": "attack_all", "value": 5, "label": "coil storm 5"},
-			{"kind": "heal_self",  "value": 7, "label": "serum drip 7"},
-			{"kind": "attack",     "value": 10,"label": "scalpel 10"},
-		]},
-		"boss_isolde": {"id": "boss_isolde", "name": "Sister Isolde, Pale Confessor", "portrait_id": "pale_inquisitor", "act": 1, "tier": "boss", "hp": 64, "intents": [
-			{"kind": "shield",     "value": 10,"label": "pale cordon 10"},
-			{"kind": "attack",     "value": 9, "label": "censure 9"},
-			{"kind": "hollow",     "value": 6, "label": "confess 6"},
-			{"kind": "attack_all", "value": 5, "label": "synod toll 5"},
-		]},
-		"boss_python": {"id": "boss_python", "name": "Empress Python, Emerald Usurper", "portrait_id": "emerald_sorceress", "act": 2, "tier": "boss", "hp": 68, "intents": [
-			{"kind": "poison_all", "value": 3, "label": "emerald venom 3"},
-			{"kind": "attack_all", "value": 7, "label": "serpent fire 7"},
-			{"kind": "attack",     "value": 12,"label": "usurp 12"},
-			{"kind": "shield",     "value": 10,"label": "sanctum ward 10"},
-		]},
-		"boss_jinn": {"id": "boss_jinn", "name": "Jinn, the Oathbreaker", "portrait_id": "jinn", "act": 2, "tier": "boss", "hp": 72, "intents": [
-			{"kind": "attack",     "value": 13,"label": "oathbreak 13"},
-			{"kind": "attack_all", "value": 6, "label": "black gale 6"},
-			{"kind": "hollow",     "value": 8, "label": "betrayal 8"},
-			{"kind": "heal_self",  "value": 8, "label": "carrion feast 8"},
-		]},
-		"boss_camille": {"id": "boss_camille", "name": "Empress Camille, Crimson Monarch", "portrait_id": "empress", "act": 3, "tier": "boss", "hp": 96, "intents": [
-			{"kind": "attack_all", "value": 8, "label": "murder of crows 8"},
-			{"kind": "attack",     "value": 15,"label": "crimson decree 15"},
-			{"kind": "hollow",     "value": 10,"label": "lake's toll 10"},
-			{"kind": "shield",     "value": 14,"label": "obsidian throne 14"},
-		]},
-		"boss_vorgath": {"id": "boss_vorgath", "name": "Vorgath, Abyssal Archive", "portrait_id": "eye_tyrant", "act": 3, "tier": "boss", "hp": 92, "intents": [
-			{"kind": "shock",      "value": 12,"label": "central gaze 12"},
-			{"kind": "poison_all", "value": 4, "label": "memory rot 4"},
-			{"kind": "attack_all", "value": 8, "label": "eleven beams 8"},
-			{"kind": "hollow",     "value": 9, "label": "erase 9"},
-		]},
-		"boss_solenne": {"id": "boss_solenne", "name": "Solenne, Pale Radiance", "portrait_id": "eclipse_light", "act": 3, "tier": "boss", "hp": 60, "intents": [
-			{"kind": "attack_all", "value": 7, "label": "glass dawn 7"},
-			{"kind": "heal_self",  "value": 8, "label": "solar halo 8"},
-			{"kind": "shock",      "value": 10,"label": "absolution 10"},
-		]},
-		"boss_nyxara": {"id": "boss_nyxara", "name": "Nyxara, Umbral Sovereign", "portrait_id": "eclipse_shadow", "act": 3, "tier": "boss", "hp": 58, "intents": [
-			{"kind": "hollow",     "value": 9, "label": "velvet hush 9"},
-			{"kind": "attack",     "value": 12,"label": "starless rend 12"},
-			{"kind": "attack_all", "value": 6, "label": "eternal dusk 6"},
-		]},
+		# 8 Act Bosses
+		"boss_voss": {
+			"id": "boss_voss", "name": "Doctor Voss, Lightning Surgeon", "portrait_id": "alchemist_boss", "act": 1, "tier": "boss", "hp": 60,
+			"trait": {"name": "Voltaic Aura", "desc": "Shocks a hero every 2nd turn."},
+			"phase2": {"name": "Surgical Frenzy", "desc": "+8 HP & shifts Eclipse to Total Umbra."},
+			"intents": [
+				{"kind": "shock",      "value": 8, "label": "voltaic surge 8"},
+				{"kind": "attack_all", "value": 5, "label": "coil storm 5"},
+				{"kind": "heal_self",  "value": 7, "label": "serum drip 7"},
+				{"kind": "attack",     "value": 10,"label": "scalpel 10"},
+			],
+		},
+		"boss_isolde": {
+			"id": "boss_isolde", "name": "Sister Isolde, Pale Confessor", "portrait_id": "pale_inquisitor", "act": 1, "tier": "boss", "hp": 64,
+			"trait": {"name": "Sanctified", "desc": "Starts with 2 Ember Ward."},
+			"phase2": {"name": "Pale Cordon", "desc": "+12 Shield & Hollows highest-HP hero."},
+			"intents": [
+				{"kind": "shield",     "value": 10,"label": "pale cordon 10"},
+				{"kind": "attack",     "value": 9, "label": "censure 9"},
+				{"kind": "hollow",     "value": 6, "label": "confess 6"},
+				{"kind": "attack_all", "value": 5, "label": "synod toll 5"},
+			],
+		},
+		"boss_python": {
+			"id": "boss_python", "name": "Empress Python, Emerald Usurper", "portrait_id": "emerald_sorceress", "act": 2, "tier": "boss", "hp": 68,
+			"trait": {"name": "Venomous Scales", "desc": "Attackers suffer 1 Poison while she has Shield."},
+			"phase2": {"name": "Shed Skin", "desc": "Cleanses own Poison & applies 2 Poison to all heroes."},
+			"intents": [
+				{"kind": "poison_all", "value": 3, "label": "emerald venom 3"},
+				{"kind": "attack_all", "value": 7, "label": "serpent fire 7"},
+				{"kind": "attack",     "value": 12,"label": "usurp 12"},
+				{"kind": "shield",     "value": 10,"label": "sanctum ward 10"},
+			],
+		},
+		"boss_jinn": {
+			"id": "boss_jinn", "name": "Jinn, the Oathbreaker", "portrait_id": "jinn", "act": 2, "tier": "boss", "hp": 72,
+			"trait": {"name": "Oathbreaker", "desc": "Gains +2 attack whenever a hero rolls Blank."},
+			"phase2": {"name": "Black Wings", "desc": "+10 Shield & attacks heal Jinn."},
+			"intents": [
+				{"kind": "attack",     "value": 13,"label": "oathbreak 13"},
+				{"kind": "attack_all", "value": 6, "label": "black gale 6"},
+				{"kind": "hollow",     "value": 8, "label": "betrayal 8"},
+				{"kind": "heal_self",  "value": 8, "label": "carrion feast 8"},
+			],
+		},
+		"boss_camille": {
+			"id": "boss_camille", "name": "Empress Camille, Crimson Monarch", "portrait_id": "empress", "act": 3, "tier": "boss", "hp": 96,
+			"trait": {"name": "Crimson Court", "desc": "Gains +4 Shield in Radiance."},
+			"phase2": {"name": "Blood Moon", "desc": "Pulls Eclipse -1 each turn & +8 Shield."},
+			"intents": [
+				{"kind": "attack_all", "value": 8, "label": "murder of crows 8"},
+				{"kind": "attack",     "value": 15,"label": "crimson decree 15"},
+				{"kind": "hollow",     "value": 10,"label": "lake's toll 10"},
+				{"kind": "shield",     "value": 14,"label": "obsidian throne 14"},
+			],
+		},
+		"boss_vorgath": {
+			"id": "boss_vorgath", "name": "Vorgath, Abyssal Archive", "portrait_id": "eye_tyrant", "act": 3, "tier": "boss", "hp": 92,
+			"trait": {"name": "Eleven Eyes", "desc": "Gains +2 Shield when heroes cast Copy or Empower."},
+			"phase2": {"name": "Memory Wipe", "desc": "Hollows a hero & gains +10 Shield."},
+			"intents": [
+				{"kind": "shock",      "value": 12,"label": "central gaze 12"},
+				{"kind": "poison_all", "value": 4, "label": "memory rot 4"},
+				{"kind": "attack_all", "value": 8, "label": "eleven beams 8"},
+				{"kind": "hollow",     "value": 9, "label": "erase 9"},
+			],
+		},
+		"boss_solenne": {
+			"id": "boss_solenne", "name": "Solenne, Pale Radiance", "portrait_id": "eclipse_light", "act": 3, "tier": "boss", "hp": 60,
+			"trait": {"name": "Radiant Twin", "desc": "Shifts Eclipse +1 each turn."},
+			"phase2": {"name": "Eclipse Fury", "desc": "+10 Shield & +3 intent power."},
+			"intents": [
+				{"kind": "attack_all", "value": 7, "label": "glass dawn 7"},
+				{"kind": "heal_self",  "value": 8, "label": "solar halo 8"},
+				{"kind": "shock",      "value": 10,"label": "absolution 10"},
+			],
+		},
+		"boss_nyxara": {
+			"id": "boss_nyxara", "name": "Nyxara, Umbral Sovereign", "portrait_id": "eclipse_shadow", "act": 3, "tier": "boss", "hp": 58,
+			"trait": {"name": "Umbral Twin", "desc": "Shifts Eclipse -1 each turn."},
+			"phase2": {"name": "Eclipse Fury", "desc": "+10 Shield & +3 intent power."},
+			"intents": [
+				{"kind": "hollow",     "value": 9, "label": "velvet hush 9"},
+				{"kind": "attack",     "value": 12,"label": "starless rend 12"},
+				{"kind": "attack_all", "value": 6, "label": "eternal dusk 6"},
+			],
+		},
 	}
-
-## 10 Daily Eclipse Modifiers (selected deterministically from YYYY-MM-DD seed)
-const DAILY_MODIFIERS := [
-	{"id": "mod_blood_moon",     "name": "Blood Moon",       "desc": "All heroes deal +1 damage & get +1 Reroll; enemies deal +1 damage."},
-	{"id": "mod_alchemical_fog", "name": "Alchemical Fog",   "desc": "All Poison applied (both sides) is increased by +1."},
-	{"id": "mod_twin_relics",    "name": "Vault of Relics",  "desc": "Start the run with 2 random Gothic Relics."},
-	{"id": "mod_glass_eclipse",  "name": "Glass Eclipse",    "desc": "All heroes start at -25% Max HP, but deal +2 damage on every attack."},
-	{"id": "mod_iron_vigil",     "name": "Iron Vigil",       "desc": "All heroes start every combat with +5 Shield; enemies have +15% HP."},
-	{"id": "mod_cantrip_surge",  "name": "Cantrip Surge",    "desc": "+1 max Reroll every turn; Blank faces deal 2 AoE damage."},
-	{"id": "mod_gilded_hunt",    "name": "Gilded Hunt",      "desc": "Double Gold from all combats; Hearth Tavern promotions cost 50% less."},
-	{"id": "mod_vampiric_lake",  "name": "Vampiric Lake",    "desc": "Every kill heals your squad +3 HP; enemies have +20% HP."},
-	{"id": "mod_cursed_tide",    "name": "Cursed Tide",      "desc": "Start with 1 extra Legendary Relic, but Act Bosses have +25% HP."},
-	{"id": "mod_high_council",   "name": "High Council",     "desc": "All 3 starting heroes begin promoted to Tier II; all enemies deal +2 damage."},
-]
 
 ## 20 Escalating Ascension Tiers (cumulative!)
 const ASCENSION_RULES := [
@@ -866,16 +955,16 @@ const ASCENSION_RULES := [
 const CURIOS := [
 	{
 		"id": "curio_blood_altar", "title": "the crimson font", "bg": "23_cathedral_altar.png", "portrait": "empress",
-		"desc": "a stone basin brims with warm crimson mist. drink deeply for power, or smash the basin for coin.",
+		"desc": "a crimson basin from brine hall's feast still pulses. drink for power, or smash it for coin.",
 		"choices": [
 			{"id": "drink", "label": "drink (-5 hp each, gain a random relic)", "op": "hp_for_relic"},
 			{"id": "smash", "label": "smash the font (+55 gold)", "op": "gain_gold_55"},
-			{"id": "leave", "label": "walk past (+4 hp to all heroes)", "op": "heal_all_4"},
+			{"id": "leave", "label": "walk past (leave untouched)", "op": "leave_curio"},
 		],
 	},
 	{
 		"id": "curio_anvil", "title": "the obsidian anvil", "bg": "35_blacksmith_forge.png", "portrait": "brynn",
-		"desc": "a cold forge hums with ember-kin resonance. temper your squad's dice or strip the gold trim.",
+		"desc": "an old split-mill anvil hums with cinder's heat. temper your squad's dice or strip the brass.",
 		"choices": [
 			{"id": "promote", "label": "temper arms (promote lead hero +1 tier, -30g)", "op": "promote_lead"},
 			{"id": "forge",   "label": "free die-forge (upgrade 1 hero die face)", "op": "open_forge"},
@@ -884,20 +973,20 @@ const CURIOS := [
 	},
 	{
 		"id": "curio_seer", "title": "the blind seer's tent", "bg": "36_seers_tent.png", "portrait": "eclipse_shadow",
-		"desc": "twelve tarots hover in starlight. trade gold for a relic or accept a blessing of recovery.",
+		"desc": "Three face-down tarots hover in starlight. Draw a card and let luck decide your fate.",
 		"choices": [
-			{"id": "buy_relic", "label": "buy veiled relic (-45g, gain random relic)", "op": "buy_relic_45"},
-			{"id": "rest",      "label": "meditate under stars (heal party 50%)", "op": "heal_half"},
-			{"id": "gamble",    "label": "draw eclipsed card (+75g, -4 hp each)", "op": "gold_for_hp"},
+			{"id": "tarot_moon",  "label": "draw the veiled moon (unknown fate)", "op": "tarot_random"},
+			{"id": "tarot_sun",   "label": "draw the eclipsed sun (unknown fate)", "op": "tarot_random"},
+			{"id": "tarot_tower", "label": "draw the hollow tower (unknown fate)", "op": "tarot_random"},
 		],
 	},
 	{
 		"id": "curio_vault", "title": "sunken treasury chest", "bg": "45_treasury_vault.png", "portrait": "kora",
-		"desc": "an antique chest bound in corroded iron waits beneath dripping stone.",
+		"desc": "a salt-dock strongbox bound in corroded iron waits beneath dripping stone.",
 		"choices": [
 			{"id": "pry",   "label": "pry open (+70 gold, -3 hp to lead hero)", "op": "pry_chest"},
-			{"id": "relic", "label": "reach inside blindly (gain random relic)", "op": "free_relic"},
-			{"id": "leave", "label": "leave it sealed (+3 max hp to all heroes)", "op": "max_hp_3"},
+			{"id": "relic", "label": "reach inside blindly (unknown outcome)", "op": "blind_chest"},
+			{"id": "leave", "label": "leave it sealed (walk away)", "op": "leave_curio"},
 		],
 	},
 ]
@@ -923,24 +1012,3 @@ static func duos_for_hero(hero_id: String) -> Array:
 			item["partner_id"] = str(pair[0])
 			out.append(item)
 	return out
-
-static func daily_seed_for_date(date_str: String) -> int:
-	var h: int = 2166136261
-	for i in range(date_str.length()):
-		h = int(((h ^ date_str.unicode_at(i)) * 16777619) & 0x7FFFFFFF)
-	return maxi(1, h)
-
-static func daily_modifier_for_date(date_str: String) -> Dictionary:
-	var s: int = daily_seed_for_date(date_str)
-	return DAILY_MODIFIERS[s % DAILY_MODIFIERS.size()]
-
-static func daily_squad_for_date(date_str: String) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = daily_seed_for_date(date_str) + 77
-	var pool: Array = HERO_ORDER.duplicate()
-	var picks: Array = []
-	for _i in range(3):
-		var idx: int = rng.randi_range(0, pool.size() - 1)
-		picks.append(pool[idx])
-		pool.remove_at(idx)
-	return picks

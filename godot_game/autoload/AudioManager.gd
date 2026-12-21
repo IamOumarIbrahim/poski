@@ -14,6 +14,8 @@ const MUSIC_PATHS := {
 	"06_boss_showdown":      "res://assets/audio/music/loops/06_boss_showdown_loop.ogg",
 	"07_tragedy_betrayal":   "res://assets/audio/music/loops/07_tragedy_betrayal_loop.ogg",
 	"08_chill_menu":         "res://assets/audio/music/loops/08_chill_menu_loop.ogg",
+	"09_elite_battle":       "res://assets/audio/music/loops/09_elite_battle_loop.ogg",
+	"10_revenge_battle":     "res://assets/audio/music/loops/10_revenge_battle_loop.ogg",
 }
 
 const MUSIC_FALLBACK_PATHS := {
@@ -25,6 +27,8 @@ const MUSIC_FALLBACK_PATHS := {
 	"06_boss_showdown":      "res://assets/audio/music/06_boss_showdown.mp3",
 	"07_tragedy_betrayal":   "res://assets/audio/music/07_tragedy_betrayal.mp3",
 	"08_chill_menu":         "res://assets/audio/music/08_chill_menu.ogg",
+	"09_elite_battle":       "res://assets/audio/music/09_elite_battle.mp3",
+	"10_revenge_battle":     "res://assets/audio/music/10_revenge_battle.mp3",
 }
 
 const MUSIC_TRACK_TRIM_DB := {
@@ -107,7 +111,7 @@ const CHARACTER_VOICE_PROFILE := {
 	"emerald_sorceress": {"kind": "female",   "pitch": 0.92},
 	"empress":           {"kind": "female",   "pitch": 0.90},
 	"lumi":              {"kind": "ethereal", "pitch": 1.10},
-	"baski":             {"kind": "male",     "pitch": 1.02},
+	"baski":             {"kind": "female",   "pitch": 1.04},
 	"rouge":             {"kind": "female",   "pitch": 1.04},
 	"stephan":           {"kind": "male",     "pitch": 0.96},
 	"sova":              {"kind": "male",     "pitch": 0.98},
@@ -125,35 +129,52 @@ const CHARACTER_VOICE_PROFILE := {
 }
 
 const SYNTH_SR := 24000
+const VOICE_FADE_SEC := 0.2
 const VOICE_GLOBAL_COOLDOWN_SEC := 2.8
 const VOICE_ACTOR_COOLDOWN_SEC := 6.0
 const VOICE_LINE_COOLDOWN_SEC := 14.0
-const VOICE_VOCAL_COOLDOWN_SEC := 3.5
+const VOICE_VOCAL_COOLDOWN_SEC := 0.35
 
 var _deck_a: AudioStreamPlayer
 var _deck_b: AudioStreamPlayer
+var _amb_a: AudioStreamPlayer
+var _amb_b: AudioStreamPlayer
 var _motif_player: AudioStreamPlayer
-var _hero_voice_player: AudioStreamPlayer
+var _hero_voice_player: AudioStreamPlayer2D
 var _narrator_player: AudioStreamPlayer
-var _vocal_sfx_player: AudioStreamPlayer
+var _vocal_sfx_player: AudioStreamPlayer2D
 var _blip_player: AudioStreamPlayer
 var _active_is_a := true
+var _amb_active_is_a := true
 var _current_track := ""
-var _sfx_players: Array[AudioStreamPlayer] = []
+var _current_ambience := ""
+var _sfx_players: Array[AudioStreamPlayer2D] = []
 var _sfx_idx := 0
 var _sfx_cache: Dictionary = {}
 var _motif_cache: Dictionary = {}
 var _quill_cache: Dictionary = {}
 var _voice_cache: Dictionary = {}
+var _amb_cache: Dictionary = {}
+var _sub_thud_wav: AudioStreamWAV
 var _music_base_db := -12.0
 var _is_ducked := false
 var _music_tween: Tween
 var _duck_tween: Tween
+var _amb_tween: Tween
+var _lpf_tween: Tween
 var _voice_reverb: AudioEffectReverb
+var _sfx_reverb: AudioEffectReverb
+var _music_lpf: AudioEffectLowPassFilter
+var _is_music_muffled := false
+var _current_reverb_zone: String = "default"
+var _manual_ducked := false
+var _voice_ducked := false
+var _current_duck_db := 0.0
 var _audio_epoch: int = 0
 var _pending_sfx: Array[Dictionary] = []
 var _pending_vocal: Dictionary = {}
 var _last_any_voice_sec: float = -999.0
+var _last_vocal_sec: float = -999.0
 var _voice_actor_cd: Dictionary = {}
 var _voice_line_cd: Dictionary = {}
 var _clock_override_sec: float = -1.0
@@ -166,10 +187,17 @@ var _bus_pcts := {"Master": 45.0, "Music": 15.0, "Voice": 65.0, "SFX": 38.0}
 func _exit_tree() -> void:
 	stop_all()
 	_voice_reverb = null
+	_sfx_reverb = null
+	_music_lpf = null
 
 
 func stop_all() -> void:
 	_audio_epoch += 1
+	_manual_ducked = false
+	_voice_ducked = false
+	_is_ducked = false
+	_is_music_muffled = false
+	_current_duck_db = 0.0
 	_pending_sfx.clear()
 	_pending_vocal.clear()
 	reset_voice_cooldowns()
@@ -179,19 +207,34 @@ func stop_all() -> void:
 	if _duck_tween != null:
 		_duck_tween.kill()
 		_duck_tween = null
-	for p in [_deck_a, _deck_b, _motif_player, _hero_voice_player, _narrator_player, _vocal_sfx_player, _blip_player]:
+	if _amb_tween != null:
+		_amb_tween.kill()
+		_amb_tween = null
+	if _lpf_tween != null:
+		_lpf_tween.kill()
+		_lpf_tween = null
+	if _music_lpf != null:
+		_music_lpf.cutoff_hz = 20500.0
+	for p in [_deck_a, _deck_b, _amb_a, _amb_b, _motif_player, _narrator_player, _blip_player]:
 		if p != null:
 			p.stop()
 			p.stream = null
+	for p2 in [_hero_voice_player, _vocal_sfx_player]:
+		if p2 != null:
+			p2.stop()
+			p2.stream = null
 	for sp in _sfx_players:
 		if sp != null:
 			sp.stop()
 			sp.stream = null
 	_current_track = ""
+	_current_ambience = ""
 	_sfx_cache.clear()
 	_motif_cache.clear()
 	_quill_cache.clear()
 	_voice_cache.clear()
+	_amb_cache.clear()
+	_sub_thud_wav = null
 
 
 func _ready() -> void:
@@ -208,6 +251,27 @@ func _ready() -> void:
 		_voice_reverb.wet = 0.07
 		AudioServer.add_bus_effect(v_idx, _voice_reverb)
 
+	var s_idx: int = AudioServer.get_bus_index("SFX")
+	if s_idx >= 0:
+		_sfx_reverb = AudioEffectReverb.new()
+		_sfx_reverb.room_size = 0.24
+		_sfx_reverb.damping = 0.62
+		_sfx_reverb.wet = 0.04
+		AudioServer.add_bus_effect(s_idx, _sfx_reverb)
+
+	var m_idx: int = AudioServer.get_bus_index("Music")
+	if m_idx >= 0:
+		for ei in range(AudioServer.get_bus_effect_count(m_idx)):
+			var eff := AudioServer.get_bus_effect(m_idx, ei)
+			if eff is AudioEffectLowPassFilter:
+				_music_lpf = eff as AudioEffectLowPassFilter
+				break
+		if _music_lpf == null:
+			_music_lpf = AudioEffectLowPassFilter.new()
+			_music_lpf.cutoff_hz = 20500.0
+			_music_lpf.resonance = 0.5
+			AudioServer.add_bus_effect(m_idx, _music_lpf)
+
 	_deck_a = AudioStreamPlayer.new()
 	_deck_a.bus = &"Music"
 	add_child(_deck_a)
@@ -216,16 +280,30 @@ func _ready() -> void:
 	_deck_b.bus = &"Music"
 	add_child(_deck_b)
 
+	_amb_a = AudioStreamPlayer.new()
+	_amb_a.bus = &"Ambience"
+	_amb_a.volume_db = -42.0
+	add_child(_amb_a)
+
+	_amb_b = AudioStreamPlayer.new()
+	_amb_b.bus = &"Ambience"
+	_amb_b.volume_db = -42.0
+	add_child(_amb_b)
+
 	_motif_player = AudioStreamPlayer.new()
 	_motif_player.bus = &"Voice"
-	_motif_player.volume_db = -3.0
+	_motif_player.volume_db = -7.0
 	add_child(_motif_player)
 
 	# All 166 voicelines (150 hero + 12 narrator + 4 cutscenes) are normalized to -16.0 dBFS active speech RMS,
 	# so every player runs at exact 0.0 dB on Godot's adjustable "Voice" bus!
-	_hero_voice_player = AudioStreamPlayer.new()
+	_hero_voice_player = AudioStreamPlayer2D.new()
 	_hero_voice_player.bus = &"Voice"
 	_hero_voice_player.volume_db = 0.0
+	_hero_voice_player.max_distance = 4000.0
+	_hero_voice_player.attenuation = 0.0001
+	_hero_voice_player.panning_strength = 1.5
+	_hero_voice_player.position = Vector2(960.0, 540.0)
 	add_child(_hero_voice_player)
 
 	_narrator_player = AudioStreamPlayer.new()
@@ -233,10 +311,14 @@ func _ready() -> void:
 	_narrator_player.volume_db = 0.0
 	add_child(_narrator_player)
 
-	# Single dedicated vocal-reaction channel (for enemy/death groans) governed by the exact same 1-speaker mutex!
-	_vocal_sfx_player = AudioStreamPlayer.new()
+	# Single dedicated vocal-reaction channel (for enemy/death groans) governed by its own 1-groan cooldown!
+	_vocal_sfx_player = AudioStreamPlayer2D.new()
 	_vocal_sfx_player.bus = &"Voice"
 	_vocal_sfx_player.volume_db = -2.0
+	_vocal_sfx_player.max_distance = 4000.0
+	_vocal_sfx_player.attenuation = 0.0001
+	_vocal_sfx_player.panning_strength = 1.5
+	_vocal_sfx_player.position = Vector2(960.0, 540.0)
 	add_child(_vocal_sfx_player)
 
 	_blip_player = AudioStreamPlayer.new()
@@ -245,8 +327,12 @@ func _ready() -> void:
 	add_child(_blip_player)
 
 	for i in range(12):
-		var p := AudioStreamPlayer.new()
+		var p := AudioStreamPlayer2D.new()
 		p.bus = &"SFX"
+		p.max_distance = 4000.0
+		p.attenuation = 0.0001
+		p.panning_strength = 1.5
+		p.position = Vector2(960.0, 540.0)
 		add_child(p)
 		_sfx_players.append(p)
 
@@ -541,7 +627,12 @@ static func _floats_to_wav(samples: PackedFloat32Array, sr: int) -> AudioStreamW
 	return wav
 
 
-func play_sfx(sfx_name: String, pitch_jitter: float = 0.05, pitch_mult: float = 1.0) -> void:
+func _apply_pan(player: AudioStreamPlayer2D, pan: float) -> void:
+	if player != null:
+		player.position = Vector2(960.0 + clampf(pan, -0.85, 0.85) * 960.0, 540.0)
+
+
+func play_sfx(sfx_name: String, pitch_jitter: float = 0.05, pitch_mult: float = 1.0, pan: float = 0.0, vol_db: float = 0.0) -> void:
 	if not _sfx_cache.has(sfx_name):
 		var p: String = SFX_PATHS.get(sfx_name, "")
 		if p.is_empty():
@@ -552,18 +643,49 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.05, pitch_mult: float = 
 		_sfx_cache[sfx_name] = st
 	var player := _sfx_players[_sfx_idx]
 	_sfx_idx = (_sfx_idx + 1) % _sfx_players.size()
+	_apply_pan(player, pan)
 	player.stream = _sfx_cache[sfx_name]
+	player.volume_db = vol_db
 	player.pitch_scale = clampf(pitch_mult * randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter), 0.65, 1.45)
 	player.play()
 
 
+func play_sub_thud(strength: float = 0.7, pan: float = 0.0) -> void:
+	if _sfx_players.is_empty():
+		return
+	if _sub_thud_wav == null:
+		var dur: float = 0.14
+		var n: int = int(SYNTH_SR * dur)
+		var buf := PackedFloat32Array()
+		buf.resize(n)
+		var phase: float = 0.0
+		for i in range(n):
+			var t: float = float(i) / float(SYNTH_SR)
+			var freq: float = 38.0 + (95.0 - 38.0) * exp(-t / 0.035)
+			phase += TAU * freq / float(SYNTH_SR)
+			var env: float = minf(1.0, t / 0.004) * exp(-t / 0.045)
+			buf[i] = sin(phase) * env * 0.65
+		_sub_thud_wav = _floats_to_wav(buf, SYNTH_SR)
+	var player := _sfx_players[_sfx_idx]
+	_sfx_idx = (_sfx_idx + 1) % _sfx_players.size()
+	_apply_pan(player, pan)
+	player.stream = _sub_thud_wav
+	player.pitch_scale = 1.0
+	player.volume_db = -10.0 + clampf(strength, 0.0, 1.0) * 4.5
+	player.play()
+
+
 func _process(delta: float) -> void:
+	var speaking: bool = is_anyone_speaking()
+	if speaking != _voice_ducked:
+		_voice_ducked = speaking
+		_apply_music_duck()
 	if not _pending_vocal.is_empty():
 		_pending_vocal["t"] = float(_pending_vocal["t"]) - delta
 		if float(_pending_vocal["t"]) <= 0.0:
 			var pv: Dictionary = _pending_vocal.duplicate()
 			_pending_vocal.clear()
-			_play_vocal_now(str(pv.get("sfx", "")), float(pv.get("pitch", 1.0)), bool(pv.get("force", false)), str(pv.get("actor_id", "")), str(pv.get("kind", "hurt")))
+			_play_vocal_now(str(pv.get("sfx", "")), float(pv.get("pitch", 1.0)), bool(pv.get("force", false)), str(pv.get("actor_id", "")), str(pv.get("kind", "hurt")), float(pv.get("pan", 0.0)))
 	if _pending_sfx.is_empty():
 		return
 	var i: int = _pending_sfx.size() - 1
@@ -572,15 +694,15 @@ func _process(delta: float) -> void:
 		item["t"] = float(item["t"]) - delta
 		if float(item["t"]) <= 0.0:
 			_pending_sfx.remove_at(i)
-			play_sfx(str(item["sfx"]), float(item["jitter"]), float(item["pitch"]))
+			play_sfx(str(item["sfx"]), float(item["jitter"]), float(item["pitch"]), float(item.get("pan", 0.0)), float(item.get("vol_db", 0.0)))
 		i -= 1
 
 
-func play_sfx_delayed(sfx_name: String, delay_sec: float, pitch_jitter: float = 0.05, pitch_mult: float = 1.0) -> void:
+func play_sfx_delayed(sfx_name: String, delay_sec: float, pitch_jitter: float = 0.05, pitch_mult: float = 1.0, pan: float = 0.0, vol_db: float = 0.0) -> void:
 	if delay_sec <= 0.005 or not is_inside_tree():
-		play_sfx(sfx_name, pitch_jitter, pitch_mult)
+		play_sfx(sfx_name, pitch_jitter, pitch_mult, pan, vol_db)
 		return
-	_pending_sfx.append({"sfx": sfx_name, "t": delay_sec, "jitter": pitch_jitter, "pitch": pitch_mult})
+	_pending_sfx.append({"sfx": sfx_name, "t": delay_sec, "jitter": pitch_jitter, "pitch": pitch_mult, "pan": pan, "vol_db": vol_db})
 
 
 func get_vocal_sfx_for_actor(actor_id: String, reaction_kind: String) -> Dictionary:
@@ -611,12 +733,20 @@ func _now_sec() -> float:
 
 func reset_voice_cooldowns() -> void:
 	_last_any_voice_sec = -999.0
+	_last_vocal_sec = -999.0
 	_voice_actor_cd.clear()
 	_voice_line_cd.clear()
 
 
 func is_voice_on_cooldown(vtype: String, actor_id: String, key: String, force: bool = false) -> bool:
 	var now: float = _now_sec()
+	if vtype == "vocal":
+		if force:
+			return false
+		if (now - _last_vocal_sec) < VOICE_VOCAL_COOLDOWN_SEC:
+			return true
+		var vkey: String = "vocal:%s:%s" % [actor_id, key]
+		return (now - float(_voice_line_cd.get(vkey, -999.0))) < VOICE_VOCAL_COOLDOWN_SEC
 	if force:
 		if vtype == "hero" and key == "select":
 			var skey: String = "hero:%s:%s" % [actor_id, key]
@@ -634,29 +764,26 @@ func is_voice_on_cooldown(vtype: String, actor_id: String, key: String, force: b
 		if (now - float(_voice_actor_cd.get(actor_id, -999.0))) < VOICE_ACTOR_COOLDOWN_SEC:
 			return true
 		return false
-	if vtype == "vocal":
-		var vkey: String = "vocal:%s:%s" % [actor_id, key]
-		return (now - float(_voice_line_cd.get(vkey, -999.0))) < VOICE_VOCAL_COOLDOWN_SEC
 	return false
 
 
 func _mark_voice_played(vtype: String, actor_id: String, key: String) -> void:
 	var now: float = _now_sec()
+	if vtype == "vocal":
+		_last_vocal_sec = now
+		_voice_line_cd["vocal:%s:%s" % [actor_id, key]] = now
+		return
 	_last_any_voice_sec = now
 	if vtype == "narrator":
 		_voice_line_cd["narr:%s" % key] = now
 	elif vtype == "hero":
 		_voice_actor_cd[actor_id] = now
 		_voice_line_cd["hero:%s:%s" % [actor_id, key]] = now
-	elif vtype == "vocal":
-		_voice_actor_cd[actor_id] = now
-		_voice_line_cd["vocal:%s:%s" % [actor_id, key]] = now
 
 
 func is_anyone_speaking() -> bool:
 	return ((_hero_voice_player != null and _hero_voice_player.playing)
-		or (_narrator_player != null and _narrator_player.playing)
-		or (_vocal_sfx_player != null and _vocal_sfx_player.playing))
+		or (_narrator_player != null and _narrator_player.playing))
 
 
 func active_speaker_count() -> int:
@@ -665,17 +792,38 @@ func active_speaker_count() -> int:
 		n += 1
 	if _narrator_player != null and _narrator_player.playing:
 		n += 1
-	if _vocal_sfx_player != null and _vocal_sfx_player.playing:
-		n += 1
 	return n
 
 
-func play_hero_voice(hero_id: String, line_key: String, force: bool = false) -> void:
+static func apply_wav_fade(wav: AudioStreamWAV, fade_sec: float = VOICE_FADE_SEC) -> AudioStreamWAV:
+	if wav == null or wav.format != AudioStreamWAV.FORMAT_16_BITS or wav.mix_rate <= 0 or fade_sec <= 0.0:
+		return wav
+	var channels: int = 2 if wav.stereo else 1
+	var frame_count: int = wav.data.size() / (2 * channels)
+	var fade_frames: int = mini(int(float(wav.mix_rate) * fade_sec), frame_count / 2)
+	if fade_frames <= 1:
+		return wav
+	var data: PackedByteArray = wav.data.duplicate()
+	for i in range(fade_frames):
+		var g_in: float = 0.5 * (1.0 - cos(PI * float(i) / float(fade_frames)))
+		for ch in range(channels):
+			var off_in: int = (i * channels + ch) * 2
+			data.encode_s16(off_in, int(round(float(data.decode_s16(off_in)) * g_in)))
+		var j: int = frame_count - 1 - i
+		var g_out: float = 0.5 * (1.0 - cos(PI * float(i) / float(fade_frames)))
+		for ch in range(channels):
+			var off_out: int = (j * channels + ch) * 2
+			data.encode_s16(off_out, int(round(float(data.decode_s16(off_out)) * g_out)))
+	wav.data = data
+	return wav
+
+
+func play_hero_voice(hero_id: String, line_key: String, force: bool = false, pan: float = 0.0) -> void:
 	if not voices_enabled or _hero_voice_player == null or hero_id.is_empty() or line_key.is_empty():
 		return
 	if is_voice_on_cooldown("hero", hero_id, line_key, force):
 		return
-	if not force and (is_anyone_speaking() or not _pending_vocal.is_empty()):
+	if not force and is_anyone_speaking():
 		return
 	var ckey: String = "hero:%s:%s" % [hero_id, line_key]
 	if not _voice_cache.has(ckey):
@@ -683,10 +831,13 @@ func play_hero_voice(hero_id: String, line_key: String, force: bool = false) -> 
 		var st := _load_audio_stream(res_p)
 		if st == null:
 			return
+		if st is AudioStreamWAV:
+			st = apply_wav_fade(st as AudioStreamWAV, VOICE_FADE_SEC)
 		_voice_cache[ckey] = st
 	if force:
-		stop_voices()
+		_stop_spoken_voices()
 	_mark_voice_played("hero", hero_id, line_key)
+	_apply_pan(_hero_voice_player, pan)
 	_hero_voice_player.stream = _voice_cache[ckey]
 	_hero_voice_player.play()
 
@@ -696,7 +847,7 @@ func play_narrator(stinger_key: String, force: bool = false) -> void:
 		return
 	if is_voice_on_cooldown("narrator", "", stinger_key, force):
 		return
-	if not force and (is_anyone_speaking() or not _pending_vocal.is_empty()):
+	if not force and is_anyone_speaking():
 		return
 	var ckey: String = "narr:%s" % stinger_key
 	if not _voice_cache.has(ckey):
@@ -704,29 +855,35 @@ func play_narrator(stinger_key: String, force: bool = false) -> void:
 		var st := _load_audio_stream(res_p)
 		if st == null:
 			return
+		if st is AudioStreamWAV:
+			st = apply_wav_fade(st as AudioStreamWAV, VOICE_FADE_SEC)
 		_voice_cache[ckey] = st
 	if force:
-		stop_voices()
+		_stop_spoken_voices()
 	_mark_voice_played("narrator", "", stinger_key)
 	_narrator_player.stream = _voice_cache[ckey]
 	_narrator_player.play()
 
 
-func stop_voices() -> void:
-	_pending_vocal.clear()
+func _stop_spoken_voices() -> void:
 	if _hero_voice_player != null:
 		_hero_voice_player.stop()
 	if _narrator_player != null:
 		_narrator_player.stop()
-	if _vocal_sfx_player != null:
-		_vocal_sfx_player.stop()
 	stop_motif()
 
 
-func _play_vocal_now(sfx_id: String, pitch: float, force: bool = false, actor_id: String = "", reaction_kind: String = "hurt") -> void:
+func stop_voices() -> void:
+	_pending_vocal.clear()
+	_stop_spoken_voices()
+	if _vocal_sfx_player != null:
+		_vocal_sfx_player.stop()
+
+
+func _play_vocal_now(sfx_id: String, pitch: float, force: bool = false, actor_id: String = "", reaction_kind: String = "hurt", pan: float = 0.0) -> void:
 	if not voices_enabled or _vocal_sfx_player == null or sfx_id.is_empty():
 		return
-	if not force and is_anyone_speaking():
+	if not force and _vocal_sfx_player.playing:
 		return
 	if not _sfx_cache.has(sfx_id):
 		var p: String = SFX_PATHS.get(sfx_id, "")
@@ -737,28 +894,61 @@ func _play_vocal_now(sfx_id: String, pitch: float, force: bool = false, actor_id
 			return
 		_sfx_cache[sfx_id] = st
 	if force:
-		stop_voices()
+		_vocal_sfx_player.stop()
 	_mark_voice_played("vocal", actor_id, reaction_kind)
+	_apply_pan(_vocal_sfx_player, pan)
 	_vocal_sfx_player.stream = _sfx_cache[sfx_id]
 	_vocal_sfx_player.pitch_scale = clampf(pitch * randf_range(0.96, 1.04), 0.65, 1.45)
 	_vocal_sfx_player.play()
 
 
-func play_vocal_reaction(actor_id: String, reaction_kind: String = "hurt", delay_sec: float = 0.08, force: bool = false) -> void:
+func play_vocal_reaction(actor_id: String, reaction_kind: String = "hurt", delay_sec: float = 0.08, force: bool = false, pan: float = 0.0) -> void:
 	if not voices_enabled:
 		return
 	if is_voice_on_cooldown("vocal", actor_id, reaction_kind, force):
 		return
-	if not force and (is_anyone_speaking() or not _pending_vocal.is_empty()):
+	if not force and ((_vocal_sfx_player != null and _vocal_sfx_player.playing) or not _pending_vocal.is_empty()):
 		return
 	var info := get_vocal_sfx_for_actor(actor_id, reaction_kind)
 	var sfx_id: String = str(info.get("sfx", ""))
 	if sfx_id.is_empty():
 		return
 	if delay_sec <= 0.005 or not is_inside_tree():
-		_play_vocal_now(sfx_id, float(info.get("pitch", 1.0)), force, actor_id, reaction_kind)
+		_play_vocal_now(sfx_id, float(info.get("pitch", 1.0)), force, actor_id, reaction_kind, pan)
 		return
-	_pending_vocal = {"sfx": sfx_id, "pitch": float(info.get("pitch", 1.0)), "t": delay_sec, "force": force, "actor_id": actor_id, "kind": reaction_kind}
+	_pending_vocal = {"sfx": sfx_id, "pitch": float(info.get("pitch", 1.0)), "t": delay_sec, "force": force, "actor_id": actor_id, "kind": reaction_kind, "pan": pan}
+
+
+static func pick_combat_vocal_reaction(events: Array, rng: RandomNumberGenerator = null, audio_mgr: Node = null, exclude_actor_id: String = "") -> Dictionary:
+	var death_vocals: Array[Dictionary] = []
+	var hurt_vocals: Array[Dictionary] = []
+	var seen_vocal: Dictionary = {}
+	for ev_raw in events:
+		if typeof(ev_raw) != TYPE_DICTIONARY:
+			continue
+		var ev: Dictionary = ev_raw
+		var aid: String = str(ev.get("actor_id", ""))
+		var voc: String = str(ev.get("vocal", ""))
+		if not aid.is_empty() and not voc.is_empty():
+			if not exclude_actor_id.is_empty() and aid == exclude_actor_id and voc != "death":
+				continue
+			var vkey: String = "%s:%s" % [aid, voc]
+			if not seen_vocal.has(vkey):
+				seen_vocal[vkey] = true
+				if audio_mgr == null or not audio_mgr.is_voice_on_cooldown("vocal", aid, voc, false):
+					if voc == "death":
+						death_vocals.append({"actor_id": aid, "vocal": voc})
+					else:
+						hurt_vocals.append({"actor_id": aid, "vocal": voc})
+	if not death_vocals.is_empty():
+		var idx: int = rng.randi_range(0, death_vocals.size() - 1) if rng != null else (randi() % death_vocals.size())
+		var pick: Dictionary = death_vocals[idx]
+		return {"type": "vocal", "actor_id": str(pick["actor_id"]), "vocal": str(pick["vocal"])}
+	if not hurt_vocals.is_empty():
+		var idx: int = rng.randi_range(0, hurt_vocals.size() - 1) if rng != null else (randi() % hurt_vocals.size())
+		var pick: Dictionary = hurt_vocals[idx]
+		return {"type": "vocal", "actor_id": str(pick["actor_id"]), "vocal": str(pick["vocal"])}
+	return {}
 
 
 static func pick_single_combat_speaker(events: Array, rng: RandomNumberGenerator = null, audio_mgr: Node = null) -> Dictionary:
@@ -833,7 +1023,7 @@ func set_bus_volume_pct(bus_name: String, pct: float) -> void:
 		var db := linear_to_db(clamped / 100.0)
 		if bus_name == "Music":
 			_music_base_db = db
-			AudioServer.set_bus_volume_db(idx, db - (7.0 if _is_ducked else 0.0))
+			AudioServer.set_bus_volume_db(idx, db - _current_duck_db)
 		else:
 			AudioServer.set_bus_volume_db(idx, db)
 
@@ -867,36 +1057,191 @@ func apply_audio_settings(cfg: Dictionary) -> void:
 
 
 func set_reverb_zone(district_id: String) -> void:
-	if _voice_reverb == null:
-		return
+	_current_reverb_zone = district_id
+	var rsize: float = 0.24
+	var v_wet: float = 0.05
 	match district_id:
 		"cathedral_quarter", "lake_of_sorrows":
-			_voice_reverb.room_size = 0.42
-			_voice_reverb.wet = 0.11
+			rsize = 0.42
+			v_wet = 0.11
 		"arcane_academy":
-			_voice_reverb.room_size = 0.34
-			_voice_reverb.wet = 0.09
+			rsize = 0.34
+			v_wet = 0.09
 		"dead_cornfield":
-			_voice_reverb.room_size = 0.28
-			_voice_reverb.wet = 0.07
+			rsize = 0.28
+			v_wet = 0.07
+		"tavern":
+			rsize = 0.22
+			v_wet = 0.05
 		_:
-			_voice_reverb.room_size = 0.24
-			_voice_reverb.wet = 0.05
+			rsize = 0.24
+			v_wet = 0.05
+	if _voice_reverb != null:
+		_voice_reverb.room_size = rsize
+		_voice_reverb.wet = v_wet
+	if _sfx_reverb != null:
+		_sfx_reverb.room_size = rsize
+		_sfx_reverb.wet = v_wet * 0.6
+
+
+func set_reverb_for_context(act: int, status: String, node_type: String = "", bg_file: String = "") -> void:
+	var bg_l: String = bg_file.to_lower()
+	if status == "tavern":
+		set_reverb_zone("tavern")
+	elif node_type == "boss" or status == "vault" or bg_l.contains("cathedral") or bg_l.contains("chapel") or bg_l.contains("throne") or bg_l.contains("vault") or bg_l.contains("crypt") or bg_l.contains("sanctum") or bg_l.contains("monastery"):
+		set_reverb_zone("cathedral_quarter")
+	elif bg_l.contains("lake") or bg_l.contains("bridge") or bg_l.contains("marsh") or bg_l.contains("river"):
+		set_reverb_zone("lake_of_sorrows")
+	elif bg_l.contains("academy") or bg_l.contains("library") or bg_l.contains("lab") or bg_l.contains("spire") or bg_l.contains("tower") or act == 2:
+		set_reverb_zone("arcane_academy")
+	elif bg_l.contains("corn") or bg_l.contains("field") or bg_l.contains("forest") or bg_l.contains("graveyard") or bg_l.contains("harvest") or act == 3:
+		set_reverb_zone("dead_cornfield")
+	elif act == 1:
+		set_reverb_zone("cathedral_quarter")
+	else:
+		set_reverb_zone("default")
 
 
 func duck_music(ducked: bool) -> void:
-	_is_ducked = ducked
+	_manual_ducked = ducked
+	_apply_music_duck()
+
+
+func _apply_music_duck() -> void:
+	var target_duck_db: float = 7.0 if _manual_ducked else (4.0 if _voice_ducked else 0.0)
+	_is_ducked = (_manual_ducked or _voice_ducked)
+	if is_equal_approx(target_duck_db, _current_duck_db):
+		return
+	_current_duck_db = target_duck_db
 	var idx := AudioServer.get_bus_index("Music")
 	if idx < 0 or AudioServer.is_bus_mute(idx):
 		return
 	if _duck_tween != null:
 		_duck_tween.kill()
 		_duck_tween = null
-	var target_db := (_music_base_db - 7.0) if ducked else _music_base_db
+	var target_db := _music_base_db - _current_duck_db
 	_duck_tween = create_tween()
 	_duck_tween.tween_method(
 		func(v: float) -> void: AudioServer.set_bus_volume_db(idx, v),
 		AudioServer.get_bus_volume_db(idx),
 		target_db,
-		0.35
+		0.28
 	)
+
+
+func set_music_muffled(muffled: bool, duration: float = 0.35) -> void:
+	if _music_lpf == null or muffled == _is_music_muffled:
+		return
+	_is_music_muffled = muffled
+	if _lpf_tween != null:
+		_lpf_tween.kill()
+		_lpf_tween = null
+	var target_hz: float = 1200.0 if muffled else 20500.0
+	if not is_inside_tree() or duration <= 0.01:
+		_music_lpf.cutoff_hz = target_hz
+		return
+	_lpf_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_lpf_tween.tween_property(_music_lpf, "cutoff_hz", target_hz, duration)
+
+
+func play_ambience(bed_id: String, crossfade_sec: float = 1.8) -> void:
+	if bed_id.is_empty() or bed_id == _current_ambience:
+		return
+	_current_ambience = bed_id
+	if not _amb_cache.has(bed_id):
+		_amb_cache[bed_id] = _synth_ambience_bed(bed_id)
+	var wav: AudioStreamWAV = _amb_cache[bed_id]
+	if wav == null or _amb_a == null or _amb_b == null:
+		return
+	var incoming: AudioStreamPlayer = _amb_b if _amb_active_is_a else _amb_a
+	var outgoing: AudioStreamPlayer = _amb_a if _amb_active_is_a else _amb_b
+	_amb_active_is_a = not _amb_active_is_a
+	if _amb_tween != null:
+		_amb_tween.kill()
+		_amb_tween = null
+	incoming.stop()
+	incoming.stream = wav
+	incoming.volume_db = -42.0
+	incoming.play()
+	_amb_tween = create_tween().set_parallel(true)
+	_amb_tween.tween_property(incoming, "volume_db", 0.0, crossfade_sec)
+	if outgoing.playing:
+		_amb_tween.tween_property(outgoing, "volume_db", -42.0, crossfade_sec)
+		_amb_tween.chain().tween_callback(outgoing.stop)
+
+
+func set_ambience_for_context(act: int, status: String, node_type: String = "", bg_file: String = "") -> void:
+	var bg_l: String = bg_file.to_lower()
+	if status == "tavern":
+		play_ambience("tavern_hearth")
+	elif node_type == "boss":
+		play_ambience("boss_drone")
+	elif status == "combat":
+		if act == 2 or bg_l.contains("academy") or bg_l.contains("library") or bg_l.contains("spire"):
+			play_ambience("arcane_hum")
+		elif act >= 3 or bg_l.contains("corn") or bg_l.contains("field") or bg_l.contains("harvest"):
+			play_ambience("field_wind")
+		else:
+			play_ambience("cathedral_wind")
+	else:
+		if act == 2:
+			play_ambience("arcane_hum")
+		elif act >= 3:
+			play_ambience("field_wind")
+		else:
+			play_ambience("cathedral_wind")
+
+
+func _synth_ambience_bed(bed_id: String) -> AudioStreamWAV:
+	var dur: float = 3.0
+	var n: int = int(SYNTH_SR * dur)
+	var xfade: int = int(SYNTH_SR * 0.25)
+	var buf := PackedFloat32Array()
+	buf.resize(n + xfade)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = bed_id.hash()
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	for i in range(n + xfade):
+		var t: float = float(i) / float(SYNTH_SR)
+		var wn: float = rng.randf_range(-1.0, 1.0)
+		var s: float = 0.0
+		match bed_id:
+			"tavern_hearth":
+				lp1 += 0.035 * (wn - lp1)
+				var crackle: float = 0.18 * rng.randf_range(-1.0, 1.0) if rng.randf() < 0.0025 else 0.0
+				s = lp1 * 0.42 + crackle
+			"boss_drone":
+				var mod: float = 0.75 + 0.25 * sin(TAU * 0.3333 * t)
+				lp1 += 0.018 * (wn - lp1)
+				s = (0.35 * sin(TAU * 55.0 * t) + 0.22 * sin(TAU * 82.4 * t)) * mod + lp1 * 0.18
+			"arcane_hum":
+				var lfo: float = 0.70 + 0.30 * sin(TAU * 0.3333 * t)
+				lp1 += 0.025 * (wn - lp1)
+				s = (0.20 * sin(TAU * 110.0 * t) + 0.14 * sin(TAU * 165.0 * t)) * lfo + lp1 * 0.15
+			"field_wind":
+				var swell: float = 0.65 + 0.35 * sin(TAU * 0.3333 * t)
+				lp1 += 0.022 * (wn - lp1)
+				lp2 += 0.015 * (lp1 - lp2)
+				s = lp2 * 0.48 * swell
+			"cathedral_wind":
+				lp1 += 0.020 * (wn - lp1)
+				var bell: float = 0.06 * sin(TAU * 220.0 * t) * (0.5 + 0.5 * sin(TAU * 0.3333 * t))
+				s = lp1 * 0.34 + bell
+			_:
+				lp1 += 0.015 * (wn - lp1)
+				s = lp1 * 0.22
+		buf[i] = s
+	# Seamless 0.25 s wrap-around crossfade at loop boundary
+	var loop_buf := PackedFloat32Array()
+	loop_buf.resize(n)
+	for i in range(n):
+		loop_buf[i] = buf[i]
+	for k in range(xfade):
+		var a: float = float(k) / float(xfade)
+		loop_buf[k] = buf[k] * a + buf[n + k] * (1.0 - a)
+	var wav := _floats_to_wav(loop_buf, SYNTH_SR)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	return wav

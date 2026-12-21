@@ -64,35 +64,38 @@ func _build_ui() -> void:
 	hud.size = Vector2(1808, 72)
 	add_child(hud)
 
-	_act_lbl = _make_lbl("act i", Vector2(24, 16), Vector2(510, 42), 28, Color(0.96, 0.82, 0.46))
+	_act_lbl = _make_lbl("act i", Vector2(24, 15), Vector2(500, 42), 26, Color(0.96, 0.82, 0.46))
+	_act_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud.add_child(_act_lbl)
 
 	var g_ico := TextureRect.new()
 	g_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	g_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	g_ico.texture = _tex("res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png")
-	g_ico.position = Vector2(552, 18)
+	g_ico.position = Vector2(544, 18)
 	g_ico.size = Vector2(36, 36)
 	hud.add_child(g_ico)
 
-	_gold_lbl = _make_lbl("35", Vector2(596, 18), Vector2(94, 38), 28, Color(1.0, 0.86, 0.36))
+	_gold_lbl = _make_lbl("35", Vector2(588, 18), Vector2(84, 36), 26, Color(1.0, 0.86, 0.36))
+	_gold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud.add_child(_gold_lbl)
 
 	var a_ico := TextureRect.new()
 	a_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	a_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	a_ico.texture = _tex(RogueliteCatalog.ui_icon_res("icon_ascension", "ui/rpg_systems/map_factions/pin_boss_danger.png"))
-	a_ico.position = Vector2(704, 18)
+	a_ico.position = Vector2(688, 18)
 	a_ico.size = Vector2(36, 36)
 	hud.add_child(a_ico)
 
-	_asc_lbl = _make_lbl("0", Vector2(748, 18), Vector2(126, 38), 26, Color(0.90, 0.78, 0.96))
+	_asc_lbl = _make_lbl("0", Vector2(732, 18), Vector2(118, 36), 26, Color(0.90, 0.78, 0.96))
+	_asc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud.add_child(_asc_lbl)
 
 	_party_row = HBoxContainer.new()
-	_party_row.position = Vector2(890, 12)
-	_party_row.size = Vector2(690, 48)
-	_party_row.add_theme_constant_override("separation", 14)
+	_party_row.position = Vector2(870, 14)
+	_party_row.size = Vector2(710, 44)
+	_party_row.add_theme_constant_override("separation", 18)
 	hud.add_child(_party_row)
 
 	var btn_help := _make_text_sq_btn("?", Vector2(1606, 10), Vector2(52, 52), "how to play & icon guide")
@@ -182,11 +185,7 @@ func refresh(run_state: Dictionary) -> void:
 	var act_map: Dictionary = _run_state.get("act_map", {})
 	_act_lbl.text = str(act_map.get("title", "act 1")).to_lower()
 	_gold_lbl.text = str(int(_run_state.get("gold", 0)))
-	if bool(_run_state.get("is_daily", false)):
-		_asc_lbl.text = "daily"
-		_asc_lbl.tooltip_text = str(_run_state.get("daily_modifier", {}).get("desc", "")).to_lower()
-	else:
-		_asc_lbl.text = "asc %d" % int(_run_state.get("ascension", 0))
+	_asc_lbl.text = "asc %d" % int(_run_state.get("ascension", 0))
 
 	# Party mini-pills (Hover any hero portrait to inspect their Passive & all 6 Die Faces!)
 	if _hero_die_popup != null:
@@ -196,7 +195,7 @@ func refresh(run_state: Dictionary) -> void:
 	for h in _run_state.get("squad", []):
 		var pill_btn := Button.new()
 		pill_btn.flat = true
-		pill_btn.custom_minimum_size = Vector2(164, 46)
+		pill_btn.custom_minimum_size = Vector2(156, 44)
 		pill_btn.mouse_default_cursor_shape = Control.CURSOR_HELP
 		pill_btn.tooltip_text = "hover to inspect %s's passive & 6 die faces" % str(h["name"]).split(",")[0].to_lower()
 		var cap_h: Dictionary = h
@@ -207,17 +206,18 @@ func refresh(run_state: Dictionary) -> void:
 		)
 		var pill := HBoxContainer.new()
 		pill.set_anchors_preset(Control.PRESET_FULL_RECT)
-		pill.add_theme_constant_override("separation", 6)
+		pill.add_theme_constant_override("separation", 8)
 		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill_btn.add_child(pill)
 		var pt := TextureRect.new()
 		pt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pt.custom_minimum_size = Vector2(56, 44)
+		pt.custom_minimum_size = Vector2(54, 44)
 		pt.texture = _tex(RogueliteCatalog.portrait_res(str(h["id"]), "calm"))
 		pt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.add_child(pt)
-		var hl := _make_lbl("%d/%d" % [int(h["hp"]), int(h["hp_max"])], Vector2.ZERO, Vector2(90, 44), 20, Color(0.96, 0.56, 0.52))
+		var hl := _make_lbl("%d/%d" % [int(h["hp"]), int(h["hp_max"])], Vector2.ZERO, Vector2(86, 44), 22, RogueliteCatalog.hp_color(int(h["hp"]), int(h["hp_max"])))
+		hl.custom_minimum_size = Vector2(86, 44)
 		hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill.add_child(hl)
@@ -242,6 +242,23 @@ func refresh(run_state: Dictionary) -> void:
 			ico.texture = _tex(RogueliteCatalog.icon_res(str(rmeta.get("icon", "item_lantern"))))
 			ico.tooltip_text = "%s: %s" % [str(rmeta.get("name", rid)).to_lower(), str(rmeta.get("desc", "")).to_lower()]
 			_relic_row.add_child(ico)
+
+	var tinctures: Array = _run_state.get("tinctures", [])
+	if not tinctures.is_empty():
+		var tl := _make_lbl("tinctures:", Vector2.ZERO, Vector2(104, 48), 20, Color(0.66, 0.64, 0.60))
+		tl.custom_minimum_size = Vector2(104, 48)
+		tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_relic_row.add_child(tl)
+	for ti in range(mini(3, tinctures.size())):
+		var tinc: Dictionary = tinctures[ti]
+		var t_ico := TextureRect.new()
+		t_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t_ico.custom_minimum_size = Vector2(44, 44)
+		t_ico.texture = _tex(RogueliteCatalog.icon_res(str(tinc.get("icon", "ui/roguelite/tinc_hearth_elixir.png"))))
+		t_ico.tooltip_text = "tincture: %s — %s" % [str(tinc.get("name", "")).to_lower(), str(tinc.get("desc", "")).to_lower()]
+		_relic_row.add_child(t_ico)
 
 	# Rebuild DAG Nodes
 	for c in _map_canvas.get_children():
@@ -278,7 +295,7 @@ func refresh(run_state: Dictionary) -> void:
 			btn.pivot_offset = Vector2(sz * 0.5, sz * 0.5)
 			btn.disabled = not is_reach
 			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_reach else Control.CURSOR_ARROW
-			btn.tooltip_text = _node_tooltip(ntype, int(_run_state.get("act", 1)))
+			btn.tooltip_text = _node_tooltip(ntype, int(_run_state.get("act", 1)), node.get("enemies", []))
 			btn.modulate = Color(1.18, 1.12, 0.96, 1.0) if is_reach else (Color(0.60, 0.92, 0.66, 0.85) if is_clear else Color(0.62, 0.62, 0.68, 0.72))
 
 			var pin := TextureRect.new()
@@ -310,10 +327,10 @@ func refresh(run_state: Dictionary) -> void:
 			)
 			_map_canvas.add_child(btn)
 
-			var tag := _make_lbl(ntype, Vector2(cx - 56, cy + sz * 0.5 + 4), Vector2(112, 24), 17, Color(0.98, 0.90, 0.62) if is_reach else Color(0.78, 0.75, 0.68))
+			var tag := _make_lbl(ntype, Vector2(cx - 72, cy + sz * 0.5 + 4), Vector2(144, 32), 24, Color(0.98, 0.90, 0.62) if is_reach else Color(0.86, 0.83, 0.76))
 			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tag.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05))
-			tag.add_theme_constant_override("outline_size", 5)
+			tag.add_theme_constant_override("outline_size", 6)
 			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_map_canvas.add_child(tag)
 
@@ -449,7 +466,7 @@ func _show_hero_die_popup(h: Dictionary) -> void:
 	hp_ico.size = Vector2(28, 28)
 	hp_ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero_die_popup.add_child(hp_ico)
-	var hp_lbl := _make_lbl("%d/%d" % [int(h.get("hp", 0)), int(h.get("hp_max", 0))], Vector2(758, 18), Vector2(72, 30), 23, Color(0.96, 0.68, 0.64))
+	var hp_lbl := _make_lbl("%d/%d" % [int(h.get("hp", 0)), int(h.get("hp_max", 0))], Vector2(758, 18), Vector2(72, 30), 23, RogueliteCatalog.hp_color(int(h.get("hp", 0)), int(h.get("hp_max", 0))))
 	hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hero_die_popup.add_child(hp_lbl)
 
@@ -508,12 +525,12 @@ func _show_hero_die_popup(h: Dictionary) -> void:
 	_hero_die_popup.visible = true
 
 
-static func _node_tooltip(ntype: String, act_num: int) -> String:
+static func _node_tooltip(ntype: String, act_num: int, enemies: Array = []) -> String:
 	match ntype:
 		"skirmish": return "skirmish: fight enemies for gold and a die face upgrade or relic"
 		"elite":    return "elite: tougher fight for bonus gold, 2 relic choices, and a die upgrade"
 		"forge":    return "die-forge: replace 1 face on any hero's die with a stronger face"
-		"vault":    return "relic vault: claim 1 free gothic passive relic"
+		"vault":    return "relic merchant — spend gold on relics & alchemical tinctures"
 		"tavern":   return "hearth tavern: heal all 3 heroes, promote a hero (+1 all dice & +4 max hp), or recruit"
 		"curio":    return "mystery curio: encounter an event with risk-and-reward choices"
 		"boss":
@@ -524,5 +541,15 @@ static func _node_tooltip(ntype: String, act_num: int) -> String:
 				bname = "act 2 boss — defeat to unlock act 3 & a boss relic!"
 			elif act_num == 3:
 				bname = "final act 3 boss — defeat to claim victory (or enter endless act 4+)!"
+			if not enemies.is_empty():
+				var eid: String = str(enemies[0].get("id", "")) if typeof(enemies[0]) == TYPE_DICTIONARY else str(enemies[0])
+				var bmeta: Dictionary = RogueliteCatalog.get_enemies().get(eid, {})
+				if not bmeta.is_empty():
+					var b_nm: String = str(bmeta.get("name", "")).to_lower()
+					var b_tr: Dictionary = bmeta.get("trait", {})
+					if not b_tr.is_empty():
+						bname += "\n%s — %s: %s" % [b_nm, str(b_tr.get("name", "")).to_lower(), str(b_tr.get("desc", "")).to_lower()]
+					else:
+						bname += "\n" + b_nm
 			return bname
 		_:          return ntype

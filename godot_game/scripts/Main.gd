@@ -1,23 +1,24 @@
 extends Control
 
 ## POSKI — Pure Tactical Portrait-Combat Dice-Allocation Roguelite (Standalone Native Godot 4.8).
-## Clean Screen Router: Title (+ Daily Eclipse Quick-Start) -> 25-Hero Squad Select ->
+## Clean Screen Router: Title -> 25-Hero Squad Select ->
 ## Skippable Painterly Act Cards -> 3x7 Parchment Node Map -> 1920x1080 Portrait-Combat Arena ->
 ## Die-Forge / Relic Vault / Hearth Tavern / Curio / Victory & Endless Loop + Cutscene Gallery!
 
 const ALAGARD_PATH := "res://assets/fonts/alagard/alagard.ttf"
 const LIVING_SHADER_PATH := "res://shaders/living_portrait.gdshader"
 const ATMO_SHADER_PATH := "res://shaders/atmosphere_overlay.gdshader"
+const CURSOR_ARROW_PATH := "res://assets/ui/cursor_poski_arrow.png"
+const CURSOR_HAND_PATH := "res://assets/ui/cursor_poski_hand.png"
+const CURSOR_HOTSPOT := Vector2(1, 1)
 
 const SquadSelectOverlay := preload("res://scripts/SquadSelectOverlay.gd")
 const NodeMapOverlay := preload("res://scripts/NodeMapOverlay.gd")
 const CombatArenaView := preload("res://scripts/CombatArenaView.gd")
 const RewardDraftOverlay := preload("res://scripts/RewardDraftOverlay.gd")
-const GalleryOverlay := preload("res://scripts/GalleryOverlay.gd")
 const SaveSlotsOverlay := preload("res://scripts/SaveSlotsOverlay.gd")
 const SettingsOverlay := preload("res://scripts/SettingsOverlay.gd")
 const TutorialOverlay := preload("res://scripts/TutorialOverlay.gd")
-const CutscenePlayerOverlay := preload("res://scripts/CutscenePlayerOverlay.gd")
 
 var font_alagard: Font
 var living_shader: Shader
@@ -36,18 +37,17 @@ var squad_overlay: SquadSelectOverlay
 var map_overlay: NodeMapOverlay
 var combat_view: CombatArenaView
 var reward_overlay: RewardDraftOverlay
-var gallery_overlay: GalleryOverlay
 var saves_overlay: SaveSlotsOverlay
 var settings_overlay: SettingsOverlay
 var tutorial_overlay: TutorialOverlay
-var cutscene_overlay: CutscenePlayerOverlay
 var _toast_box: VBoxContainer
 
 var current_screen: String = "title"
-var _last_act_seen: int = 0
 var _last_loading_idx: int = -1
 var _last_narrator_key: String = ""
-var _cutscene_return_screen: String = "title"
+var _pre_fullscreen_mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_WINDOWED
+var _fullscreen_enabled: bool = false
+var _is_defeat_screen: bool = false
 
 
 func _ready() -> void:
@@ -55,6 +55,7 @@ func _ready() -> void:
 	living_shader = load(LIVING_SHADER_PATH)
 	atmo_shader = load(ATMO_SHADER_PATH)
 	_apply_gothic_theme()
+	_apply_custom_cursors()
 
 	_build_title_screen()
 	_build_loading_screen()
@@ -62,7 +63,10 @@ func _ready() -> void:
 	squad_overlay = SquadSelectOverlay.new()
 	squad_overlay.setup(font_alagard, Callable(self, "_load_tex"))
 	squad_overlay.back_requested.connect(func() -> void: show_screen("title"))
-	squad_overlay.help_requested.connect(func() -> void: tutorial_overlay.open_tutorial(0))
+	squad_overlay.help_requested.connect(func() -> void:
+		tutorial_overlay.open_tutorial(0)
+		_sync_music_muffle()
+	)
 	squad_overlay.start_run_requested.connect(_on_start_run_requested)
 	add_child(squad_overlay)
 
@@ -78,8 +82,14 @@ func _ready() -> void:
 		else:
 			GameClient.enter_node(rid, nid)
 	)
-	map_overlay.settings_requested.connect(func() -> void: settings_overlay.visible = true)
-	map_overlay.help_requested.connect(func() -> void: tutorial_overlay.open_tutorial(0))
+	map_overlay.settings_requested.connect(func() -> void:
+		settings_overlay.visible = true
+		_sync_music_muffle()
+	)
+	map_overlay.help_requested.connect(func() -> void:
+		tutorial_overlay.open_tutorial(0)
+		_sync_music_muffle()
+	)
 	map_overlay.title_requested.connect(func() -> void: show_screen("title"))
 	add_child(map_overlay)
 
@@ -100,8 +110,17 @@ func _ready() -> void:
 	combat_view.end_turn_requested.connect(func() -> void:
 		GameClient.combat_end_turn(str(GameClient.current_state.get("run_id", "")))
 	)
-	combat_view.settings_requested.connect(func() -> void: settings_overlay.visible = true)
-	combat_view.help_requested.connect(func() -> void: tutorial_overlay.open_tutorial(0))
+	combat_view.use_tincture_requested.connect(func(slot_idx: int) -> void:
+		GameClient.combat_use_tincture(str(GameClient.current_state.get("run_id", "")), slot_idx)
+	)
+	combat_view.settings_requested.connect(func() -> void:
+		settings_overlay.visible = true
+		_sync_music_muffle()
+	)
+	combat_view.help_requested.connect(func() -> void:
+		tutorial_overlay.open_tutorial(0)
+		_sync_music_muffle()
+	)
 	add_child(combat_view)
 
 	reward_overlay = RewardDraftOverlay.new()
@@ -111,6 +130,9 @@ func _ready() -> void:
 	)
 	reward_overlay.relic_selected.connect(func(rel_id: String) -> void:
 		GameClient.claim_relic(str(GameClient.current_state.get("run_id", "")), rel_id)
+	)
+	reward_overlay.tincture_selected.connect(func(tid: String) -> void:
+		GameClient.buy_tincture(str(GameClient.current_state.get("run_id", "")), tid)
 	)
 	reward_overlay.skip_or_gold_requested.connect(func() -> void:
 		GameClient.claim_bonus_gold_or_skip(str(GameClient.current_state.get("run_id", "")))
@@ -125,13 +147,13 @@ func _ready() -> void:
 		var rid: String = str(GameClient.current_state.get("run_id", ""))
 		if rid.is_empty():
 			return
-		var next_act: int = int(GameClient.current_state.get("act", 1)) + 1
-		var seen: Dictionary = GameClient.profile.get("seen_cutscenes", {})
-		var will_play_cutscene: bool = (next_act >= 2 and next_act <= 4 and not bool(seen.get("act%d" % next_act, false)))
-		if endless and not will_play_cutscene:
+		if endless:
 			_run_with_loading(func() -> void: GameClient.advance_after_boss(rid, endless))
 		else:
 			GameClient.advance_after_boss(rid, endless)
+	)
+	reward_overlay.reroll_offers_requested.connect(func() -> void:
+		GameClient.reroll_draft_offers(str(GameClient.current_state.get("run_id", "")))
 	)
 	reward_overlay.return_title_requested.connect(func() -> void: show_screen("title"))
 	add_child(reward_overlay)
@@ -140,36 +162,24 @@ func _ready() -> void:
 	saves_overlay.setup(font_alagard, Callable(self, "_load_tex"))
 	saves_overlay.back_requested.connect(func() -> void: show_screen("title"))
 	saves_overlay.new_run_requested.connect(func() -> void:
-		squad_overlay.open_picker(GameClient.profile, GameClient.get_daily_preview(), false)
+		squad_overlay.open_picker(GameClient.profile)
 		show_screen("squad")
 	)
 	saves_overlay.load_requested.connect(func(rid: String) -> void:
-		var peek: Dictionary = GameClient.engine.store.load_run(rid)
-		if not peek.is_empty():
-			_last_act_seen = int(peek.get("act", 1))
 		_run_with_loading(func() -> void: GameClient.load_run(rid))
 	)
 	saves_overlay.duplicate_requested.connect(func(rid: String) -> void: GameClient.duplicate_run(rid))
 	saves_overlay.delete_requested.connect(func(rid: String) -> void: GameClient.delete_run(rid))
 	add_child(saves_overlay)
 
-	gallery_overlay = GalleryOverlay.new()
-	gallery_overlay.setup(font_alagard, Callable(self, "_load_tex"))
-	gallery_overlay.close_requested.connect(func() -> void: show_screen("title"))
-	gallery_overlay.play_cutscene_requested.connect(func(cid: String) -> void:
-		_cutscene_return_screen = "gallery"
-		show_screen("cutscene")
-		cutscene_overlay.play_cutscene(cid)
-	)
-	add_child(gallery_overlay)
-
 	settings_overlay = SettingsOverlay.new()
 	settings_overlay.setup(font_alagard, Callable(self, "_load_tex"))
-	settings_overlay.set_fast_daily(bool(GameClient.profile.get("fast_daily_mode", false)))
 	settings_overlay.load_audio_settings(GameClient.profile.get("audio", {}))
 	settings_overlay.living_portraits_toggled.connect(func(on: bool) -> void: combat_view.set_living_portraits_enabled(on))
-	settings_overlay.fast_daily_toggled.connect(func(on: bool) -> void: GameClient.set_fast_daily_mode(on))
+	settings_overlay.fullscreen_toggled.connect(func(on: bool) -> void: set_fullscreen(on, true))
 	settings_overlay.audio_settings_changed.connect(func(cfg: Dictionary) -> void: GameClient.set_audio_settings(cfg))
+	settings_overlay.close_requested.connect(func() -> void: _sync_music_muffle())
+	set_fullscreen(bool(GameClient.profile.get("fullscreen", false)), false)
 	add_child(settings_overlay)
 
 	tutorial_overlay = TutorialOverlay.new()
@@ -179,21 +189,9 @@ func _ready() -> void:
 		tutorial_overlay.visible = false
 		if current_screen == "tutorial":
 			show_screen("title")
+		_sync_music_muffle()
 	)
 	add_child(tutorial_overlay)
-
-	cutscene_overlay = CutscenePlayerOverlay.new()
-	cutscene_overlay.setup(font_alagard, Callable(self, "_load_tex"))
-	cutscene_overlay.cutscene_finished.connect(func() -> void:
-		if _cutscene_return_screen == "gallery":
-			gallery_overlay.open_gallery(GameClient.profile)
-			show_screen("gallery")
-		elif _cutscene_return_screen == "map":
-			show_screen("map")
-		else:
-			show_screen("title")
-	)
-	add_child(cutscene_overlay)
 
 	_toast_box = VBoxContainer.new()
 	_toast_box.position = Vector2(1460, 86)
@@ -212,6 +210,42 @@ func _ready() -> void:
 	AudioManager.play_music("01_starting_screen", 1.2)
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kev := event as InputEventKey
+		if kev.keycode == KEY_F11:
+			toggle_fullscreen()
+			get_viewport().set_input_as_handled()
+
+
+func is_fullscreen() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return _fullscreen_enabled
+	var mode := DisplayServer.window_get_mode()
+	return mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+func set_fullscreen(enabled: bool, persist: bool = true) -> bool:
+	_fullscreen_enabled = enabled
+	if DisplayServer.get_name() != "headless":
+		var cur_mode := DisplayServer.window_get_mode()
+		var currently_fs := (cur_mode == DisplayServer.WINDOW_MODE_FULLSCREEN or cur_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		if enabled and not currently_fs:
+			_pre_fullscreen_mode = cur_mode if cur_mode == DisplayServer.WINDOW_MODE_MAXIMIZED else DisplayServer.WINDOW_MODE_WINDOWED
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		elif not enabled and currently_fs:
+			DisplayServer.window_set_mode(_pre_fullscreen_mode)
+	if settings_overlay != null:
+		settings_overlay.set_fullscreen(enabled)
+	if persist:
+		GameClient.set_fullscreen(enabled)
+	return enabled
+
+
+func toggle_fullscreen() -> bool:
+	return set_fullscreen(not is_fullscreen(), true)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if current_screen == "loading":
 		if (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER)):
@@ -224,10 +258,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				tutorial_overlay.visible = false
 				if current_screen == "tutorial":
 					show_screen("title")
+				_sync_music_muffle()
 			elif settings_overlay.visible:
 				settings_overlay.visible = false
+				_sync_music_muffle()
 			elif current_screen in ["title", "map", "combat"]:
 				settings_overlay.visible = true
+				_sync_music_muffle()
+
+
+func _sync_music_muffle() -> void:
+	var muffled: bool = (
+		(settings_overlay != null and settings_overlay.visible)
+		or (tutorial_overlay != null and tutorial_overlay.visible)
+		or current_screen == "tutorial"
+		or _is_defeat_screen
+	)
+	AudioManager.set_music_muffled(muffled)
 
 
 func _build_title_screen() -> void:
@@ -251,18 +298,10 @@ func _build_title_screen() -> void:
 	var b_new := _make_title_btn("new descent")
 	b_new.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
-		squad_overlay.open_picker(GameClient.profile, GameClient.get_daily_preview(), false)
+		squad_overlay.open_picker(GameClient.profile)
 		show_screen("squad")
 	)
 	title_box.add_child(b_new)
-
-	var b_daily := _make_title_btn("daily eclipse")
-	b_daily.pressed.connect(func() -> void:
-		AudioManager.play_sfx("dice", 0.05)
-		squad_overlay.open_picker(GameClient.profile, GameClient.get_daily_preview(), true)
-		show_screen("squad")
-	)
-	title_box.add_child(b_daily)
 
 	var b_load := _make_title_btn("saved runs")
 	b_load.pressed.connect(func() -> void:
@@ -271,15 +310,6 @@ func _build_title_screen() -> void:
 		show_screen("saves")
 	)
 	title_box.add_child(b_load)
-
-	var b_gal := _make_title_btn("gallery")
-	b_gal.pressed.connect(func() -> void:
-		AudioManager.play_sfx("page", 0.05)
-		GameClient.refresh_meta()
-		gallery_overlay.open_gallery(GameClient.profile)
-		show_screen("gallery")
-	)
-	title_box.add_child(b_gal)
 
 	var b_tut := _make_title_btn("how to play")
 	b_tut.pressed.connect(func() -> void:
@@ -293,6 +323,7 @@ func _build_title_screen() -> void:
 	b_set.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 0.05)
 		settings_overlay.visible = true
+		_sync_music_muffle()
 	)
 	title_box.add_child(b_set)
 
@@ -363,35 +394,32 @@ func show_screen(sname: String) -> void:
 	saves_overlay.visible = (sname == "saves")
 	map_overlay.visible = (sname == "map")
 	combat_view.visible = (sname == "combat")
-	gallery_overlay.visible = (sname == "gallery")
 	tutorial_overlay.visible = (sname == "tutorial")
 	if sname != "map" and sname != "combat":
 		reward_overlay.visible = false
-	if cutscene_overlay != null:
-		if sname != "cutscene" and cutscene_overlay.visible:
-			cutscene_overlay.cancel()
-		elif sname == "cutscene":
-			cutscene_overlay.visible = true
 	if sname == "title":
+		_is_defeat_screen = false
+		AudioManager.set_reverb_zone("default")
+		AudioManager.play_ambience("menu_night", 1.8)
 		AudioManager.play_music("01_starting_screen", 1.2)
-	elif sname in ["squad", "saves", "gallery", "tutorial"]:
+	elif sname in ["squad", "saves", "tutorial"]:
+		_is_defeat_screen = false
+		if sname != "tutorial":
+			AudioManager.set_reverb_zone("default")
+		AudioManager.play_ambience("menu_night", 1.8)
 		AudioManager.play_music("08_chill_menu", 1.4)
+	_sync_music_muffle()
 
 
-func _on_start_run_requested(hero_ids: Array, asc: int, is_daily: bool) -> void:
-	_last_act_seen = 0
+func _on_start_run_requested(hero_ids: Array, asc: int) -> void:
 	_last_narrator_key = ""
-	AudioManager.play_narrator("descend", true)
 	_run_with_loading(func() -> void:
-		GameClient.create_run(hero_ids, asc, is_daily)
+		GameClient.create_run(hero_ids, asc)
 	)
 
 
 func _run_with_loading(on_done: Callable) -> void:
-	if bool(GameClient.profile.get("fast_daily_mode", false)):
-		on_done.call()
-	else:
-		_show_loading_then(on_done)
+	_show_loading_then(on_done)
 
 
 func _show_loading_then(on_done: Callable) -> void:
@@ -413,8 +441,7 @@ func _show_loading_then(on_done: Callable) -> void:
 	AudioManager.play_music("02_loading_screen", 0.7)
 
 	_loading_tween = create_tween().set_parallel(true)
-	_loading_tween.tween_property(loading_bg, "scale", Vector2(1.04, 1.04), 1.2).set_trans(Tween.TRANS_SINE)
-	_loading_tween.tween_property(loading_fill_clip, "size:x", 368.0, 1.2).set_trans(Tween.TRANS_SINE)
+	_loading_tween.tween_property(loading_fill_clip, "size:x", 368.0, 3.0).set_trans(Tween.TRANS_SINE)
 	_loading_tween.chain().tween_callback(_finish_loading_immediately)
 
 
@@ -432,84 +459,137 @@ func _on_run_updated(state: Dictionary) -> void:
 	var st: String = str(state.get("status", "map"))
 	var act: int = int(state.get("act", 1))
 
-	# First-clear Act II/III/IV voiced cutscene milestone (plays once ever, then lives in Gallery!)
-	if st == "map" and act >= 2 and act <= 4 and act != _last_act_seen:
-		var cid: String = "act%d" % act
-		var seen: Dictionary = GameClient.profile.get("seen_cutscenes", {})
-		_last_act_seen = act
-		if not bool(seen.get(cid, false)) and not bool(GameClient.profile.get("fast_daily_mode", false)):
-			GameClient.mark_cutscene_seen(cid)
-			map_overlay.refresh(state)
-			_cutscene_return_screen = "map"
-			show_screen("cutscene")
-			cutscene_overlay.play_cutscene(cid)
-			return
-	_last_act_seen = act
-
 	if st == "combat":
+		_is_defeat_screen = false
 		show_screen("combat")
 		reward_overlay.visible = false
 		combat_view.refresh(state)
 		var c: Dictionary = state.get("combat", {})
 		var ntype: String = str(c.get("node_type", "skirmish"))
+		var bg_f: String = str(c.get("bg_file", ""))
+		AudioManager.set_reverb_for_context(act, st, ntype, bg_f)
+		AudioManager.set_ambience_for_context(act, st, ntype, bg_f)
+		var enemies_arr: Array = c.get("enemies", [])
+		var has_revenge: bool = false
+		for en_raw in enemies_arr:
+			if typeof(en_raw) == TYPE_DICTIONARY and bool((en_raw as Dictionary).get("is_revenge_hero", false)):
+				has_revenge = true
+				break
 		if ntype == "boss":
 			AudioManager.play_music("06_boss_showdown", 1.2)
 			var bkey: String = "boss_%s_%s_%d" % [str(state.get("run_id", "")), str(state.get("last_node_id", "")), act]
 			if bkey != _last_narrator_key:
 				_last_narrator_key = bkey
-				AudioManager.play_narrator("eclipse_turns")
+				var boss_pid: String = ""
+				for en_raw in enemies_arr:
+					if typeof(en_raw) == TYPE_DICTIONARY and bool((en_raw as Dictionary).get("is_boss", false)):
+						boss_pid = str((en_raw as Dictionary).get("portrait_id", ""))
+						break
+				if boss_pid.is_empty() and not enemies_arr.is_empty() and typeof(enemies_arr[0]) == TYPE_DICTIONARY:
+					boss_pid = str((enemies_arr[0] as Dictionary).get("portrait_id", ""))
+				if not boss_pid.is_empty():
+					AudioManager.play_character_motif(boss_pid)
+		elif has_revenge:
+			AudioManager.play_music("10_revenge_battle", 1.2)
+		elif ntype == "elite":
+			AudioManager.play_music("09_elite_battle", 1.2)
 		else:
-			AudioManager.play_music("04_gothic_exploration" if act == 1 else ("05_mystery_tension" if act == 2 else "07_tragedy_betrayal"), 1.2)
+			var biome_act: int = ((act - 1) % 3) + 1
+			AudioManager.play_music("04_gothic_exploration" if biome_act == 1 else ("05_mystery_tension" if biome_act == 2 else "07_tragedy_betrayal"), 1.2)
 	elif st == "map":
+		_is_defeat_screen = false
 		show_screen("map")
 		reward_overlay.visible = false
 		map_overlay.refresh(state)
+		AudioManager.set_reverb_for_context(act, "map")
+		AudioManager.set_ambience_for_context(act, "map")
 		AudioManager.play_music("08_chill_menu", 1.4)
 	else:
 		# reward | forge | vault | tavern | curio | act_victory | victory | defeat
+		_is_defeat_screen = (st == "defeat")
 		combat_view.clear_transient_fx()
 		if current_screen != "combat" and current_screen != "map":
 			show_screen("map")
 		map_overlay.refresh(state)
 		reward_overlay.refresh(state)
+		AudioManager.set_reverb_for_context(act, st)
+		AudioManager.set_ambience_for_context(act, st)
+		_sync_music_muffle()
 		var mkey: String = "%s_%s_%d_%s" % [str(state.get("run_id", "")), str(state.get("last_node_id", "")), act, st]
 		if mkey != _last_narrator_key:
 			_last_narrator_key = mkey
 			match st:
-				"vault":
-					AudioManager.play_narrator("vault", true)
-				"forge":
-					AudioManager.play_narrator("forge", true)
-				"tavern":
-					AudioManager.play_narrator("tavern", true)
 				"reward", "victory", "act_victory":
+					AudioManager.stop_voices()
 					AudioManager.play_narrator("victory", true)
 				"defeat":
+					AudioManager.stop_voices()
 					AudioManager.play_narrator("defeat", true)
 		if st == "tavern":
 			AudioManager.play_music("03_tavern_camp", 1.2)
 
 
+func _pan_for_actor(actor_id: String) -> float:
+	if actor_id.is_empty():
+		return 0.0
+	var combat: Dictionary = GameClient.current_state.get("combat", {})
+	var heroes: Array = combat.get("heroes", [])
+	for i in range(heroes.size()):
+		if typeof(heroes[i]) == TYPE_DICTIONARY and str((heroes[i] as Dictionary).get("id", "")) == actor_id:
+			return -0.78 + 0.14 * float(mini(i, 2))
+	var enemies: Array = combat.get("enemies", [])
+	for i in range(enemies.size()):
+		if typeof(enemies[i]) == TYPE_DICTIONARY and str((enemies[i] as Dictionary).get("portrait_id", "")) == actor_id:
+			return 0.50 + 0.14 * float(mini(i, 2))
+	return 0.0
+
+
 func _on_combat_events(events: Array) -> void:
 	var action_delay: float = 0.0
+	var combat_state: Dictionary = GameClient.current_state.get("combat", {})
+	var is_boss_fight: bool = (str(combat_state.get("node_type", "")) == "boss")
+	var combat_ended: bool = (str(combat_state.get("status", "active")) != "active")
 	for ev_raw in events:
 		if typeof(ev_raw) != TYPE_DICTIONARY:
 			continue
 		var ev: Dictionary = ev_raw
+		var actor_id: String = str(ev.get("actor_id", ""))
+		var pan: float = _pan_for_actor(actor_id)
+		var is_death: bool = (str(ev.get("vocal", "")) == "death")
 		var sfx: String = str(ev.get("sfx", ""))
 		if not sfx.is_empty():
-			AudioManager.play_sfx_delayed(sfx, action_delay, 0.05)
+			var pitch_mult: float = 1.0
+			var vol_db: float = 0.0
+			var thud: float = 0.0
+			if sfx in ["strike_heavy", "execute", "cleave"]:
+				pitch_mult = 0.92
+				vol_db = 1.5
+				thud = 0.70
+			if is_boss_fight and sfx in ["strike", "strike_heavy", "cleave", "execute", "ranged", "vampiric"]:
+				pitch_mult = minf(pitch_mult, 0.93)
+				vol_db = maxf(vol_db, 1.5)
+				thud = maxf(thud, 0.75)
+			AudioManager.play_sfx_delayed(sfx, action_delay, 0.05, pitch_mult, pan, vol_db)
+			if thud > 0.0:
+				AudioManager.play_sub_thud(thud, pan)
 			action_delay = minf(0.42, action_delay + 0.07)
+		if is_death:
+			AudioManager.play_sub_thud(1.0, pan)
 
-	# Strictly ONE speaker per ability/event batch, respecting rapid-play cooldowns and randomizing across multi-target hits!
+	if combat_ended:
+		return
+
+	# 1 spoken hero voiceline + 1 hit/death groan (on another actor) + combat effect SFX can play concurrently
 	var speaker: Dictionary = AudioManager.pick_single_combat_speaker(events, null, AudioManager)
-	var stype: String = str(speaker.get("type", ""))
-	if stype == "narrator":
-		AudioManager.play_narrator(str(speaker["key"]), false)
-	elif stype == "hero":
-		AudioManager.play_hero_voice(str(speaker["actor_id"]), str(speaker["line"]), false)
-	elif stype == "vocal":
-		AudioManager.play_vocal_reaction(str(speaker["actor_id"]), str(speaker["vocal"]), 0.09, false)
+	var spoken_actor_id: String = ""
+	if str(speaker.get("type", "")) == "hero":
+		spoken_actor_id = str(speaker["actor_id"])
+		AudioManager.play_hero_voice(spoken_actor_id, str(speaker["line"]), false, _pan_for_actor(spoken_actor_id))
+
+	var vocal_pick: Dictionary = AudioManager.pick_combat_vocal_reaction(events, null, AudioManager, spoken_actor_id)
+	if not vocal_pick.is_empty():
+		var vaid: String = str(vocal_pick["actor_id"])
+		AudioManager.play_vocal_reaction(vaid, str(vocal_pick["vocal"]), 0.09, false, _pan_for_actor(vaid))
 
 
 func _spawn_toast(msg: String, col: Color) -> void:
@@ -600,6 +680,18 @@ func _load_font(res_path: String) -> Font:
 		ff.load_dynamic_font(abs_p)
 		return ff
 	return ThemeDB.fallback_font
+
+
+func _apply_custom_cursors() -> void:
+	var arrow_tex := _load_tex(CURSOR_ARROW_PATH)
+	var hand_tex := _load_tex(CURSOR_HAND_PATH)
+	if DisplayServer.get_name() == "headless":
+		return
+	if arrow_tex != null:
+		Input.set_custom_mouse_cursor(arrow_tex, Input.CURSOR_ARROW, CURSOR_HOTSPOT)
+	if hand_tex != null:
+		Input.set_custom_mouse_cursor(hand_tex, Input.CURSOR_POINTING_HAND, CURSOR_HOTSPOT)
+		Input.set_custom_mouse_cursor(hand_tex, Input.CURSOR_HELP, CURSOR_HOTSPOT)
 
 
 func _load_tex(res_path: String) -> Texture2D:
