@@ -451,6 +451,7 @@ func _on_run_updated(state: Dictionary) -> void:
 		AudioManager.play_music("08_chill_menu", 1.4)
 	else:
 		# reward | forge | vault | tavern | curio | act_victory | victory | defeat
+		combat_view.clear_transient_fx()
 		if current_screen != "combat" and current_screen != "map":
 			show_screen("map")
 		map_overlay.refresh(state)

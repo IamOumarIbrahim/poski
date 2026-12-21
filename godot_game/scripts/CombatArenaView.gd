@@ -203,15 +203,27 @@ func _build_ui() -> void:
 	_callout_box.size = Vector2(512, 160)
 	_callout_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callout_box.add_theme_constant_override("separation", 6)
-	_callout_box.z_index = 40
+	_callout_box.z_index = 4
 	add_child(_callout_box)
 
-	# Center Floating Micro-Hint
-	_hint_lbl = _make_lbl("", Vector2(710, 734), Vector2(500, 32), 21, Color(0.98, 0.88, 0.56))
+	# Center Floating Micro-Hint Pill (high-contrast backdrop over bright campfire/snow arenas!)
+	var hint_bg := Panel.new()
+	hint_bg.position = Vector2(710, 730)
+	hint_bg.size = Vector2(500, 34)
+	hint_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hpsb := StyleBoxFlat.new()
+	hpsb.bg_color = Color(0.05, 0.04, 0.08, 0.80)
+	hpsb.border_color = Color(0.56, 0.46, 0.28, 0.65)
+	hpsb.set_border_width_all(1)
+	hpsb.set_corner_radius_all(6)
+	hint_bg.add_theme_stylebox_override("panel", hpsb)
+	add_child(hint_bg)
+
+	_hint_lbl = _make_lbl("", Vector2.ZERO, Vector2(500, 34), 20, Color(0.98, 0.90, 0.58))
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05))
-	_hint_lbl.add_theme_constant_override("outline_size", 6)
-	add_child(_hint_lbl)
+	_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_bg.add_child(_hint_lbl)
 
 	# Bottom Tactical Custom Ability Dice Tray (exact symmetric 196px margins, 3 equal die cards + flush 3-button stack!)
 	var tray := Panel.new()
@@ -266,7 +278,7 @@ func _build_ui() -> void:
 	_drag_ghost.visible = false
 	_drag_ghost.size = Vector2(168, 62)
 	_drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_drag_ghost.z_index = 90
+	_drag_ghost.z_index = 12
 	var gsb := StyleBoxFlat.new()
 	gsb.bg_color = Color(0.10, 0.08, 0.14, 0.94)
 	gsb.border_color = Color(0.98, 0.86, 0.42, 0.98)
@@ -620,11 +632,10 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, s
 		card.add_child(st_row)
 		_populate_statuses(st_row, h.get("statuses", {}))
 
-		# Short 3-5 Word Floating Combat Bark
+		# Short 3-5 Word Floating Combat Bark (cleanly above target pill — zero overlap!)
 		var bark_s: String = str(h.get("bark", "")).to_lower()
 		if not bark_s.is_empty():
-			var bl := _make_lbl("\"%s\"" % bark_s, Vector2(286, 134), Vector2(338, 60), 20, Color(0.94, 0.88, 0.74))
-			bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var bl := _make_lbl("\"%s\"" % bark_s, Vector2(286, 124), Vector2(338, 34), 19, Color(0.94, 0.88, 0.74))
 			bl.clip_text = true
 			bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(bl)
@@ -1023,7 +1034,7 @@ func _spawn_hp_delta(parent: Control, pos: Vector2, txt: String, col: Color) -> 
 	dl.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.04))
 	dl.add_theme_constant_override("outline_size", 5)
 	dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dl.z_index = 20
+	dl.z_index = 3
 	parent.add_child(dl)
 	var tw := dl.create_tween().set_parallel(true)
 	tw.tween_property(dl, "position:y", pos.y - 28.0, 0.72).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -1175,11 +1186,18 @@ func _flash_card_overlay(card: Control, col: Color, dur: float) -> void:
 	ov.color = col
 	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ov.z_index = 15
+	ov.z_index = 2
 	card.add_child(ov)
 	var tw := ov.create_tween()
 	tw.tween_property(ov, "modulate:a", 0.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(ov.queue_free)
+
+
+func clear_transient_fx() -> void:
+	_cancel_drag()
+	if _callout_box != null:
+		for ch in _callout_box.get_children():
+			ch.queue_free()
 
 
 func _spawn_combat_callout(txt: String, col_key: String) -> void:

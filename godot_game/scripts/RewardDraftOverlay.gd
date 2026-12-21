@@ -29,6 +29,7 @@ func setup(font_alagard: Font, tex_loader: Callable) -> void:
 	_font = font_alagard
 	_tex_loader = tex_loader
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	z_index = 60
 	visible = false
 	_build_ui()
 
@@ -174,17 +175,17 @@ func _build_forge_and_reward(st: String) -> void:
 			)
 			grid.add_child(fb)
 
-	# Bottom Row: Alternative Relic Claim(s) OR Gold/Skip — flush 1488px across!
+	# Bottom Row: Alternative Relic Claim(s) OR Gold/Skip — crisp centered proportions, zero stretched pixel borders!
 	var alt_row := HBoxContainer.new()
 	alt_row.position = Vector2(0, 706)
 	alt_row.size = Vector2(1488, 84)
-	alt_row.add_theme_constant_override("separation", 21)
+	alt_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	alt_row.add_theme_constant_override("separation", 24)
 	_content.add_child(alt_row)
 
 	for r in relic_offers:
 		var rid: String = str(r["id"])
-		var rb := _make_pill(str(r["name"]), _tex(RogueliteCatalog.icon_res(str(r["icon"]))), Vector2(360, 78), str(r["desc"]).to_lower())
-		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var rb := _make_pill(str(r["name"]), _tex(RogueliteCatalog.icon_res(str(r["icon"]))), Vector2(380, 76), str(r["desc"]).to_lower())
 		rb.pressed.connect(func() -> void:
 			AudioManager.play_sfx("relic_pickup", 0.05)
 			relic_selected.emit(rid)
@@ -192,8 +193,7 @@ func _build_forge_and_reward(st: String) -> void:
 		alt_row.add_child(rb)
 
 	var skip_txt: String = "+%dg & +4 hp" % int(pm.get("bonus_gold", 0)) if int(pm.get("bonus_gold", 0)) > 0 else "skip"
-	var sb := _make_pill(skip_txt, _tex("res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png"), Vector2(320, 78), "skip forge")
-	sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := _make_pill(skip_txt, _tex("res://assets/ui/rpg_systems/map_factions/hud_gold_coin.png"), Vector2(360, 76), "skip forge")
 	sb.pressed.connect(func() -> void:
 		AudioManager.play_sfx("coin_pickup", 0.05)
 		skip_or_gold_requested.emit()
@@ -229,9 +229,8 @@ func _build_vault() -> void:
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(nm)
-		var dl := _make_lbl(str(r["desc"]), Vector2(28, 254), Vector2(420, 130), 22, Color(0.88, 0.85, 0.78))
+		var dl := _make_wrapped_lbl(str(r["desc"]), Vector2(36, 254), Vector2(408, 134), 21, Color(0.88, 0.85, 0.78))
 		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(dl)
 		card.pressed.connect(func() -> void:
@@ -379,9 +378,8 @@ func _build_tavern() -> void:
 			fi.texture = _tex(RogueliteCatalog.icon_res(str(f["icon"])))
 			fi.tooltip_text = str(f["label"]).to_lower()
 			strip.add_child(fi)
-		var pas_l := _make_lbl(str(rec["passive"]["desc"]), Vector2(24, 326), Vector2(434, 68), 18, Color(0.84, 0.86, 0.78))
+		var pas_l := _make_wrapped_lbl(str(rec["passive"]["desc"]), Vector2(28, 326), Vector2(426, 68), 18, Color(0.84, 0.86, 0.78))
 		pas_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pas_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		pas_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(pas_l)
 		var cap_ri: int = ri
@@ -404,9 +402,8 @@ func _build_curio() -> void:
 	pt.size = Vector2(520, 320)
 	_content.add_child(pt)
 
-	var dl := _make_lbl(str(curio.get("desc", "")), Vector2(140, 354), Vector2(1208, 86), 26, Color(0.92, 0.88, 0.78))
+	var dl := _make_wrapped_lbl(str(curio.get("desc", "")), Vector2(140, 354), Vector2(1208, 86), 26, Color(0.92, 0.88, 0.78))
 	dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(dl)
 
 	var box := VBoxContainer.new()
@@ -467,9 +464,8 @@ func _build_act_victory() -> void:
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(nm)
-			var dl := _make_lbl(str(r["desc"]), Vector2(24, 224), Vector2(428, 120), 21, Color(0.88, 0.85, 0.78))
+			var dl := _make_wrapped_lbl(str(r["desc"]), Vector2(36, 224), Vector2(408, 120), 21, Color(0.88, 0.85, 0.78))
 			dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			dl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			card.add_child(dl)
 			card.pressed.connect(func() -> void:
@@ -646,4 +642,18 @@ func _make_lbl(txt: String, pos: Vector2, sz: Vector2, fsz: int, col: Color) -> 
 	l.text = txt.to_lower()
 	l.position = pos
 	l.size = sz
+	return l
+
+
+func _make_wrapped_lbl(txt: String, pos: Vector2, sz: Vector2, fsz: int, col: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_override("font", _font)
+	l.add_theme_font_size_override("font_size", fsz)
+	l.add_theme_color_override("font_color", col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.clip_text = true
+	l.position = pos
+	l.custom_minimum_size = Vector2(0, 0)
+	l.size = sz
+	l.text = txt.to_lower()
 	return l
