@@ -230,7 +230,7 @@ func _build_title_screen() -> void:
 	screen_title.add_child(bg)
 
 	var title_box := VBoxContainer.new()
-	title_box.position = Vector2(740, 444)
+	title_box.position = Vector2(1033, 444)
 	title_box.size = Vector2(440, 486)
 	title_box.add_theme_constant_override("separation", 12)
 	screen_title.add_child(title_box)
