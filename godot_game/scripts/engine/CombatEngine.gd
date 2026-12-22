@@ -1633,7 +1633,7 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		for hi in range((combat["heroes"] as Array).size()):
 			if bool(combat["heroes"][hi]["alive"]):
 				_emit_fx(combat, {"type": "hit", "side": "hero", "idx": hi, "style": "cleave", "dmg": val})
-			_hit_hero(combat, hi, val, "")
+				_hit_hero(combat, hi, val, "")
 		if asc >= 11:
 			en["shield"] = int(en["shield"]) + 1
 		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2:
