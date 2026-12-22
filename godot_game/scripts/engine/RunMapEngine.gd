@@ -253,8 +253,21 @@ static func _pick_encounter_enemies(biome_act: int, ntype: String, ascension: in
 				if str(enemies_cat[eid]["tier"]) == "boss" and is_allowed.call(str(eid)):
 					valid_bosses.append([str(eid)])
 		var res: Array = (valid_bosses[rng.randi_range(0, valid_bosses.size() - 1)] as Array).duplicate() if not valid_bosses.is_empty() else ["boss_vorgath"]
-		if biome_act == 3 and ascension >= 20 and res.size() < 3 and is_allowed.call("en_elite_raven"):
-			res.append("en_elite_raven")
+		if biome_act == 3 and ascension >= 20 and res.size() < 3:
+			if is_allowed.call("en_elite_raven"):
+				res.append("en_elite_raven")
+			else:
+				var fallback_elites: Array = []
+				var any_elites: Array = []
+				for eid in enemies_cat.keys():
+					var e: Dictionary = enemies_cat[eid]
+					if str(e.get("tier", "")) == "elite" and is_allowed.call(str(eid)) and not res.has(str(eid)):
+						if int(e.get("act", 1)) == biome_act:
+							fallback_elites.append(str(eid))
+						any_elites.append(str(eid))
+				var pool_elites: Array = fallback_elites if not fallback_elites.is_empty() else any_elites
+				if not pool_elites.is_empty():
+					res.append(str(pool_elites[rng.randi_range(0, pool_elites.size() - 1)]))
 		return res
 
 	var normals: Array = []
