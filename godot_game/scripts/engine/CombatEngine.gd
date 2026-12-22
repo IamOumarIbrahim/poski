@@ -601,8 +601,6 @@ static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Diction
 	val += int(st.get("blessed", 0)) * bless_mult
 	val += int(st.get("empower", 0))
 	val += int(combat["counters"].get("next_die_bonus", 0))
-	if int(st.get("shock", 0)) > 0:
-		val = maxi(1, val - int(st.get("shock", 0)))
 	if _has_relic(combat, "relic_rebel_banner") and int(h["hp"]) * 2 <= int(h["hp_max"]):
 		val += 2
 	var ecl: int = int(combat.get("eclipse", 0))
@@ -640,6 +638,8 @@ static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Diction
 	elif kind == "empower":
 		if _has_relic(combat, "relic_academy_crest"):
 			val += 1
+	if int(st.get("shock", 0)) > 0:
+		val = maxi(1, val - int(st.get("shock", 0)))
 	return maxi(1, val)
 
 
