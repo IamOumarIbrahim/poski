@@ -698,22 +698,26 @@ static func reroll_dice(combat: Dictionary, rng: RandomNumberGenerator) -> Dicti
 	# Prefer a hero whose newly rolled die is still usable (never waste +2 on a spent cantrip or blank!)
 	if is_hollow_overclock:
 		var usable_hollow: Array[int] = []
+		var unused_hollow: Array[int] = []
 		for hi in eligible_hollow_idxs:
 			var ch: Dictionary = combat["heroes"][hi]
-			if bool(ch["alive"]) and not bool(ch["used"]) and str(ch.get("rolled_face", {}).get("kind", "blank")) != "blank":
-				usable_hollow.append(hi)
-		var pick_pool: Array[int] = usable_hollow if not usable_hollow.is_empty() else eligible_hollow_idxs
-		var pick_hi: int = pick_pool[rng.randi_range(0, pick_pool.size() - 1)]
-		var hh: Dictionary = combat["heroes"][pick_hi]
-		hh["hp"] = maxi(1, int(hh["hp"]) - 2)
-		hh["statuses"]["empower"] = int(hh["statuses"].get("empower", 0)) + 2
-		if str(hh["id"]) != "pale_inquisitor":
-			hh["statuses"]["hollowed"] = int(hh["statuses"].get("hollowed", 0)) + 1
-		_set_hero_expr(combat, hh, "aggression", "", "hollow overclock +2!", "hollowed")
-		_emit_ev(combat, str(hh["id"]), "discomfort", "", "", false, "hurt")
-		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": pick_hi, "style": "hollow", "dmg": 2})
-		_emit_fx(combat, {"type": "buff", "side": "hero", "idx": pick_hi, "style": "empower", "val": 2})
-		_emit_fx(combat, {"type": "callout", "text": "hollow overclock: +2 power / -2 hp!", "color": "crimson"})
+			if bool(ch["alive"]) and not bool(ch["used"]):
+				unused_hollow.append(hi)
+				if str(ch.get("rolled_face", {}).get("kind", "blank")) != "blank":
+					usable_hollow.append(hi)
+		var pick_pool: Array[int] = usable_hollow if not usable_hollow.is_empty() else unused_hollow
+		if not pick_pool.is_empty():
+			var pick_hi: int = pick_pool[rng.randi_range(0, pick_pool.size() - 1)]
+			var hh: Dictionary = combat["heroes"][pick_hi]
+			hh["hp"] = maxi(1, int(hh["hp"]) - 2)
+			hh["statuses"]["empower"] = int(hh["statuses"].get("empower", 0)) + 2
+			if str(hh["id"]) != "pale_inquisitor":
+				hh["statuses"]["hollowed"] = int(hh["statuses"].get("hollowed", 0)) + 1
+			_set_hero_expr(combat, hh, "aggression", "", "hollow overclock +2!", "hollowed")
+			_emit_ev(combat, str(hh["id"]), "discomfort", "", "", false, "hurt")
+			_emit_fx(combat, {"type": "hit", "side": "hero", "idx": pick_hi, "style": "hollow", "dmg": 2})
+			_emit_fx(combat, {"type": "buff", "side": "hero", "idx": pick_hi, "style": "empower", "val": 2})
+			_emit_fx(combat, {"type": "callout", "text": "hollow overclock: +2 power / -2 hp!", "color": "crimson"})
 
 	# Duo: Twin Blades (first reroll/turn deals 2 dmg to random enemy)
 	if _has_duo(combat, "duo_twin_blades") and int(combat["counters"]["rerolls_turn"]) == 1:

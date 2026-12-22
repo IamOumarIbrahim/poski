@@ -128,7 +128,15 @@ func _test_d4_hollow_overclock_rules() -> String:
 	var res_none := CombatEngine.reroll_dice(c, rng)
 	if int(c["heroes"][0]["statuses"]["empower"]) != 0:
 		return "Overclock must NOT grant +2 empower onto a spent Cantrip Hero 0 (ok=%s, empower=%d)" % [str(res_none.get("ok", false)), int(c["heroes"][0]["statuses"]["empower"])]
-	# Now unlock Hero 0 (mc_default, unused, hp=22, ember_ward=1) and lock others
+	# Now restore non-Cantrip faces and unlock Hero 0 (mc_default, unused, hp=22, ember_ward=1) and lock others
+	c["heroes"][0]["faces"] = [
+		RogueliteCatalog.face("strike", 4, "s4", "enemy"),
+		RogueliteCatalog.face("strike", 4, "s4", "enemy"),
+		RogueliteCatalog.face("strike", 4, "s4", "enemy"),
+		RogueliteCatalog.face("strike", 4, "s4", "enemy"),
+		RogueliteCatalog.face("strike", 4, "s4", "enemy"),
+		RogueliteCatalog.face("strike", 4, "s4", "enemy"),
+	]
 	c["heroes"][0]["used"] = false
 	c["heroes"][0]["locked"] = false
 	c["heroes"][0]["hp"] = 22
