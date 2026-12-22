@@ -73,7 +73,7 @@ func record_run_outcome(run_state: Dictionary, is_victory: bool, is_endless_upda
 	if score > int(prof["best_score"]):
 		prof["best_score"] = score
 	var act: int = int(run_state.get("act", 1))
-	if act > int(prof["best_endless_act"]):
+	if act >= 4 and act > int(prof["best_endless_act"]):
 		prof["best_endless_act"] = act
 	if is_victory and not is_endless_update:
 		prof["total_wins"] = int(prof["total_wins"]) + 1
