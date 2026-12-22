@@ -903,8 +903,9 @@ func advance_after_boss(run_id: String, continue_endless: bool = false) -> Dicti
 	# Advance to next Act (Act 2, Act 3, or Endless Act 4+)
 	var rng := _make_rng(int(st["seed"]))
 	rng.state = int(st.get("rng_state", rng.state))
+	var act_floor_pct: float = 0.40 if int(st.get("ascension", 0)) >= 5 else 0.50
 	for h in st["squad"]:
-		var target_hp: int = maxi(1, int(roundf(float(h["hp_max"]) * 0.50)))
+		var target_hp: int = maxi(1, int(roundf(float(h["hp_max"]) * act_floor_pct)))
 		h["hp"] = maxi(int(h["hp"]), target_hp)
 	st["act"] = cur_act + 1
 	st["current_col"] = -1

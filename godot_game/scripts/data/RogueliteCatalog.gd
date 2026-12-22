@@ -933,7 +933,7 @@ const ASCENSION_RULES := [
 	"Ascension 2: Act Bosses have +15% Max HP.",
 	"Ascension 3: Normal enemies deal +1 damage.",
 	"Ascension 4: Elites deal +1 damage and start with +4 Shield.",
-	"Ascension 5: Heroes heal 10% less between Acts.",
+	"Ascension 5: Between Acts, heroes below 40% Max HP are raised to 40% (instead of 50%); HP is never lowered.",
 	"Ascension 6: Tavern healing and promotions cost +20 Gold.",
 	"Ascension 7: Normal enemies have +15% Max HP.",
 	"Ascension 8: Act Bosses deal +1 damage.",
