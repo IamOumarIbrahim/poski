@@ -1364,6 +1364,7 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	combat["events"] = []
 	combat["fx_events"] = []
 	combat["undo_stack"] = []
+	combat["counters"]["undo_blocked_tincture"] = false
 	rng.state = int(combat.get("rng_state", rng.state))
 	var asc: int = int(combat.get("ascension", 0))
 	var ecl: int = int(combat.get("eclipse", 0))
@@ -1644,6 +1645,8 @@ static func use_tincture(combat: Dictionary, tinctures: Array, slot_idx: int) ->
 	var tid: String = str(tinc.get("id", ""))
 	combat["events"] = []
 	combat["fx_events"] = []
+	combat["undo_stack"] = []
+	combat["counters"]["undo_blocked_tincture"] = true
 
 	var heroes: Array = combat["heroes"]
 	var enemies: Array = combat["enemies"]

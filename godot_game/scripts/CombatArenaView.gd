@@ -289,7 +289,7 @@ func _build_ui() -> void:
 
 	_btn_undo = _make_action_btn(
 		_tex(RogueliteCatalog.ui_icon_res("icon_undo", "ui/controls/icons/btn_back_normal.png")),
-		"undo", Vector2(ctrl_x, 103), Vector2(332, 74), "undo last die cast this turn (clears if you reroll)"
+		"undo", Vector2(ctrl_x, 103), Vector2(332, 74), "undo last die cast this turn (clears on reroll or tincture)"
 	)
 	_btn_undo.pressed.connect(func() -> void:
 		AudioManager.play_sfx("undo", 0.04)
@@ -590,6 +590,11 @@ func refresh(run_state: Dictionary) -> void:
 	_btn_reroll.disabled = not can_reroll
 
 	var can_undo: bool = not (c.get("undo_stack", []) as Array).is_empty()
+	var undo_blocked_tinc: bool = (not can_undo) and bool((c.get("counters", {}) as Dictionary).get("undo_blocked_tincture", false))
+	var undo_lbl: Label = _btn_undo.get_meta("_lbl")
+	if undo_lbl != null:
+		undo_lbl.text = "undo (blocked)" if undo_blocked_tinc else "undo"
+	_btn_undo.tooltip_text = "undo blocked after drinking a tincture" if undo_blocked_tinc else "undo last die cast this turn (clears on reroll or tincture)"
 	_btn_undo.disabled = not can_undo
 	_btn_undo.modulate = Color.WHITE if can_undo else Color(0.55, 0.55, 0.60, 0.65)
 
