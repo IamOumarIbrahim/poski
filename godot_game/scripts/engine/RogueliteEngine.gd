@@ -534,6 +534,20 @@ func reroll_draft_offers(run_id: String) -> Dictionary:
 	rng.state = int(st.get("rng_state", rng.state))
 	if mode == "reward":
 		pm["forge_offers"] = RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng)
+		var old_relics: Array = pm.get("relic_offers", [])
+		if not old_relics.is_empty():
+			var old_ids: Array[String] = []
+			for r in old_relics:
+				old_ids.append(str(r.get("id", "")))
+			var new_relics: Array = RunMapEngine.roll_relic_offers(st["relics"], old_relics.size(), rng)
+			for _retry in range(5):
+				var new_ids: Array[String] = []
+				for r in new_relics:
+					new_ids.append(str(r.get("id", "")))
+				if new_ids != old_ids:
+					break
+				new_relics = RunMapEngine.roll_relic_offers(st["relics"], old_relics.size(), rng)
+			pm["relic_offers"] = new_relics
 	elif mode == "forge":
 		pm["offers"] = RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng)
 	st["rng_state"] = rng.state
