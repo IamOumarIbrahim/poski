@@ -82,7 +82,7 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 			if asc >= 7:
 				base_hp *= 1.15
 		var final_hp: int = maxi(6, int(roundf(base_hp)))
-		var ew_start: int = 2 if eid == "boss_isolde" else (1 if (tier_s == "boss" and act >= 2 and asc >= 12) else 0)
+		var ew_start: int = (2 if eid == "boss_isolde" else 0) + (1 if (tier_s == "boss" and act >= 2 and asc >= 12) else 0)
 		var en := {
 			"uid": "e_%d" % i,
 			"id": eid,

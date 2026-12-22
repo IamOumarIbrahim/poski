@@ -940,7 +940,7 @@ const ASCENSION_RULES := [
 	"Ascension 9: Start the run with 0 Gold.",
 	"Ascension 10: Elites have +20% Max HP.",
 	"Ascension 11: Enemies gain +1 Shield every turn they attack.",
-	"Ascension 12: Act 2 & Act 3 Bosses start with Ember Ward.",
+	"Ascension 12: Every Boss from Act 2 onward (Endless included) starts with +1 Ember Ward.",
 	"Ascension 13: All heroes start with -2 Max HP.",
 	"Ascension 14: Act 3 enemies deal +1 extra damage.",
 	"Ascension 15: Post-combat heal relics heal 1 less.",
