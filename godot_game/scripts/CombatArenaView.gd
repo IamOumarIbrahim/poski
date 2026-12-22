@@ -866,7 +866,7 @@ func _rebuild_enemies(c: Dictionary, sel_target_mode: String, sel_kind: String, 
 			var i_ico := _intent_icon_tex(ikind)
 			intent_bar.add_child(_make_ico(i_ico, Vector2(12, 10), Vector2(44, 44), _intent_tip(ikind, ival, str(it.get("label", ikind)))))
 
-			var iv_col := Color(1.0, 0.24, 0.24) if (ival > raw_val and ikind in ["attack", "attack_all", "shock", "hollow"]) else (Color(0.58, 0.88, 1.0) if (ival < raw_val and ikind in ["attack", "attack_all", "shock", "hollow"]) else (Color(1.0, 0.44, 0.40) if ikind in ["attack", "attack_all", "shock", "hollow"] else Color(0.62, 0.90, 1.0)))
+			var iv_col := Color(0.58, 0.88, 1.0) if ival == 0 else (Color(1.0, 0.24, 0.24) if (ival > raw_val and ikind in ["attack", "attack_all", "shock", "hollow"]) else (Color(0.58, 0.88, 1.0) if (ival < raw_val and ikind in ["attack", "attack_all", "shock", "hollow"]) else (Color(1.0, 0.44, 0.40) if ikind in ["attack", "attack_all", "shock", "hollow"] else Color(0.62, 0.90, 1.0))))
 			var ivl := _make_lbl(str(ival), Vector2(64, 12), Vector2(64, 40), 34, iv_col)
 			ivl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			intent_bar.add_child(ivl)

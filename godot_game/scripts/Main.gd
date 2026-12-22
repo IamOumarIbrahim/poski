@@ -249,6 +249,7 @@ func toggle_fullscreen() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if current_screen == "loading":
 		if (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER)):
+			get_viewport().set_input_as_handled()
 			_finish_loading_immediately()
 			return
 	if event is InputEventKey and event.pressed and not event.echo:

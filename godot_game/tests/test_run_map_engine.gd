@@ -33,16 +33,21 @@ static func run() -> String:
 			if ci == 6 and str(n["type"]) != "boss":
 				return "Column 6 must be Boss node"
 
-	# Verify high combat density (>= 12 combat nodes out of 18) and col 5 = 1 tavern + 1 elite
+	# Verify high combat density (>= 11 combat nodes out of 18) and col 5 = 2 pre-boss Taverns
 	var combat_nodes: int = 0
 	for ci in range(7):
 		for n in cols[ci]:
 			if str(n["type"]) in ["skirmish", "elite", "boss"]:
 				combat_nodes += 1
-	if combat_nodes < 12:
-		return "Expected >= 12 combat nodes out of 18, got %d" % combat_nodes
+	if combat_nodes < 11:
+		return "Expected >= 11 combat nodes out of 18, got %d" % combat_nodes
 	if str(cols[5][0]["type"]) != "tavern" or str(cols[5][1]["type"]) != "tavern":
 		return "Column 5 must have both row 0 and row 1 as pre-boss Hearth Taverns"
+
+	# Verify all 3 Column 0 starting nodes are reachable at run start
+	var start_reach := RunMapEngine.reachable_node_ids({"act_map": map1, "last_node_id": ""})
+	if start_reach != ["a1_c0_r0", "a1_c0_r1", "a1_c0_r2"]:
+		return "Expected all 3 starting lanes reachable at run start, got %s" % str(start_reach)
 
 	# Verify Endless Act 4 generates cleanly with biome_act == 1
 	var map4 := RunMapEngine.generate_act_map(4, 5, rng1)
@@ -70,10 +75,16 @@ static func run() -> String:
 						var s_nxt: String = str(nxt_id)
 						if incoming_sources.has(s_nxt):
 							(incoming_sources[s_nxt] as Array).append(str(n["type"]))
+			var col1_types: Array = []
+			for n1 in tcols[1]:
+				col1_types.append(str(n1["type"]))
+			col1_types.sort()
+			if col1_types != ["curio", "forge", "tavern"]:
+				return "Act %d seed %d Column 1 must contain 1 curio, 1 forge, 1 tavern freebie; got %s" % [test_act, seed_i, str(col1_types)]
 			for nid in node_by_id.keys():
 				var nd: Dictionary = node_by_id[nid]
 				var ntype: String = str(nd["type"])
-				if ntype == "vault" or ntype == "forge":
+				if (ntype == "vault" or ntype == "forge") and int(nd["col"]) >= 3:
 					var srcs: Array = incoming_sources.get(nid, [])
 					if srcs.is_empty():
 						return "Act %d %s node %s has 0 incoming edges!" % [test_act, ntype, nid]

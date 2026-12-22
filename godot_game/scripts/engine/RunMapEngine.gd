@@ -18,13 +18,19 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 		bg_pool[j] = tmp
 	var bg_cursor: int = 0
 	var col_counts := [3, 3, 3, 3, 3, 2, 1]
+	var col1_freebies := ["forge", "curio", "tavern"]
+	for i in range(col1_freebies.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp_f: String = str(col1_freebies[i])
+		col1_freebies[i] = col1_freebies[j]
+		col1_freebies[j] = tmp_f
 	var columns: Array = []
 
 	for col in range(7):
 		var cnt: int = col_counts[col]
 		var col_nodes: Array = []
 		for row in range(cnt):
-			var ntype: String = _pick_node_type(col, row, ascension, rng)
+			var ntype: String = str(col1_freebies[row]) if col == 1 else _pick_node_type(col, row, ascension, rng)
 			var nid: String = "a%d_c%d_r%d" % [act, col, row]
 			var enemies: Array = []
 			if ntype in ["skirmish", "elite", "boss"]:
@@ -44,23 +50,20 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 			})
 		columns.append(col_nodes)
 
-	# Ensure >= 13 combat nodes per Act (convert excess curio nodes if RNG rolled too many)
+	# Ensure >= 10 combat nodes per Act without overwriting Column 1 pre-elite freebies
 	var combat_count: int = 0
 	for col_nodes in columns:
 		for n in col_nodes:
 			if str(n["type"]) in ["skirmish", "elite", "boss"]:
 				combat_count += 1
-	if combat_count < 13:
-		for col_idx in [1, 4]:
-			if combat_count >= 13:
-				break
-			for n in columns[col_idx]:
-				if str(n["type"]) == "curio":
-					n["type"] = "skirmish"
-					n["enemies"] = _pick_encounter_enemies(biome_act, "skirmish", ascension, rng, excluded_portrait_ids)
-					combat_count += 1
-					if combat_count >= 13:
-						break
+	if combat_count < 10:
+		for n in columns[4]:
+			if str(n["type"]) == "curio":
+				n["type"] = "skirmish"
+				n["enemies"] = _pick_encounter_enemies(biome_act, "skirmish", ascension, rng, excluded_portrait_ids)
+				combat_count += 1
+				if combat_count >= 10:
+					break
 
 	# Wire forward DAG edges cleanly with zero crossing chaos (strictly planar) and 100% reachability
 	# Hard invariant: ONLY "elite" nodes in cur_col may connect to "vault" or "forge" in nxt_col.
@@ -88,14 +91,15 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 				incoming_count[boss_id] = int(incoming_count[boss_id]) + 1
 		else:
 			# col 0..3 (3 -> 3): strictly planar (for r1 < r2, max(next(r1)) <= min(next(r2)))
+			var enforce_elite_gate: bool = col >= 2
 			var prev_max_t: int = 0
 			for r in range(cur_col.size()):
 				var node: Dictionary = cur_col[r]
 				var is_elite: bool = str(node["type"]) == "elite"
-				var same_is_gated: bool = r < nxt_col.size() and (str(nxt_col[r]["type"]) in ["vault", "forge"])
+				var same_is_gated: bool = enforce_elite_gate and r < nxt_col.size() and (str(nxt_col[r]["type"]) in ["vault", "forge"])
 
 				# Clean Elite -> Vault/Forge payoff: connect directly without pointless downgrade branch
-				if is_elite and same_is_gated and r >= prev_max_t:
+				if enforce_elite_gate and is_elite and same_is_gated and r >= prev_max_t:
 					var direct_id: String = str(nxt_col[r]["id"])
 					(node["next"] as Array).append(direct_id)
 					incoming_count[direct_id] = int(incoming_count[direct_id]) + 1
@@ -103,7 +107,7 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 					continue
 
 				var target_r: int = clampi(maxi(r, prev_max_t), 0, nxt_col.size() - 1)
-				if not is_elite and (str(nxt_col[target_r]["type"]) in ["vault", "forge"]):
+				if enforce_elite_gate and not is_elite and (str(nxt_col[target_r]["type"]) in ["vault", "forge"]):
 					var best_k: int = -1
 					var best_dist: int = 999
 					for k in range(prev_max_t, nxt_col.size()):
@@ -123,8 +127,8 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 				# Optional planar diagonal branch to adjacent row
 				if nxt_col.size() > 1 and rng.randf() < 0.55:
 					var adj_r: int = clampi(target_r + (1 if rng.randf() < 0.5 else -1), 0, nxt_col.size() - 1)
-					var adj_is_gated: bool = str(nxt_col[adj_r]["type"]) in ["vault", "forge"]
-					if adj_r != target_r and adj_r >= prev_max_t and absi(adj_r - r) <= 1 and (is_elite or not adj_is_gated):
+					var adj_is_gated: bool = enforce_elite_gate and (str(nxt_col[adj_r]["type"]) in ["vault", "forge"])
+					if adj_r != target_r and adj_r >= prev_max_t and absi(adj_r - r) <= 1 and (not enforce_elite_gate or is_elite or not adj_is_gated):
 						var adj_id: String = str(nxt_col[adj_r]["id"])
 						if not (node["next"] as Array).has(adj_id):
 							(node["next"] as Array).append(adj_id)
@@ -137,7 +141,7 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 			for nr in range(nxt_col.size()):
 				var nid2: String = str(nxt_col[nr]["id"])
 				if int(incoming_count[nid2]) == 0:
-					var is_gated_nr: bool = str(nxt_col[nr]["type"]) in ["vault", "forge"]
+					var is_gated_nr: bool = enforce_elite_gate and (str(nxt_col[nr]["type"]) in ["vault", "forge"])
 					var best_src: int = -1
 					var best_sdist: int = 999
 					for sr in range(cur_col.size()):

@@ -552,11 +552,12 @@ static func effective_enemy_intent_value(combat: Dictionary, en: Dictionary) -> 
 	var shock_pen: int = 2 if _has_hero(combat, "eclipse_shadow") else 1
 	var ecl: int = int(combat.get("eclipse", 0))
 	var shock_stacks: int = int(en.get("statuses", {}).get("shock", 0))
-	var val: int = maxi(1, int(it.get("value", 0)) - shock_stacks * shock_pen)
-	if kind in ["attack", "attack_all", "shock", "hollow"] and ecl == -2:
-		val += 3
-	elif kind in ["shield", "heal_self"] and ecl == 2:
-		val += 2
+	var val: int = maxi(0, int(it.get("value", 0)) - shock_stacks * shock_pen)
+	if val > 0:
+		if kind in ["attack", "attack_all", "shock", "hollow"] and ecl == -2:
+			val += 3
+		elif kind in ["shield", "heal_self"] and ecl == 2:
+			val += 2
 	return val
 
 
@@ -1062,8 +1063,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		_damage_enemy(combat, en, val, false, hero_idx)
 		if bool(en["alive"]):
 			_apply_enemy_debuff(combat, en, "shock", 1)
-			if not (en["intent"] as Dictionary).is_empty() and str(en["intent"].get("kind", "")) in ["attack", "attack_all", "hollow", "shock"]:
-				en["intent"]["value"] = maxi(1, int(en["intent"]["value"]) - 2)
+			if not (en["intent"] as Dictionary).is_empty() and str(en["intent"].get("kind", "")) in ["attack", "attack_all", "hollow", "shock", "shield", "heal_self", "poison", "poison_all"]:
+				en["intent"]["value"] = maxi(0, int(en["intent"]["value"]) - 2)
 			if str(h["id"]) == "rouge":
 				_apply_enemy_debuff(combat, en, "poison", 2)
 		if _has_duo(combat, "duo_black_cat") and not bool(combat["counters"].get("black_cat_used_turn", false)):
@@ -1288,6 +1289,8 @@ static func compute_incoming_preview(combat: Dictionary) -> Array:
 			continue
 		var kind: String = str(it.get("kind", ""))
 		var val: int = effective_enemy_intent_value(combat, en)
+		if val <= 0:
+			continue
 		if kind in ["attack", "shock", "hollow"]:
 			var ti: int = int(it.get("target_hero_idx", 0))
 			if ti < 0 or ti >= out.size() or not bool(combat["heroes"][ti]["alive"]):
@@ -1522,6 +1525,9 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 	var val: int = effective_enemy_intent_value(combat, en)
 	en["statuses"]["shock"] = 0
 	var e_pid: String = str(en.get("portrait_id", ""))
+	if val <= 0:
+		_emit_ev(combat, e_pid, "awkwardness", "disrupted!", "blank", false)
+		return
 	_emit_fx(combat, {"type": "lunge", "side": "enemy", "idx": ei})
 
 	if kind == "shield":

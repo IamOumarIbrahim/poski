@@ -194,4 +194,27 @@ static func run() -> String:
 	if not bool(tr3["ok"]) or int(ct["rerolls_left"]) != rr_before_tinc + 2 or not t_belt.is_empty():
 		return "tinc_aether_oil did not grant +2 rerolls!"
 
+	# 10. curse_flip ("steal feather") + shock can reduce enemy intent all the way to 0 and deal 0 HP dmg
+	var cf_run := run_st.duplicate(true)
+	var ccf := CombatEngine.start_combat(cf_run, ["en_alley_cutthroat"], "skirmish", "01_cathedral_street.png", rng)
+	ccf["enemies"][0]["hp"] = 30
+	ccf["enemies"][0]["hp_max"] = 30
+	ccf["enemies"][0]["shield"] = 0
+	ccf["enemies"][0]["statuses"]["shock"] = 0
+	ccf["enemies"][0]["intent"] = {"kind": "attack", "value": 3, "label": "slash 3", "target_hero_idx": 0}
+	ccf["heroes"][0]["used"] = false
+	ccf["heroes"][0]["rolled_face"] = RogueliteCatalog.face("curse_flip", 3, "unravel 3", "enemy")
+	var cf_res := CombatEngine.allocate_die(ccf, 0, "enemy", 0)
+	if not bool(cf_res["ok"]):
+		return "curse_flip allocation failed!"
+	var cf_eff: int = CombatEngine.effective_enemy_intent_value(ccf, ccf["enemies"][0])
+	if cf_eff != 0:
+		return "Expected curse_flip + shock on intent 3 to reduce effective intent to 0, got %d" % cf_eff
+	if int(ccf["preview"][0]["damage"]) != 0:
+		return "Expected 0 preview damage when enemy intent is 0, got %d" % int(ccf["preview"][0]["damage"])
+	var hp_before_cf_turn: int = int(ccf["heroes"][0]["hp"])
+	CombatEngine.end_player_turn(ccf, rng)
+	if int(ccf["heroes"][0]["hp"]) != hp_before_cf_turn:
+		return "Expected 0 HP damage from 0-intent enemy, but hero HP dropped from %d to %d" % [hp_before_cf_turn, int(ccf["heroes"][0]["hp"])]
+
 	return ""

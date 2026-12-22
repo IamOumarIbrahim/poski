@@ -21,6 +21,7 @@ var _relic_row: HBoxContainer
 var _map_canvas: Control
 var _node_positions: Dictionary = {}
 var _hero_die_popup: Panel = null
+var _hovered_node_id: String = ""
 
 
 func setup(font_alagard: Font, tex_loader: Callable) -> void:
@@ -261,6 +262,7 @@ func refresh(run_state: Dictionary) -> void:
 		_relic_row.add_child(t_ico)
 
 	# Rebuild DAG Nodes
+	_hovered_node_id = ""
 	for c in _map_canvas.get_children():
 		c.queue_free()
 	_node_positions.clear()
@@ -268,6 +270,13 @@ func refresh(run_state: Dictionary) -> void:
 	var cols: Array = act_map.get("columns", [])
 	var reachable: Array = RunMapEngine.reachable_node_ids(_run_state)
 	var last_id: String = str(_run_state.get("last_node_id", ""))
+	if last_id.is_empty():
+		var start_prompt := _make_lbl("choose your starting lane (top, middle, or bottom)", Vector2(0, 18), Vector2(1808, 36), 26, Color(0.98, 0.86, 0.48))
+		start_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		start_prompt.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.05))
+		start_prompt.add_theme_constant_override("outline_size", 6)
+		start_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map_canvas.add_child(start_prompt)
 
 	for ci in range(cols.size()):
 		var col_nodes: Array = cols[ci]
@@ -321,6 +330,16 @@ func refresh(run_state: Dictionary) -> void:
 				btn.add_child(here)
 
 			var cap_nid: String = nid
+			if is_reach:
+				btn.mouse_entered.connect(func() -> void:
+					_hovered_node_id = cap_nid
+					_map_canvas.queue_redraw()
+				)
+				btn.mouse_exited.connect(func() -> void:
+					if _hovered_node_id == cap_nid:
+						_hovered_node_id = ""
+						_map_canvas.queue_redraw()
+				)
 			btn.pressed.connect(func() -> void:
 				AudioManager.play_sfx("map_step", 0.05)
 				node_selected.emit(cap_nid)
@@ -352,9 +371,24 @@ func _draw_edges() -> void:
 				if not _node_positions.has(to_id):
 					continue
 				var p2: Vector2 = _node_positions[to_id]
-				var is_hot: bool = (from_id == last_id and reachable.has(to_id))
-				var col: Color = Color(0.98, 0.82, 0.36, 0.92) if is_hot else Color(0.72, 0.62, 0.44, 0.48)
-				_map_canvas.draw_line(p1, p2, col, 4.5 if is_hot else 2.5, true)
+				var is_hot: bool = false
+				var width_px: float = 2.5
+				var col: Color = Color(0.72, 0.62, 0.44, 0.48)
+				if last_id.is_empty():
+					if not _hovered_node_id.is_empty():
+						is_hot = (from_id == _hovered_node_id)
+						if is_hot:
+							col = Color(0.98, 0.84, 0.36, 0.96)
+							width_px = 4.5
+					elif reachable.has(from_id):
+						col = Color(0.94, 0.78, 0.36, 0.78)
+						width_px = 3.5
+				else:
+					is_hot = (from_id == last_id and reachable.has(to_id))
+					if is_hot:
+						col = Color(0.98, 0.82, 0.36, 0.92)
+						width_px = 4.5
+				_map_canvas.draw_line(p1, p2, col, width_px, true)
 
 
 func _pin_tex(ntype: String) -> Texture2D:
