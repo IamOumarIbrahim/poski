@@ -1872,7 +1872,7 @@ func _make_text_sq_btn(txt: String, pos: Vector2, sz: Vector2, tip: String) -> T
 
 static func _keyword_tip(kw: String) -> String:
 	match kw:
-		"cantrip":  return "cantrip: triggers automatically as soon as rolled (does not cost an action)"
+		"cantrip":  return "cantrip: casts automatically left to right when rolled (spends the die)"
 		"vampiric": return "vampiric: heals the caster for damage dealt to enemy hp"
 		"cleave":   return "cleave: hits all living enemies at once"
 		"ranged":   return "ranged: ignores enemy shield"

@@ -401,6 +401,7 @@ static func _roll_enemy_intents(combat: Dictionary, rng: RandomNumberGenerator, 
 
 
 static func _roll_hero_dice(combat: Dictionary, rng: RandomNumberGenerator, only_unlocked: bool, emit_voice: bool = true) -> void:
+	var rolled_idxs: Array[int] = []
 	for i in range((combat["heroes"] as Array).size()):
 		var h: Dictionary = combat["heroes"][i]
 		if not bool(h["alive"]):
@@ -421,6 +422,7 @@ static func _roll_hero_dice(combat: Dictionary, rng: RandomNumberGenerator, only
 			_set_hero_expr(combat, h, "sadness", "", "my die went hollow!", "hollowed", emit_voice)
 		h["rolled_face"] = rf
 		h["used"] = false
+		rolled_idxs.append(i)
 
 		# Blank triggers (Relic / Boss Trait)
 		if str(rf["kind"]) == "blank":
@@ -437,32 +439,35 @@ static func _roll_hero_dice(combat: Dictionary, rng: RandomNumberGenerator, only
 					if not j_it.is_empty() and str(j_it.get("kind", "")) in ["attack", "attack_all", "shock", "hollow"]:
 						j_it["value"] = int(j_it.get("value", 0)) + 2
 						_emit_fx(combat, {"type": "callout", "text": "oathbreaker: jinn +2 attack!", "color": "crimson"})
-		# Cantrip faces fire immediately on roll!
-		elif str(rf.get("keyword", "")) == "cantrip":
-			_trigger_cantrip(combat, h, rf, emit_voice)
+	# Resolve Cantrip faces left-to-right as real casts
+	for hi in rolled_idxs:
+		if str(combat.get("status", "")) != "active":
+			break
+		var ch: Dictionary = combat["heroes"][hi]
+		if bool(ch["alive"]) and not bool(ch["used"]):
+			var crf: Dictionary = ch.get("rolled_face", {})
+			if str(crf.get("keyword", "")) == "cantrip":
+				_trigger_cantrip(combat, hi, crf)
 
 
-static func _trigger_cantrip(combat: Dictionary, h: Dictionary, rf: Dictionary, emit_voice: bool = true) -> void:
-	var kind: String = str(rf["kind"])
-	var val: int = _effective_face_value(combat, h, rf)
-	# Mark die spent immediately so Cantrips cannot be double-cast or infinitely looped!
-	h["used"] = true
-	h["locked"] = false
-	if kind != "reroll":
-		h["statuses"]["empower"] = 0
-		combat["counters"]["next_die_bonus"] = 0
-	if kind == "reroll":
-		combat["rerolls_left"] = int(combat["rerolls_left"]) + maxi(1, val)
-		_set_hero_expr(combat, h, "smile", "", "+%d reroll!" % maxi(1, val), "dice", emit_voice)
-	elif kind == "shield":
-		h["shield"] = int(h["shield"]) + val
-		_set_hero_expr(combat, h, "smile", "defend", "", "shield", emit_voice)
-	elif kind == "cleave":
-		_set_hero_expr(combat, h, "laughter", "attack", "", "cleave", emit_voice)
-		for en in combat["enemies"]:
-			if bool(en["alive"]):
-				_damage_enemy(combat, en, val, false)
-		_check_victory(combat)
+static func _trigger_cantrip(combat: Dictionary, h_or_idx, rf: Dictionary, _emit_voice: bool = true) -> void:
+	var hero_idx: int = int(h_or_idx) if (h_or_idx is int) else (combat["heroes"] as Array).find(h_or_idx)
+	if hero_idx < 0:
+		return
+	var expected_t: String = str(rf.get("target", "self"))
+	var t_side: String = expected_t
+	var t_idx: int = hero_idx
+	if expected_t == "all_enemies" or expected_t == "all_allies":
+		t_idx = 0
+	elif expected_t == "enemy":
+		t_idx = -1
+		for ei in range((combat["enemies"] as Array).size()):
+			if bool(combat["enemies"][ei]["alive"]):
+				t_idx = ei
+				break
+		if t_idx < 0:
+			return
+	allocate_die(combat, hero_idx, t_side, t_idx, false)
 
 
 static func eclipse_delta_for_face(rf: Dictionary) -> int:
@@ -796,7 +801,7 @@ static func undo_last_action(combat: Dictionary) -> Dictionary:
 	return {"ok": true, "combat": combat}
 
 
-static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String, target_idx: int) -> Dictionary:
+static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String, target_idx: int, is_player_action: bool = true) -> Dictionary:
 	if str(combat.get("status", "")) != "active":
 		return {"ok": false, "error": "Combat is over"}
 	var heroes: Array = combat["heroes"]
@@ -828,9 +833,10 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			if tkind == "blank" or tkind == "copy_die":
 				return {"ok": false, "error": "Ally has no copyable die face"}
 
-	_push_undo(combat)
-	combat["events"] = []
-	combat["fx_events"] = []
+	if is_player_action:
+		_push_undo(combat)
+		combat["events"] = []
+		combat["fx_events"] = []
 	var val: int = _effective_face_value(combat, h, rf)
 	var kw: String = str(rf.get("keyword", ""))
 	_emit_fx(combat, {"type": "lunge", "side": "hero", "idx": hero_idx})
