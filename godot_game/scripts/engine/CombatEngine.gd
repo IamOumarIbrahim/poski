@@ -1682,21 +1682,22 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		var ti: int = int(it.get("target_hero_idx", 0))
 		_emit_ev(combat, e_pid, "aggression", "", "strike_heavy" if val >= 9 else "strike", false)
 		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "slash", "dmg": val})
-		_hit_hero(combat, ti, val, "")
+		var dealt: int = _hit_hero(combat, ti, val, "")
 		if asc >= 11:
 			en["shield"] = int(en["shield"]) + 1
-		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2:
+		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2 and dealt > 0:
 			en["hp"] = mini(int(en["hp_max"]), int(en["hp"]) + 4)
 			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": 4})
 	elif kind == "attack_all":
 		_emit_ev(combat, e_pid, "aggression", "", "cleave", false)
+		var total_dealt: int = 0
 		for hi in range((combat["heroes"] as Array).size()):
 			if bool(combat["heroes"][hi]["alive"]):
 				_emit_fx(combat, {"type": "hit", "side": "hero", "idx": hi, "style": "cleave", "dmg": val})
-				_hit_hero(combat, hi, val, "")
+				total_dealt += _hit_hero(combat, hi, val, "")
 		if asc >= 11:
 			en["shield"] = int(en["shield"]) + 1
-		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2:
+		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2 and total_dealt > 0:
 			en["hp"] = mini(int(en["hp_max"]), int(en["hp"]) + 4)
 			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": 4})
 	elif kind == "shock":
@@ -1709,9 +1710,6 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		_emit_ev(combat, e_pid, "aggression", "", "hollowed", false)
 		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "hollow", "dmg": val})
 		_hit_hero(combat, ti, val, "hollowed")
-		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2:
-			en["hp"] = mini(int(en["hp_max"]), int(en["hp"]) + 4)
-			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": 4})
 	elif kind == "poison":
 		var ti: int = int(it.get("target_hero_idx", 0))
 		var h_arr: Array = combat["heroes"]
