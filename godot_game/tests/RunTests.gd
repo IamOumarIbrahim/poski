@@ -143,7 +143,7 @@ func _run() -> void:
 
 	# Verify 6-toast single-frame cap (no infinite loop regression)
 	for ti in range(6):
-		main._spawn_toast("toast %d" % ti, Color.WHITE)
+		main._spawn_toast("toast %d" % ti, "positive")
 	if main._toast_box.get_child_count() > 3:
 		push_error("FAIL [Toasts]: Expected <=3 toasts")
 		quit(1)

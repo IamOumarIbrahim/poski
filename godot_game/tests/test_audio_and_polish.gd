@@ -394,13 +394,13 @@ static func run(audio_mgr: Node) -> String:
 	if hp_before_p1 - int(cp["enemies"][0]["hp"]) != int(p1["hp_dmg"]):
 		return "preview_attack_on_enemy strike hp_dmg (%d) disagreed with actual allocate_die (%d)!" % [int(p1["hp_dmg"]), hp_before_p1 - int(cp["enemies"][0]["hp"])]
 
-	# Sova Execute 2x + Pierce vs shielded <=50% HP enemy -> lethal!
+	# Sova Execute 2x + Ranged Pierce vs shielded <=50% HP enemy -> lethal!
 	cp["enemies"][1]["hp"] = 10
 	cp["enemies"][1]["hp_max"] = 20
 	cp["enemies"][1]["shield"] = 8
 	cp["heroes"][1]["used"] = false
-	cp["heroes"][1]["rolled_face"] = RogueliteCatalog.face("execute", 4, "exec 4", "enemy")
-	# Expected: (4 + 3 Umbra) * 2 = 14 raw, pierce=true (Sova) -> 14 hp_dmg >= 10 -> lethal!
+	cp["heroes"][1]["rolled_face"] = RogueliteCatalog.face("execute", 4, "snipe 4", "enemy", "ranged")
+	# Expected: (4 + 3 Umbra) * 2 = 14 raw, pierce=true (ranged) -> 14 hp_dmg >= 10 -> lethal!
 	var p2 := CombatEngine.preview_attack_on_enemy(cp, 1, 1)
 	if not bool(p2.get("execute_2x", false)) or not bool(p2.get("pierce", false)) or int(p2.get("hp_dmg", -1)) != 14 or not bool(p2.get("lethal", false)):
 		return "preview_attack_on_enemy Sova execute mismatch: %s" % str(p2)

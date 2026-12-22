@@ -194,17 +194,18 @@ func _ready() -> void:
 	add_child(tutorial_overlay)
 
 	_toast_box = VBoxContainer.new()
-	_toast_box.position = Vector2(1460, 86)
-	_toast_box.size = Vector2(416, 180)
-	_toast_box.add_theme_constant_override("separation", 8)
+	_toast_box.position = Vector2(1388, 108)
+	_toast_box.size = Vector2(460, 220)
+	_toast_box.z_index = 40
+	_toast_box.add_theme_constant_override("separation", 10)
 	_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast_box)
 
 	GameClient.run_updated.connect(_on_run_updated)
 	GameClient.combat_events.connect(_on_combat_events)
 	GameClient.saves_loaded.connect(func(runs: Array) -> void: saves_overlay.populate_runs(runs))
-	GameClient.request_failed.connect(func(msg: String) -> void: _spawn_toast(msg, Color(0.98, 0.44, 0.42)))
-	GameClient.toast_feedback.connect(func(msg: String) -> void: _spawn_toast(msg, Color(0.96, 0.84, 0.44)))
+	GameClient.request_failed.connect(func(msg: String) -> void: _spawn_toast(msg, "negative"))
+	GameClient.toast_feedback.connect(func(msg: String, tone: String) -> void: _spawn_toast(msg, tone))
 
 	show_screen("title")
 	AudioManager.play_music("01_starting_screen", 1.2)
@@ -593,27 +594,70 @@ func _on_combat_events(events: Array) -> void:
 		AudioManager.play_vocal_reaction(vaid, str(vocal_pick["vocal"]), 0.09, false, _pan_for_actor(vaid))
 
 
-func _spawn_toast(msg: String, col: Color) -> void:
+func _spawn_toast(msg: String, tone: String = "positive") -> void:
 	while _toast_box.get_child_count() >= 3:
 		var oldest := _toast_box.get_child(0)
 		_toast_box.remove_child(oldest)
 		oldest.queue_free()
-	var p := Panel.new()
-	p.custom_minimum_size = Vector2(400, 44)
+	var border_col := Color(0.96, 0.80, 0.36, 0.98)
+	var txt_col := Color(0.98, 0.90, 0.62)
+	var ico_path := RogueliteCatalog.ui_icon_res("pin_curio", "ui/rpg_systems/map_factions/pin_location.png")
+	if tone == "negative":
+		border_col = Color(0.92, 0.28, 0.28, 0.98)
+		txt_col = Color(1.0, 0.64, 0.60)
+		ico_path = "res://assets/ui/icons_extra/status_stats/status_cursed.png"
+	elif tone == "neutral":
+		border_col = Color(0.62, 0.58, 0.50, 0.92)
+		txt_col = Color(0.88, 0.85, 0.78)
+
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(460, 56)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.05, 0.09, 0.96)
+	sb.border_color = border_col
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.75)
+	sb.shadow_size = 12
+	p.add_theme_stylebox_override("panel", sb)
+
+	var mg := MarginContainer.new()
+	mg.add_theme_constant_override("margin_left", 16)
+	mg.add_theme_constant_override("margin_right", 16)
+	mg.add_theme_constant_override("margin_top", 12)
+	mg.add_theme_constant_override("margin_bottom", 12)
+	mg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(mg)
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mg.add_child(hb)
+
+	var ico := TextureRect.new()
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.custom_minimum_size = Vector2(28, 28)
+	ico.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ico.texture = _load_tex(ico_path)
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(ico)
+
 	var l := Label.new()
 	l.add_theme_font_override("font", font_alagard)
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", col)
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", txt_col)
 	l.text = msg.to_lower()
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(l)
+	hb.add_child(l)
+
 	_toast_box.add_child(p)
 	var tw := create_tween()
-	tw.tween_interval(2.4)
+	tw.tween_interval(3.0)
 	tw.tween_property(p, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(p):

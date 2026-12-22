@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Pure deterministic Portrait-Combat Dice-Allocation Engine (Slice & Dice x Darkest Dungeon).
 ## - Supports 3-Hero Party vs 1-3 Living-Portrait Enemies/Bosses
-## - Custom 6-face Ability Dice per hero with Lock + 2 Rerolls + Cantrip auto-triggers
+## - Custom 6-face Ability Dice per hero with Lock + 1 Reroll + Cantrip auto-triggers
 ## - Anti-scum Undo Stack (reverts die allocations freely; clears on Reroll)
 ## - All 16 Face Kinds, 8 Statuses, 24 Relics, 6 Tinctures, 14 Duo Synergies, 20 Ascensions, Boss Phase II & Revenge Enemies
 ## - Live Incoming / Lethal Preview + 12-Expression Snaps & 5-Word Combat Bark Event Stream
@@ -82,7 +82,7 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 			if asc >= 7:
 				base_hp *= 1.15
 		var final_hp: int = maxi(6, int(roundf(base_hp)))
-		var ew_start: int = 2 if eid == "boss_isolde" else (1 if (tier_s == "boss" and act >= 2 and asc >= 12) else 0)
+		var ew_start: int = (2 if eid == "boss_isolde" else 0) + (1 if (tier_s == "boss" and act >= 2 and asc >= 12) else 0)
 		var en := {
 			"uid": "e_%d" % i,
 			"id": eid,
@@ -98,7 +98,7 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 			"hp": final_hp,
 			"hp_max": final_hp,
 			"shield": 4 if (tier_s == "elite" and asc >= 4) else 0,
-			"statuses": {"poison": 2 if relics.has("relic_fog_censer") else 0, "shock": 0, "blessed": 0, "ember_ward": ew_start},
+			"statuses": {"poison": 0, "shock": 0, "blessed": 0, "ember_ward": ew_start},
 			"intents": (tmpl["intents"] as Array).duplicate(true),
 			"intent": {},
 			"expression": "aggression" if tier_s == "boss" else "calm",
@@ -124,10 +124,10 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 	var base_rerolls: int = 1
 	if relics.has("relic_fletch_gear"):
 		base_rerolls += 1
-	if has_duo.call("duo_ashen_eclipse"):
-		base_rerolls += 1
 
 	var turn1_bonus: int = 0
+	if has_duo.call("duo_ashen_eclipse"):
+		turn1_bonus += 1
 	for h in heroes:
 		if bool(h["alive"]) and (str(h["id"]) == "gnome_tinkerer" or str(h["id"]) == "vex"):
 			turn1_bonus += 1
@@ -161,12 +161,16 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 			"straw_charm_shattered": false,
 			"next_die_bonus": 0,
 			"black_cat_used_turn": false,
+			"baski_attack_used_turn": false,
 		},
 		"events": [],
 		"fx_events": [],
 		"rng_state": rng.state,
 	}
 
+	if relics.has("relic_fog_censer"):
+		for en in combat["enemies"]:
+			_apply_enemy_debuff(combat, en, "poison", 2)
 	_roll_enemy_intents(combat, rng)
 	_roll_hero_dice(combat, rng, false)
 	if not revenge_callout.is_empty():
@@ -228,7 +232,7 @@ static func _build_revenge_enemy(hero_id: String, act: int, asc: int, endless_mu
 		"hp": hp,
 		"hp_max": hp,
 		"shield": 4 if asc >= 4 else 0,
-		"statuses": {"poison": 2 if has_fog else 0, "shock": 0, "blessed": 0, "ember_ward": 0, "revenge": 1},
+		"statuses": {"poison": 0, "shock": 0, "blessed": 0, "ember_ward": 0, "revenge": 1},
 		"intents": intents,
 		"intent": {},
 		"expression": "aggression",
@@ -387,8 +391,9 @@ static func _roll_enemy_intents(combat: Dictionary, rng: RandomNumberGenerator, 
 				val += 1
 			if asc >= 19:
 				val += 1
-			if has_blood_moon_relic:
+			if has_blood_moon_relic and kind in ["attack", "attack_all"]:
 				val += 1
+		if kind in ["attack", "attack_all", "shock", "hollow", "heal_self"]:
 			val += int(en.get("phase2_dmg_bonus", 0))
 		if kind in ["poison", "poison_all"]:
 			if asc >= 17:
@@ -400,6 +405,7 @@ static func _roll_enemy_intents(combat: Dictionary, rng: RandomNumberGenerator, 
 
 
 static func _roll_hero_dice(combat: Dictionary, rng: RandomNumberGenerator, only_unlocked: bool, emit_voice: bool = true) -> void:
+	var rolled_idxs: Array[int] = []
 	for i in range((combat["heroes"] as Array).size()):
 		var h: Dictionary = combat["heroes"][i]
 		if not bool(h["alive"]):
@@ -412,19 +418,20 @@ static func _roll_hero_dice(combat: Dictionary, rng: RandomNumberGenerator, only
 		h["rolled_face_idx"] = f_idx
 		var rf: Dictionary = (faces[f_idx] as Dictionary).duplicate(true)
 		# Hollowed status turns 1 rolled face into a temporary blank
+		var was_hollowed := false
 		if int(h["statuses"].get("hollowed", 0)) > 0 and str(rf["kind"]) != "blank":
 			h["statuses"]["hollowed"] = int(h["statuses"]["hollowed"]) - 1
 			rf = RogueliteCatalog.face("blank", 0, "hollowed!", "self")
-			h["rolled_face"] = rf
-			h["used"] = false
+			was_hollowed = true
 			_set_hero_expr(combat, h, "sadness", "", "my die went hollow!", "hollowed", emit_voice)
-			continue
 		h["rolled_face"] = rf
 		h["used"] = false
+		rolled_idxs.append(i)
 
 		# Blank triggers (Relic / Boss Trait)
 		if str(rf["kind"]) == "blank":
-			_set_hero_expr(combat, h, "awkwardness", "blank", "", "blank", emit_voice)
+			if not was_hollowed:
+				_set_hero_expr(combat, h, "awkwardness", "blank", "", "blank", emit_voice)
 			if _has_relic(combat, "relic_crow_feather"):
 				for ally in combat["heroes"]:
 					if bool(ally["alive"]):
@@ -436,29 +443,35 @@ static func _roll_hero_dice(combat: Dictionary, rng: RandomNumberGenerator, only
 					if not j_it.is_empty() and str(j_it.get("kind", "")) in ["attack", "attack_all", "shock", "hollow"]:
 						j_it["value"] = int(j_it.get("value", 0)) + 2
 						_emit_fx(combat, {"type": "callout", "text": "oathbreaker: jinn +2 attack!", "color": "crimson"})
-		# Cantrip faces fire immediately on roll!
-		elif str(rf.get("keyword", "")) == "cantrip":
-			_trigger_cantrip(combat, h, rf, emit_voice)
+	# Resolve Cantrip faces left-to-right as real casts
+	for hi in rolled_idxs:
+		if str(combat.get("status", "")) != "active":
+			break
+		var ch: Dictionary = combat["heroes"][hi]
+		if bool(ch["alive"]) and not bool(ch["used"]):
+			var crf: Dictionary = ch.get("rolled_face", {})
+			if str(crf.get("keyword", "")) == "cantrip":
+				_trigger_cantrip(combat, hi, crf)
 
 
-static func _trigger_cantrip(combat: Dictionary, h: Dictionary, rf: Dictionary, emit_voice: bool = true) -> void:
-	var kind: String = str(rf["kind"])
-	var val: int = _effective_face_value(combat, h, rf)
-	# Mark die spent immediately so Cantrips cannot be double-cast or infinitely looped!
-	h["used"] = true
-	h["locked"] = false
-	if kind == "reroll":
-		combat["rerolls_left"] = int(combat["rerolls_left"]) + maxi(1, val)
-		_set_hero_expr(combat, h, "smile", "", "+%d reroll!" % maxi(1, val), "dice", emit_voice)
-	elif kind == "shield":
-		h["shield"] = int(h["shield"]) + val
-		_set_hero_expr(combat, h, "smile", "defend", "", "shield", emit_voice)
-	elif kind == "cleave":
-		_set_hero_expr(combat, h, "laughter", "attack", "", "cleave", emit_voice)
-		for en in combat["enemies"]:
-			if bool(en["alive"]):
-				_damage_enemy(combat, en, val, false)
-		_check_victory(combat)
+static func _trigger_cantrip(combat: Dictionary, h_or_idx, rf: Dictionary, _emit_voice: bool = true) -> void:
+	var hero_idx: int = int(h_or_idx) if (h_or_idx is int) else (combat["heroes"] as Array).find(h_or_idx)
+	if hero_idx < 0:
+		return
+	var expected_t: String = str(rf.get("target", "self"))
+	var t_side: String = expected_t
+	var t_idx: int = hero_idx
+	if expected_t == "all_enemies" or expected_t == "all_allies":
+		t_idx = 0
+	elif expected_t == "enemy":
+		t_idx = -1
+		for ei in range((combat["enemies"] as Array).size()):
+			if bool(combat["enemies"][ei]["alive"]):
+				t_idx = ei
+				break
+		if t_idx < 0:
+			return
+	allocate_die(combat, hero_idx, t_side, t_idx, false)
 
 
 static func eclipse_delta_for_face(rf: Dictionary) -> int:
@@ -491,11 +504,12 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 	var en_hp: int = int(en.get("hp", 0))
 	var en_max: int = maxi(1, int(en.get("hp_max", 1)))
 
+	var baski_first: bool = (str(h["id"]) == "baski" and not bool(combat["counters"].get("baski_attack_used_turn", false)))
 	if kind == "strike":
 		raw_dmg = val
 		if _has_relic(combat, "relic_iron_dagger") and int(combat["counters"].get("strikes_combat", 0)) == 0:
 			raw_dmg += 3
-		if str(h["id"]) == "baski" and int(combat["counters"].get("strikes_turn", 0)) == 0 and sh_now > 0:
+		if baski_first and sh_now > 0:
 			raw_dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
 			raw_dmg += 2
@@ -504,6 +518,8 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 		pierce = (kw == "ranged" or str(h["id"]) == "sova")
 	elif kind == "cleave":
 		raw_dmg = val
+		if baski_first and sh_now > 0:
+			raw_dmg += 2
 		if _has_duo(combat, "duo_sanctum_guard") and not bool(combat["counters"].get("night_watch_used", false)):
 			raw_dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
@@ -511,8 +527,9 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 	elif kind == "execute":
 		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
 		is_exec_2x = (float(en_hp) <= float(en_max) * thresh)
-		raw_dmg = val * 2 if is_exec_2x else val
-		pierce = (kw == "ranged" or str(h["id"]) == "sova")
+		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0) + (2 if (baski_first and sh_now > 0) else 0)
+		raw_dmg = exec_val * 2 if is_exec_2x else maxi(1, int(round(float(exec_val) * 0.75)))
+		pierce = (kw == "ranged")
 	elif kind == "shock":
 		raw_dmg = val
 	elif kind == "steal_shield":
@@ -521,14 +538,38 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 		sh_now -= stolen
 		raw_dmg = 0
 	elif kind == "curse_flip":
-		raw_dmg = val + (2 if str(h["id"]) == "eye_tyrant" else 0)
+		var has_alch: bool = _has_hero(combat, "alchemist_boss")
+		var already_shocked: bool = int(en["statuses"].get("shock", 0)) > 0
+		var hit1: int = val + (1 if already_shocked and has_alch else 0)
+		var blk1: int = mini(sh_now, hit1)
+		var sh_after1: int = sh_now - blk1
+		var hp_dmg1: int = hit1 - blk1
+		var hp_after1: int = maxi(0, en_hp - hp_dmg1)
+		var total_eff: int = hit1
+		var total_hp_dmg: int = hp_dmg1
+		if str(h["id"]) == "eye_tyrant" and hp_after1 > 0:
+			var will_be_shocked: bool = already_shocked or int(en["statuses"].get("ember_ward", 0)) == 0
+			var hit2: int = 2 + (1 if will_be_shocked and has_alch else 0)
+			var blk2: int = mini(sh_after1, hit2)
+			total_eff += hit2
+			total_hp_dmg += (hit2 - blk2)
+		return {
+			"kind": kind,
+			"val": val,
+			"raw_dmg": total_eff,
+			"hp_dmg": total_hp_dmg,
+			"pierce": false,
+			"execute_2x": false,
+			"lethal": (total_hp_dmg >= en_hp and total_hp_dmg > 0),
+			"stolen": 0,
+		}
 	elif kind == "poison":
-		if str(h["id"]) == "emerald_sorceress" and int(en["statuses"].get("ember_ward", 0)) == 0:
+		if _has_hero(combat, "emerald_sorceress") and int(en["statuses"].get("ember_ward", 0)) == 0:
 			raw_dmg = 1
 			pierce = true
 
 	var eff_dmg: int = raw_dmg
-	if eff_dmg > 0 and int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
+	if kind != "execute" and eff_dmg > 0 and int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
 		eff_dmg += 1
 	var hp_dmg: int = eff_dmg if pierce else maxi(0, eff_dmg - sh_now)
 	var lethal: bool = (hp_dmg >= en_hp and hp_dmg > 0)
@@ -552,7 +593,9 @@ static func effective_enemy_intent_value(combat: Dictionary, en: Dictionary) -> 
 	var shock_pen: int = 2 if _has_hero(combat, "eclipse_shadow") else 1
 	var ecl: int = int(combat.get("eclipse", 0))
 	var shock_stacks: int = int(en.get("statuses", {}).get("shock", 0))
-	var val: int = maxi(0, int(it.get("value", 0)) - shock_stacks * shock_pen)
+	var val: int = int(it.get("value", 0))
+	if kind in ["attack", "attack_all"]:
+		val = maxi(0, val - shock_stacks * shock_pen)
 	if val > 0:
 		if kind in ["attack", "attack_all", "shock", "hollow"] and ecl == -2:
 			val += 3
@@ -573,24 +616,21 @@ static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Diction
 	val += int(st.get("blessed", 0)) * bless_mult
 	val += int(st.get("empower", 0))
 	val += int(combat["counters"].get("next_die_bonus", 0))
-	if int(st.get("shock", 0)) > 0:
-		val = maxi(1, val - int(st.get("shock", 0)))
 	if _has_relic(combat, "relic_rebel_banner") and int(h["hp"]) * 2 <= int(h["hp_max"]):
 		val += 2
 	var ecl: int = int(combat.get("eclipse", 0))
 	if kind in ["strike", "cleave", "execute", "shock"]:
 		if ecl == -2:
 			val += 3
-		if _has_relic(combat, "relic_crimson_crown"):
-			val += 1
-		if _has_relic(combat, "relic_blood_moon"):
-			val += 2
+		if kind in ["strike", "cleave"]:
+			if _has_relic(combat, "relic_crimson_crown"):
+				val += 1
+			if _has_relic(combat, "relic_blood_moon"):
+				val += 2
 		if kind == "strike" and str(h["id"]) == "fiddlestik" and int(h["hp"]) * 2 <= int(h["hp_max"]):
 			val += 2
 		if kind == "shock" and _has_relic(combat, "relic_seal_scroll"):
 			val += 2
-		if _has_hero(combat, "shadow_duelist") and (int(combat["counters"].get("casts_turn", 0)) % 2 == 1):
-			val += 3
 	elif kind in ["shield", "shield_all"]:
 		if ecl == 2:
 			val += 2
@@ -611,6 +651,11 @@ static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Diction
 	elif kind == "empower":
 		if _has_relic(combat, "relic_academy_crest"):
 			val += 1
+	if kind in ["strike", "cleave", "execute", "shock", "curse_flip"]:
+		if _has_hero(combat, "shadow_duelist") and (int(combat["counters"].get("casts_turn", 0)) % 2 == 1):
+			val += 3
+	if int(st.get("shock", 0)) > 0 and kind in ["strike", "cleave", "execute", "shock", "curse_flip"]:
+		val = maxi(1, val - int(st.get("shock", 0)))
 	return maxi(1, val)
 
 
@@ -669,22 +714,26 @@ static func reroll_dice(combat: Dictionary, rng: RandomNumberGenerator) -> Dicti
 	# Prefer a hero whose newly rolled die is still usable (never waste +2 on a spent cantrip or blank!)
 	if is_hollow_overclock:
 		var usable_hollow: Array[int] = []
+		var unused_hollow: Array[int] = []
 		for hi in eligible_hollow_idxs:
 			var ch: Dictionary = combat["heroes"][hi]
-			if bool(ch["alive"]) and not bool(ch["used"]) and str(ch.get("rolled_face", {}).get("kind", "blank")) != "blank":
-				usable_hollow.append(hi)
-		var pick_pool: Array[int] = usable_hollow if not usable_hollow.is_empty() else eligible_hollow_idxs
-		var pick_hi: int = pick_pool[rng.randi_range(0, pick_pool.size() - 1)]
-		var hh: Dictionary = combat["heroes"][pick_hi]
-		hh["hp"] = maxi(1, int(hh["hp"]) - 2)
-		hh["statuses"]["empower"] = int(hh["statuses"].get("empower", 0)) + 2
-		if str(hh["id"]) != "pale_inquisitor":
-			hh["statuses"]["hollowed"] = int(hh["statuses"].get("hollowed", 0)) + 1
-		_set_hero_expr(combat, hh, "aggression", "", "hollow overclock +2!", "hollowed")
-		_emit_ev(combat, str(hh["id"]), "discomfort", "", "", false, "hurt")
-		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": pick_hi, "style": "hollow", "dmg": 2})
-		_emit_fx(combat, {"type": "buff", "side": "hero", "idx": pick_hi, "style": "empower", "val": 2})
-		_emit_fx(combat, {"type": "callout", "text": "hollow overclock: +2 power / -2 hp!", "color": "crimson"})
+			if bool(ch["alive"]) and not bool(ch["used"]):
+				unused_hollow.append(hi)
+				if str(ch.get("rolled_face", {}).get("kind", "blank")) != "blank":
+					usable_hollow.append(hi)
+		var pick_pool: Array[int] = usable_hollow if not usable_hollow.is_empty() else unused_hollow
+		if not pick_pool.is_empty():
+			var pick_hi: int = pick_pool[rng.randi_range(0, pick_pool.size() - 1)]
+			var hh: Dictionary = combat["heroes"][pick_hi]
+			hh["hp"] = maxi(1, int(hh["hp"]) - 2)
+			hh["statuses"]["empower"] = int(hh["statuses"].get("empower", 0)) + 2
+			if str(hh["id"]) != "pale_inquisitor":
+				hh["statuses"]["hollowed"] = int(hh["statuses"].get("hollowed", 0)) + 1
+			_set_hero_expr(combat, hh, "aggression", "", "hollow overclock +2!", "hollowed")
+			_emit_ev(combat, str(hh["id"]), "discomfort", "", "", false, "hurt")
+			_emit_fx(combat, {"type": "hit", "side": "hero", "idx": pick_hi, "style": "hollow", "dmg": 2})
+			_emit_fx(combat, {"type": "buff", "side": "hero", "idx": pick_hi, "style": "empower", "val": 2})
+			_emit_fx(combat, {"type": "callout", "text": "hollow overclock: +2 power / -2 hp!", "color": "crimson"})
 
 	# Duo: Twin Blades (first reroll/turn deals 2 dmg to random enemy)
 	if _has_duo(combat, "duo_twin_blades") and int(combat["counters"]["rerolls_turn"]) == 1:
@@ -760,7 +809,7 @@ static func undo_last_action(combat: Dictionary) -> Dictionary:
 	return {"ok": true, "combat": combat}
 
 
-static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String, target_idx: int) -> Dictionary:
+static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String, target_idx: int, is_player_action: bool = true) -> Dictionary:
 	if str(combat.get("status", "")) != "active":
 		return {"ok": false, "error": "Combat is over"}
 	var heroes: Array = combat["heroes"]
@@ -792,9 +841,10 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			if tkind == "blank" or tkind == "copy_die":
 				return {"ok": false, "error": "Ally has no copyable die face"}
 
-	_push_undo(combat)
-	combat["events"] = []
-	combat["fx_events"] = []
+	if is_player_action:
+		_push_undo(combat)
+		combat["events"] = []
+		combat["fx_events"] = []
 	var val: int = _effective_face_value(combat, h, rf)
 	var kw: String = str(rf.get("keyword", ""))
 	_emit_fx(combat, {"type": "lunge", "side": "hero", "idx": hero_idx})
@@ -803,15 +853,18 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	if kind != "copy_die" and kind != "reroll":
 		combat["counters"]["next_die_bonus"] = 0
 		h["statuses"]["empower"] = 0
-	combat["counters"]["casts_turn"] = int(combat["counters"]["casts_turn"]) + 1
+		h["empower_carry"] = false
+	if kind != "copy_die":
+		combat["counters"]["casts_turn"] = int(combat["counters"]["casts_turn"]) + 1
 	h["used"] = true
 	h["locked"] = false
 
 	# Duo: Shattered Spire (+1 Empower to next die after Arcanist cast)
-	if _has_duo(combat, "duo_shattered_spire") and str(h.get("role", "")) == "arcanist":
+	if kind != "copy_die" and _has_duo(combat, "duo_shattered_spire") and str(h.get("role", "")) == "arcanist":
 		combat["counters"]["next_die_bonus"] = int(combat["counters"]["next_die_bonus"]) + 1
 
 	# Execute ability
+	var baski_first: bool = (str(h["id"]) == "baski" and not bool(combat["counters"].get("baski_attack_used_turn", false)))
 	if kind == "strike":
 		var en: Dictionary = enemies[target_idx]
 		var dmg: int = val
@@ -819,8 +872,10 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		combat["counters"]["strikes_turn"] = int(combat["counters"]["strikes_turn"]) + 1
 		if _has_relic(combat, "relic_iron_dagger") and int(combat["counters"]["strikes_combat"]) == 1:
 			dmg += 3
-		if str(h["id"]) == "baski" and int(combat["counters"]["strikes_turn"]) == 1 and int(en["shield"]) > 0:
-			dmg += 2
+		if baski_first:
+			combat["counters"]["baski_attack_used_turn"] = true
+			if int(en["shield"]) > 0:
+				dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
 			dmg += 2
 		if _has_duo(combat, "duo_sanctum_guard") and kw == "ranged" and not bool(combat["counters"].get("night_watch_used", false)):
@@ -837,6 +892,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			_emit_fx(combat, {"type": "buff", "side": "hero", "idx": hero_idx, "style": "heal", "val": vheal})
 			if _has_duo(combat, "duo_two_empresses"):
 				h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
+				if bool(h.get("used", false)):
+					h["empower_carry"] = true
 				_emit_fx(combat, {"type": "callout", "text": "two empresses: +1 power!", "color": "gold"})
 		if kw == "pain":
 			h["hp"] = maxi(1, int(h["hp"]) - 2)
@@ -851,6 +908,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		_shift_eclipse(combat, -1)
 
 	elif kind == "cleave":
+		if baski_first:
+			combat["counters"]["baski_attack_used_turn"] = true
 		var any_kill := false
 		var nw_bonus: int = 0
 		if _has_duo(combat, "duo_sanctum_guard") and not bool(combat["counters"].get("night_watch_used", false)):
@@ -861,7 +920,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		for ei in range(enemies.size()):
 			var en: Dictionary = enemies[ei]
 			if bool(en["alive"]):
-				var dmg: int = val + nw_bonus + (2 if (_has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0) else 0)
+				var dmg: int = val + nw_bonus + (2 if (_has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0) else 0) + (2 if (baski_first and int(en["shield"]) > 0) else 0)
 				_emit_fx(combat, {"type": "hit", "side": "enemy", "idx": ei, "style": "cleave", "dmg": dmg})
 				_damage_enemy(combat, en, dmg, false, hero_idx)
 				if not bool(en["alive"]):
@@ -871,12 +930,15 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 
 	elif kind == "execute":
 		var en: Dictionary = enemies[target_idx]
+		if baski_first:
+			combat["counters"]["baski_attack_used_turn"] = true
 		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
-		var dmg: int = val * 2 if (float(en["hp"]) <= float(en["hp_max"]) * thresh) else val
-		var pierce: bool = (kw == "ranged" or str(h["id"]) == "sova")
+		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0) + (2 if (baski_first and int(en["shield"]) > 0) else 0)
+		var dmg: int = exec_val * 2 if (float(en["hp"]) <= float(en["hp_max"]) * thresh) else maxi(1, int(round(float(exec_val) * 0.75)))
+		var pierce: bool = (kw == "ranged")
 		_emit_ev(combat, str(h["id"]), "aggression", "", "execute", false)
 		_emit_fx(combat, {"type": "hit", "side": "enemy", "idx": target_idx, "style": "execute", "dmg": dmg})
-		_damage_enemy(combat, en, dmg, pierce, hero_idx)
+		_damage_enemy(combat, en, dmg, pierce, hero_idx, true)
 		_set_hero_expr(combat, h, "laughter" if not bool(en["alive"]) else "aggression", "crit", "", "")
 		_shift_eclipse(combat, -1)
 
@@ -938,18 +1000,18 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			var en: Dictionary = enemies[ei]
 			if bool(en["alive"]):
 				_emit_fx(combat, {"type": "hit", "side": "enemy", "idx": ei, "style": "poison", "dmg": val})
-				if _apply_enemy_debuff(combat, en, "poison", val):
+				if _apply_enemy_debuff(combat, en, "poison", val, true):
 					landed = true
 					en["expression"] = "disgust"
-					if str(h["id"]) == "emerald_sorceress":
-						_damage_enemy(combat, en, 1, true, hero_idx)
 		if landed and _has_duo(combat, "duo_under_root"):
 			var low_a: Dictionary = _lowest_hp_hero(combat)
 			if not low_a.is_empty():
 				_heal_hero(combat, low_a, 2, h)
 				_emit_fx(combat, {"type": "callout", "text": "under-root: +2 heal!", "color": "emerald"})
-		if _has_duo(combat, "duo_two_empresses"):
+		if landed and _has_duo(combat, "duo_two_empresses"):
 			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
+			if bool(h.get("used", false)):
+				h["empower_carry"] = true
 			_emit_fx(combat, {"type": "callout", "text": "two empresses: +1 power!", "color": "gold"})
 		_set_hero_expr(combat, h, "smile", "attack", "", "")
 		_shift_eclipse(combat, -1)
@@ -962,6 +1024,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		else:
 			target_idxs.append(target_idx)
 		var landed := false
+		var any_kill := false
 		_emit_ev(combat, str(h["id"]), "aggression", "", "shock", false)
 		for ei in target_idxs:
 			var en: Dictionary = enemies[ei]
@@ -972,7 +1035,9 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 					if _apply_enemy_debuff(combat, en, "shock", 1):
 						landed = true
 						en["expression"] = "discomfort"
-		if _has_duo(combat, "duo_heresy_scalpel"):
+				else:
+					any_kill = true
+		if (landed or any_kill) and _has_duo(combat, "duo_heresy_scalpel"):
 			h["shield"] = int(h["shield"]) + 2
 			_emit_fx(combat, {"type": "buff", "side": "hero", "idx": hero_idx, "style": "shield", "val": 2})
 			_emit_fx(combat, {"type": "callout", "text": "heresy & scalpel: +2 shield!", "color": "cyan"})
@@ -986,6 +1051,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	elif kind == "empower":
 		var ally: Dictionary = heroes[target_idx]
 		ally["statuses"]["empower"] = int(ally["statuses"].get("empower", 0)) + val
+		if bool(ally.get("used", false)):
+			ally["empower_carry"] = true
 		ally["expression"] = "smile"
 		_emit_fx(combat, {"type": "buff", "side": "hero", "idx": target_idx, "style": "empower", "val": val})
 		_trigger_vorgath_eleven_eyes(combat)
@@ -999,9 +1066,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		ally["statuses"]["hollowed"] = 0
 		ally["statuses"]["cursed"] = 0
 		ally["statuses"]["ember_ward"] = int(ally["statuses"].get("ember_ward", 0)) + 1
-		if str(h["id"]) == "eclipse_light":
-			ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
-		var c_heal: int = maxi(1, val - 1) + (3 if _has_relic(combat, "relic_blessed_bell") else 0)
+		var c_heal: int = val + (3 if _has_relic(combat, "relic_blessed_bell") else 0)
 		_heal_hero(combat, ally, c_heal, h)
 		_emit_fx(combat, {"type": "buff", "side": "hero", "idx": target_idx, "style": "cleanse", "val": c_heal})
 		if _has_duo(combat, "duo_pauldron_bell"):
@@ -1041,7 +1106,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		var en: Dictionary = enemies[target_idx]
 		var stolen: int = mini(int(en["shield"]), val)
 		if stolen > 0:
-			var gained: int = stolen * 2
+			var gained: int = stolen
 			en["shield"] = int(en["shield"]) - stolen
 			h["shield"] = int(h["shield"]) + gained
 			_emit_ev(combat, str(h["id"]), "laughter", "", "steal_shield", false)
@@ -1063,7 +1128,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		_damage_enemy(combat, en, val, false, hero_idx)
 		if bool(en["alive"]):
 			_apply_enemy_debuff(combat, en, "shock", 1)
-			if not (en["intent"] as Dictionary).is_empty() and str(en["intent"].get("kind", "")) in ["attack", "attack_all", "hollow", "shock", "shield", "heal_self", "poison", "poison_all"]:
+			if not (en["intent"] as Dictionary).is_empty() and str(en["intent"].get("kind", "")) in ["attack", "attack_all"]:
 				en["intent"]["value"] = maxi(0, int(en["intent"]["value"]) - 2)
 			if str(h["id"]) == "rouge":
 				_apply_enemy_debuff(combat, en, "poison", 2)
@@ -1083,7 +1148,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	return {"ok": true, "combat": combat}
 
 
-static func _apply_enemy_debuff(combat: Dictionary, en: Dictionary, status_key: String, amount: int) -> bool:
+static func _apply_enemy_debuff(combat: Dictionary, en: Dictionary, status_key: String, amount: int, from_poison_face: bool = false) -> bool:
 	if not bool(en["alive"]) or amount <= 0:
 		return false
 	if int(en["statuses"].get("ember_ward", 0)) > 0:
@@ -1092,6 +1157,11 @@ static func _apply_enemy_debuff(combat: Dictionary, en: Dictionary, status_key: 
 		_emit_ev(combat, str(en.get("portrait_id", "")), "calm", "warded!", "ward_block", false)
 		return false
 	en["statuses"][status_key] = int(en["statuses"].get(status_key, 0)) + amount
+	if status_key == "poison":
+		if not from_poison_face and _has_relic(combat, "relic_emerald_shard"):
+			en["statuses"]["poison"] = int(en["statuses"]["poison"]) + 1
+		if _has_hero(combat, "emerald_sorceress"):
+			_damage_enemy(combat, en, 1, true)
 	return true
 
 
@@ -1116,13 +1186,13 @@ static func _highest_hp_living_hero_idx(combat: Dictionary) -> int:
 	return best_idx
 
 
-static func _damage_enemy(combat: Dictionary, en: Dictionary, raw_dmg: int, pierce: bool, attacker_hero_idx: int = -1) -> int:
+static func _damage_enemy(combat: Dictionary, en: Dictionary, raw_dmg: int, pierce: bool, attacker_hero_idx: int = -1, skip_alch: bool = false) -> int:
 	if not bool(en["alive"]) or raw_dmg <= 0:
 		return 0
 	var had_shield: bool = int(en["shield"]) > 0
 	var dmg: int = raw_dmg
 	var blocked: int = 0
-	if int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
+	if not skip_alch and int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
 		dmg += 1
 	if not pierce and had_shield:
 		blocked = mini(int(en["shield"]), dmg)
@@ -1157,6 +1227,8 @@ static func _damage_enemy(combat: Dictionary, en: Dictionary, raw_dmg: int, pier
 				if bool(hh["alive"]):
 					hh["shield"] = int(hh["shield"]) + 2
 					hh["statuses"]["empower"] = int(hh["statuses"].get("empower", 0)) + 1
+					if bool(hh.get("used", false)):
+						hh["empower_carry"] = true
 			_emit_fx(combat, {"type": "callout", "text": "house on the bend: +2 sh & +1 pwr!", "color": "gold"})
 	elif dmg > 0:
 		_emit_ev(combat, e_pid, "discomfort", "", "", false, "hurt")
@@ -1210,6 +1282,9 @@ static func _trigger_boss_phase2(combat: Dictionary, en: Dictionary) -> void:
 		if ei >= 0:
 			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "shield", "val": 10})
 		en["phase2_dmg_bonus"] = 3
+		var cur_it: Dictionary = en.get("intent", {})
+		if not cur_it.is_empty() and str(cur_it.get("kind", "")) in ["attack", "attack_all", "shock", "hollow", "heal_self"]:
+			cur_it["value"] = int(cur_it.get("value", 0)) + 3
 
 
 static func _heal_hero(combat: Dictionary, ally: Dictionary, amount: int, caster: Dictionary = {}) -> void:
@@ -1222,13 +1297,22 @@ static func _heal_hero(combat: Dictionary, ally: Dictionary, amount: int, caster
 	if over > 0 and _has_hero(combat, "lumi"):
 		ally["shield"] = int(ally["shield"]) + over
 	if _has_duo(combat, "duo_clockwork_grace"):
-		ally["statuses"]["poison"] = 0
-		ally["statuses"]["shock"] = 0
-		ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
+		var ast: Dictionary = ally["statuses"]
+		if int(ast.get("poison", 0)) > 0:
+			ast["poison"] = int(ast["poison"]) - 1
+		elif int(ast.get("shock", 0)) > 0:
+			ast["shock"] = int(ast["shock"]) - 1
+		elif int(ast.get("hollowed", 0)) > 0:
+			ast["hollowed"] = int(ast["hollowed"]) - 1
+		ast["blessed"] = int(ast.get("blessed", 0)) + 1
+		if bool(ally.get("used", false)):
+			ally["blessed_carry"] = true
 	if _has_duo(combat, "duo_vanguard_coven"):
 		ally["shield"] = int(ally["shield"]) + 2
 	if not caster.is_empty() and str(caster.get("id", "")) == "eclipse_light":
 		ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
+		if bool(ally.get("used", false)):
+			ally["blessed_carry"] = true
 
 
 static func _trigger_alley_brawlers(combat: Dictionary) -> void:
@@ -1278,9 +1362,17 @@ static func _check_victory(combat: Dictionary) -> void:
 
 static func compute_incoming_preview(combat: Dictionary) -> Array:
 	var out: Array = []
+	var sim_ward: Array[int] = []
+	var sim_hp: Array[int] = []
+	var sim_sh: Array[int] = []
+	var sim_alive: Array[bool] = []
 	for i in range((combat["heroes"] as Array).size()):
 		var h: Dictionary = combat["heroes"][i]
 		out.append({"damage": 0, "after_shield": 0, "lethal": false, "poison_tick": int(h["statuses"].get("poison", 0))})
+		sim_ward.append(int(h["statuses"].get("ember_ward", 0)))
+		sim_hp.append(int(h.get("hp", 0)))
+		sim_sh.append(int(h.get("shield", 0)))
+		sim_alive.append(bool(h.get("alive", false)))
 	for en in combat["enemies"]:
 		if not bool(en["alive"]):
 			continue
@@ -1293,18 +1385,51 @@ static func compute_incoming_preview(combat: Dictionary) -> Array:
 			continue
 		if kind in ["attack", "shock", "hollow"]:
 			var ti: int = int(it.get("target_hero_idx", 0))
-			if ti < 0 or ti >= out.size() or not bool(combat["heroes"][ti]["alive"]):
+			if ti < 0 or ti >= out.size() or not sim_alive[ti]:
 				ti = -1
 				for fi in range(out.size()):
-					if bool(combat["heroes"][fi]["alive"]):
+					if sim_alive[fi]:
 						ti = fi
 						break
 			if ti >= 0:
 				out[ti]["damage"] = int(out[ti]["damage"]) + val
+				var blk: int = mini(sim_sh[ti], val)
+				sim_sh[ti] -= blk
+				sim_hp[ti] = maxi(0, sim_hp[ti] - (val - blk))
+				if sim_hp[ti] <= 0:
+					sim_alive[ti] = false
 		elif kind == "attack_all":
 			for i in range(out.size()):
-				if bool(combat["heroes"][i]["alive"]):
+				if sim_alive[i]:
 					out[i]["damage"] = int(out[i]["damage"]) + val
+					var blk: int = mini(sim_sh[i], val)
+					sim_sh[i] -= blk
+					sim_hp[i] = maxi(0, sim_hp[i] - (val - blk))
+					if sim_hp[i] <= 0:
+						sim_alive[i] = false
+		elif kind == "poison":
+			var ti: int = int(it.get("target_hero_idx", 0))
+			if ti < 0 or ti >= out.size() or not sim_alive[ti]:
+				ti = -1
+				for fi in range(out.size()):
+					if sim_alive[fi]:
+						ti = fi
+						break
+			if ti >= 0:
+				var th: Dictionary = combat["heroes"][ti]
+				if str(th["id"]) != "pale_inquisitor":
+					if sim_ward[ti] > 0:
+						sim_ward[ti] -= 1
+					else:
+						out[ti]["poison_tick"] = int(out[ti]["poison_tick"]) + val
+		elif kind == "poison_all":
+			for i in range(out.size()):
+				var th: Dictionary = combat["heroes"][i]
+				if sim_alive[i] and str(th["id"]) != "pale_inquisitor":
+					if sim_ward[i] > 0:
+						sim_ward[i] -= 1
+					else:
+						out[i]["poison_tick"] = int(out[i]["poison_tick"]) + val
 	for i in range(out.size()):
 		var h: Dictionary = combat["heroes"][i]
 		if not bool(h["alive"]):
@@ -1322,10 +1447,20 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	combat["events"] = []
 	combat["fx_events"] = []
 	combat["undo_stack"] = []
+	combat["counters"]["undo_blocked_tincture"] = false
 	rng.state = int(combat.get("rng_state", rng.state))
 	var asc: int = int(combat.get("ascension", 0))
 	var ecl: int = int(combat.get("eclipse", 0))
 	var rad_bonus: int = 2 if ecl == 2 else 0
+
+	# Expire prior-turn hero shock & unused empower before enemies act so newly applied enemy-turn statuses/empower last into the upcoming player turn
+	for h in combat["heroes"]:
+		if bool(h["alive"]):
+			h["statuses"]["shock"] = maxi(0, int(h["statuses"].get("shock", 0)) - 1)
+			if bool(h.get("empower_carry", false)):
+				h["empower_carry"] = false
+			else:
+				h["statuses"]["empower"] = 0
 
 	# 1. Poison ticks on enemies
 	for en in combat["enemies"]:
@@ -1351,7 +1486,8 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 		var en: Dictionary = combat["enemies"][ei]
 		if not bool(en["alive"]):
 			continue
-		en["shield"] = rad_bonus # Total Radiance grants enemies +2 fortification if player turtles!
+		var it_kind_e: String = str((en.get("intent", {}) as Dictionary).get("kind", ""))
+		en["shield"] = 0 if it_kind_e == "shield" else rad_bonus # Total Radiance grants +2 fortification (shield intents already get +2 in effective_enemy_intent_value)
 		if str(en.get("id", "")) == "boss_camille" and ecl > 0:
 			en["shield"] = int(en["shield"]) + 4
 		_execute_enemy_intent(combat, ei, asc)
@@ -1418,6 +1554,7 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	combat["counters"]["night_watch_used"] = false
 	combat["counters"]["brawlers_used"] = false
 	combat["counters"]["black_cat_used_turn"] = false
+	combat["counters"]["baski_attack_used_turn"] = false
 	combat["rerolls_left"] = int(combat["rerolls_max"])
 
 	var keep_half_shield: bool = _has_duo(combat, "duo_iron_wall")
@@ -1428,8 +1565,10 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 		h["locked"] = false
 		h["used"] = false
 		h["bark"] = ""
-		h["statuses"]["shock"] = maxi(0, int(h["statuses"].get("shock", 0)) - 1)
-		h["statuses"]["blessed"] = 0
+		if bool(h.get("blessed_carry", false)):
+			h["blessed_carry"] = false
+		else:
+			h["statuses"]["blessed"] = 0
 		if _has_relic(combat, "relic_clock_pendulum") and int(combat["turn"]) >= 3:
 			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 
@@ -1440,10 +1579,10 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	return {"ok": true, "combat": combat}
 
 
-static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: String) -> void:
+static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: String, debuff_stacks: int = 1) -> int:
 	var heroes: Array = combat["heroes"]
 	if hero_idx < 0 or hero_idx >= heroes.size():
-		return
+		return 0
 	var h: Dictionary = heroes[hero_idx]
 	if not bool(h["alive"]):
 		# Retarget first living hero so intents don't whiff into corpses
@@ -1452,7 +1591,7 @@ static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: S
 				h = alt
 				break
 	if not bool(h["alive"]):
-		return
+		return 0
 	var dmg: int = raw_dmg
 	var blocked: int = 0
 	if int(h["shield"]) > 0:
@@ -1475,7 +1614,8 @@ static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: S
 				if str(ally["id"]) == "feathered_armor" and bool(ally["alive"]):
 					ally["shield"] = int(ally["shield"]) + 1
 	if not debuff.is_empty() and bool(h["alive"]):
-		_apply_hero_debuff(combat, heroes.find(h), debuff, 1)
+		_apply_hero_debuff(combat, heroes.find(h), debuff, debuff_stacks)
+	return dmg
 
 
 static func _apply_hero_debuff(combat: Dictionary, hero_idx: int, status_key: String, amount: int) -> void:
@@ -1523,7 +1663,7 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		return
 	var kind: String = str(it.get("kind", ""))
 	var val: int = effective_enemy_intent_value(combat, en)
-	en["statuses"]["shock"] = 0
+	en["statuses"]["shock"] = maxi(0, int(en["statuses"].get("shock", 0)) - 1)
 	var e_pid: String = str(en.get("portrait_id", ""))
 	if val <= 0:
 		_emit_ev(combat, e_pid, "awkwardness", "disrupted!", "blank", false)
@@ -1542,28 +1682,29 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		var ti: int = int(it.get("target_hero_idx", 0))
 		_emit_ev(combat, e_pid, "aggression", "", "strike_heavy" if val >= 9 else "strike", false)
 		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "slash", "dmg": val})
-		_hit_hero(combat, ti, val, "")
+		var dealt: int = _hit_hero(combat, ti, val, "")
 		if asc >= 11:
 			en["shield"] = int(en["shield"]) + 1
-		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2:
+		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2 and dealt > 0:
 			en["hp"] = mini(int(en["hp_max"]), int(en["hp"]) + 4)
 			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": 4})
 	elif kind == "attack_all":
 		_emit_ev(combat, e_pid, "aggression", "", "cleave", false)
+		var total_dealt: int = 0
 		for hi in range((combat["heroes"] as Array).size()):
 			if bool(combat["heroes"][hi]["alive"]):
 				_emit_fx(combat, {"type": "hit", "side": "hero", "idx": hi, "style": "cleave", "dmg": val})
-			_hit_hero(combat, hi, val, "")
+				total_dealt += _hit_hero(combat, hi, val, "")
 		if asc >= 11:
 			en["shield"] = int(en["shield"]) + 1
-		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2:
+		if str(en.get("id", "")) == "boss_jinn" and int(en.get("phase", 1)) == 2 and total_dealt > 0:
 			en["hp"] = mini(int(en["hp_max"]), int(en["hp"]) + 4)
 			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": 4})
 	elif kind == "shock":
 		var ti: int = int(it.get("target_hero_idx", 0))
 		_emit_ev(combat, e_pid, "aggression", "", "shock", false)
 		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "shock", "dmg": val})
-		_hit_hero(combat, ti, val, "shock")
+		_hit_hero(combat, ti, val, "shock", 2 if asc >= 17 else 1)
 	elif kind == "hollow":
 		var ti: int = int(it.get("target_hero_idx", 0))
 		_emit_ev(combat, e_pid, "aggression", "", "hollowed", false)
@@ -1571,9 +1712,17 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		_hit_hero(combat, ti, val, "hollowed")
 	elif kind == "poison":
 		var ti: int = int(it.get("target_hero_idx", 0))
-		_emit_ev(combat, e_pid, "smile", "", "poison", false)
-		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "poison", "dmg": val})
-		_apply_hero_debuff(combat, ti, "poison", val)
+		var h_arr: Array = combat["heroes"]
+		if ti < 0 or ti >= h_arr.size() or not bool(h_arr[ti]["alive"]):
+			ti = -1
+			for fi in range(h_arr.size()):
+				if bool(h_arr[fi]["alive"]):
+					ti = fi
+					break
+		if ti >= 0:
+			_emit_ev(combat, e_pid, "smile", "", "poison", false)
+			_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "poison", "dmg": val})
+			_apply_hero_debuff(combat, ti, "poison", val)
 	elif kind == "poison_all":
 		_emit_ev(combat, e_pid, "smile", "", "poison", false)
 		for hi in range((combat["heroes"] as Array).size()):
@@ -1592,6 +1741,8 @@ static func use_tincture(combat: Dictionary, tinctures: Array, slot_idx: int) ->
 	var tid: String = str(tinc.get("id", ""))
 	combat["events"] = []
 	combat["fx_events"] = []
+	combat["undo_stack"] = []
+	combat["counters"]["undo_blocked_tincture"] = true
 
 	var heroes: Array = combat["heroes"]
 	var enemies: Array = combat["enemies"]

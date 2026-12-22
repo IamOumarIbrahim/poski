@@ -152,33 +152,9 @@ func _build_ui() -> void:
 
 	_relic_row = HBoxContainer.new()
 	_relic_row.position = Vector2(20, 16)
-	_relic_row.size = Vector2(1060, 52)
+	_relic_row.size = Vector2(1768, 52)
 	_relic_row.add_theme_constant_override("separation", 10)
 	bot.add_child(_relic_row)
-
-	# Compact Icon Legend (Right side of Bottom Strip)
-	var leg := HBoxContainer.new()
-	leg.position = Vector2(1110, 18)
-	leg.size = Vector2(680, 48)
-	leg.alignment = BoxContainer.ALIGNMENT_END
-	leg.add_theme_constant_override("separation", 16)
-	bot.add_child(leg)
-	for item in [
-		["skirmish", _pin_tex("skirmish")],
-		["elite",    _pin_tex("elite")],
-		["forge",    _pin_tex("forge")],
-		["vault",    _pin_tex("vault")],
-		["tavern",   _pin_tex("tavern")],
-		["curio",    _pin_tex("curio")],
-		["boss",     _pin_tex("boss")],
-	]:
-		var ic := TextureRect.new()
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = item[1]
-		ic.custom_minimum_size = Vector2(36, 36)
-		ic.tooltip_text = str(item[0])
-		leg.add_child(ic)
 
 
 func refresh(run_state: Dictionary) -> void:

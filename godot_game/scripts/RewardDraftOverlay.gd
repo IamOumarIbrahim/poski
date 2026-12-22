@@ -319,11 +319,9 @@ func _build_vault() -> void:
 	var pm: Dictionary = _run_state.get("pending_modal", {})
 	var offers: Array = pm.get("offers", [])
 	var gold: int = int(_run_state.get("gold", 0))
-	var reroll_cost: int = int(pm.get("reroll_cost", 15))
-	var can_reroll: bool = (gold >= reroll_cost)
-	_title_lbl.text = "relic merchant"
+	_title_lbl.text = "relic merchant (pick one)"
 	var row := HBoxContainer.new()
-	row.position = Vector2(0, 72)
+	row.position = Vector2(0, 110)
 	row.size = Vector2(1488, 396)
 	row.add_theme_constant_override("separation", 24)
 	_content.add_child(row)
@@ -369,51 +367,12 @@ func _build_vault() -> void:
 		)
 		row.add_child(card)
 
-	var tinc_offers: Array = pm.get("tincture_offers", [])
-	if not tinc_offers.is_empty():
-		var belt_full: bool = ((_run_state.get("tinctures", []) as Array).size() >= 3)
-		var trow := HBoxContainer.new()
-		trow.position = Vector2(0, 504)
-		trow.size = Vector2(1488, 66)
-		trow.alignment = BoxContainer.ALIGNMENT_CENTER
-		trow.add_theme_constant_override("separation", 24)
-		_content.add_child(trow)
-		for t_raw in tinc_offers:
-			var t: Dictionary = t_raw
-			var tid: String = str(t.get("id", ""))
-			var tprice: int = int(t.get("price", 25))
-			var tbought: bool = bool(t.get("bought", false))
-			var t_can: bool = (not tbought) and (gold >= tprice) and (not belt_full)
-			var t_lbl: String = "sold" if tbought else ("%s (%dg)" % [str(t.get("name", tid)).to_lower(), tprice])
-			var t_tip: String = str(t.get("desc", "")).to_lower()
-			if not tbought and belt_full:
-				t_tip += "\n(tincture belt full — max 3)"
-			var tb := _make_pill(t_lbl, _tex(RogueliteCatalog.icon_res(str(t.get("icon", "ui/roguelite/tinc_hearth_elixir.png")))), Vector2(420, 62), t_tip)
-			tb.disabled = not t_can
-			tb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if t_can else Control.CURSOR_ARROW
-			tb.modulate = Color.WHITE if t_can else Color(0.55, 0.55, 0.60, 0.65)
-			tb.pressed.connect(func() -> void:
-				AudioManager.play_sfx("relic_pickup", 0.05)
-				tincture_selected.emit(tid)
-			)
-			trow.add_child(tb)
-
 	var brow := HBoxContainer.new()
-	brow.position = Vector2(344, 608)
+	brow.position = Vector2(344, 560)
 	brow.size = Vector2(800, 80)
 	brow.alignment = BoxContainer.ALIGNMENT_CENTER
 	brow.add_theme_constant_override("separation", 24)
 	_content.add_child(brow)
-
-	var b_restock := _make_pill("restock (%dg)" % reroll_cost, null, Vector2(340, 74), "restock merchant offers")
-	b_restock.disabled = not can_reroll
-	b_restock.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_reroll else Control.CURSOR_ARROW
-	b_restock.modulate = Color.WHITE if can_reroll else Color(0.55, 0.55, 0.60, 0.65)
-	b_restock.pressed.connect(func() -> void:
-		AudioManager.play_sfx("dice", 0.05)
-		reroll_offers_requested.emit()
-	)
-	brow.add_child(b_restock)
 
 	var sb := _make_pill("leave merchant", _tex(RogueliteCatalog.ui_icon_res("icon_next_arrow", "ui/controls/icons/btn_next_normal.png")), Vector2(340, 74), "leave merchant")
 	sb.pressed.connect(func() -> void:
@@ -475,9 +434,14 @@ func _build_tavern() -> void:
 
 	# Mid: Mutually exclusive Heal 45% OR Promote Selected Hero + Continue — exact 3x482 + 2x21 = 1488px flush grid!
 	var heal_cost: int = int(pm.get("heal_cost", 20))
-	var prom_cost: int = int(pm.get("promote_cost", 40))
+	var prom_cost: int = int(pm.get("promote_cost", 55))
 	var hearth_done: bool = bool(pm.get("used_heal", false)) or bool(pm.get("used_promote", false))
-	var can_heal: bool = (not hearth_done and gold >= heal_cost)
+	var any_below_45 := false
+	for sh in squad:
+		if int(sh.get("hp", 0)) < maxi(1, int(roundf(float(sh.get("hp_max", 1)) * 0.45))):
+			any_below_45 = true
+			break
+	var can_heal: bool = (not hearth_done and gold >= heal_cost and any_below_45)
 	var max_tier: int = RogueliteEngine.max_hero_tier_for_act(int(_run_state.get("act", 1)))
 	var can_prom: bool = (not hearth_done and _tavern_slot_idx >= 0 and _tavern_slot_idx < squad.size() and gold >= prom_cost and int(squad[_tavern_slot_idx].get("tier", 1)) < max_tier)
 
@@ -487,7 +451,7 @@ func _build_tavern() -> void:
 	mid_row.add_theme_constant_override("separation", 21)
 	_content.add_child(mid_row)
 
-	var b_heal := _make_pill("rest: heal all +45%% (%dg)" % heal_cost, _tex(RogueliteCatalog.ui_icon_res("icon_heal_camp", "ui/rpg_systems/inventory_items/item_health_vial.png")), Vector2(482, 82), "heal all 3 heroes (choose rest OR promote)")
+	var b_heal := _make_pill("rest: heal up to 45%% (%dg)" % heal_cost, _tex(RogueliteCatalog.ui_icon_res("icon_heal_camp", "ui/rpg_systems/inventory_items/item_health_vial.png")), Vector2(482, 82), "heal heroes below 45% hp up to 45% (choose rest OR promote)" if any_below_45 else "all heroes are already at or above 45% hp")
 	b_heal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b_heal.disabled = not can_heal
 	b_heal.modulate = Color.WHITE if can_heal else Color(0.55, 0.55, 0.60, 0.65)
@@ -586,7 +550,6 @@ func _build_tavern() -> void:
 		card.pressed.connect(func() -> void:
 			if _tavern_slot_idx < 0:
 				return
-			AudioManager.play_sfx("recruit", 0.04)
 			AudioManager.play_hero_voice(str(rec["id"]), "select", true)
 			tavern_requested.emit("recruit", _tavern_slot_idx, cap_ri)
 		)
@@ -684,8 +647,6 @@ func _build_curio() -> void:
 			can_pick = false
 		var b := _make_curio_btn(str(ch["label"]), curio_ico, can_pick)
 		b.pressed.connect(func() -> void:
-			if not (cop in ["tarot_random", "blind_chest"]):
-				AudioManager.play_sfx("curio", 0.05)
 			curio_requested.emit(cid)
 		)
 		box.add_child(b)
@@ -795,7 +756,7 @@ func _build_act_victory() -> void:
 			)
 			row.add_child(card)
 	else:
-		var done_l := _make_lbl("boss relic claimed - party healed for next descent!", Vector2(0, 220), Vector2(1488, 48), 32, Color(0.58, 0.94, 0.64))
+		var done_l := _make_lbl("boss relic claimed - fallen & wounded recover to 50% hp!", Vector2(0, 220), Vector2(1488, 48), 32, Color(0.58, 0.94, 0.64))
 		done_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_content.add_child(done_l)
 

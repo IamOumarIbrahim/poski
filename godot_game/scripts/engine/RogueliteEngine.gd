@@ -154,17 +154,12 @@ func enter_node(run_id: String, node_id: String) -> Dictionary:
 		node["cleared"] = true
 		var bonus_g: int = 20 if (st["relics"] as Array).has("relic_skeleton_key") else 0
 		st["gold"] = int(st["gold"]) + bonus_g
-		var tinc_offers: Array = RunMapEngine.roll_tincture_offers(2, rng)
-		for to in tinc_offers:
-			to["bought"] = false
 		st["status"] = "vault"
 		st["pending_modal"] = {
 			"kind": "vault",
 			"bg": str(node["bg"]),
 			"offers": _build_vault_stock(st, rng),
-			"tincture_offers": tinc_offers,
 			"vault_key_gold": bonus_g,
-			"reroll_cost": 25,
 		}
 	elif ntype == "tavern":
 		node["cleared"] = true
@@ -219,6 +214,7 @@ func combat_reroll(run_id: String) -> Dictionary:
 	var res := CombatEngine.reroll_dice(st["combat"], rng)
 	if not bool(res["ok"]):
 		return res
+	st["rng_state"] = int(st["combat"].get("rng_state", rng.state))
 	_check_post_combat(st, rng)
 	store.save_run(st)
 	return {"ok": true, "state": st, "events": st["combat"].get("events", [])}
@@ -257,6 +253,7 @@ func combat_end_turn(run_id: String) -> Dictionary:
 	var res := CombatEngine.end_player_turn(st["combat"], rng)
 	if not bool(res["ok"]):
 		return res
+	st["rng_state"] = int(st["combat"].get("rng_state", rng.state))
 	_check_post_combat(st, rng)
 	store.save_run(st)
 	return {"ok": true, "state": st, "events": st["combat"].get("events", [])}
@@ -383,7 +380,7 @@ func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 				"endless_trophy": endless_trophy,
 			}
 	else:
-		st["score"] = _compute_score(st, false)
+		st["score"] = _compute_score(st, bool(st.get("act3_cleared", false)) or int(st.get("act", 1)) >= 4)
 		st["status"] = "reward"
 		var pm_reward := {
 			"kind": "reward",
@@ -494,6 +491,8 @@ func claim_relic(run_id: String, relic_id: String) -> Dictionary:
 				return {"ok": false, "error": "Relic not in catalog"}
 			_grant_relic(st, relic_id)
 		found_offer["bought"] = true
+		st["status"] = "map"
+		st["pending_modal"] = {}
 		st["rng_state"] = rng.state
 		store.save_run(st)
 		return {"ok": true, "state": st, "msg": "Purchased %s (-%dg)!" % [str(found_offer["name"]), price]}
@@ -523,10 +522,10 @@ func reroll_draft_offers(run_id: String) -> Dictionary:
 	if st.is_empty():
 		return {"ok": false, "error": "Run not found"}
 	var mode: String = str(st.get("status", ""))
-	if not (mode in ["reward", "forge", "vault"]):
+	if not (mode in ["reward", "forge"]):
 		return {"ok": false, "error": "Cannot reroll offers here"}
 	var pm: Dictionary = st.get("pending_modal", {})
-	var cost: int = int(pm.get("reroll_cost", 25 if mode == "vault" else 20))
+	var cost: int = int(pm.get("reroll_cost", 20))
 	if int(st["gold"]) < cost:
 		return {"ok": false, "error": "Need %dg to reroll" % cost}
 	st["gold"] = int(st["gold"]) - cost
@@ -535,14 +534,22 @@ func reroll_draft_offers(run_id: String) -> Dictionary:
 	rng.state = int(st.get("rng_state", rng.state))
 	if mode == "reward":
 		pm["forge_offers"] = RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng)
+		var old_relics: Array = pm.get("relic_offers", [])
+		if not old_relics.is_empty():
+			var old_ids: Array[String] = []
+			for r in old_relics:
+				old_ids.append(str(r.get("id", "")))
+			var new_relics: Array = RunMapEngine.roll_relic_offers(st["relics"], old_relics.size(), rng)
+			for _retry in range(5):
+				var new_ids: Array[String] = []
+				for r in new_relics:
+					new_ids.append(str(r.get("id", "")))
+				if new_ids != old_ids:
+					break
+				new_relics = RunMapEngine.roll_relic_offers(st["relics"], old_relics.size(), rng)
+			pm["relic_offers"] = new_relics
 	elif mode == "forge":
 		pm["offers"] = RunMapEngine.roll_forge_offers(int(st["act"]), 3, rng)
-	elif mode == "vault":
-		pm["offers"] = _build_vault_stock(st, rng)
-		var tinc_offers: Array = RunMapEngine.roll_tincture_offers(2, rng)
-		for to in tinc_offers:
-			to["bought"] = false
-		pm["tincture_offers"] = tinc_offers
 	st["rng_state"] = rng.state
 	store.save_run(st)
 	return {"ok": true, "state": st, "msg": "Offers rerolled (-%dg)!" % cost}
@@ -642,16 +649,24 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 	if action == "heal":
 		if bool(pm.get("used_heal", false)) or bool(pm.get("used_promote", false)):
 			return {"ok": false, "error": "Already used hearth action (rest or promote) here"}
+		var any_below_45 := false
+		for h in squad:
+			var cap_hp: int = maxi(1, int(roundf(float(h["hp_max"]) * 0.45)))
+			if int(h["hp"]) < cap_hp:
+				any_below_45 = true
+				break
+		if not any_below_45:
+			return {"ok": false, "error": "All heroes are already at or above 45% HP"}
 		var cost: int = int(pm.get("heal_cost", 20))
 		if int(st["gold"]) < cost:
 			return {"ok": false, "error": "Need %dg to rest" % cost}
 		st["gold"] = int(st["gold"]) - cost
 		for h in squad:
-			var add_hp: int = maxi(4, int(roundf(float(h["hp_max"]) * 0.45)))
-			h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + add_hp)
+			var cap_hp: int = maxi(1, int(roundf(float(h["hp_max"]) * 0.45)))
+			h["hp"] = maxi(int(h["hp"]), cap_hp)
 		pm["used_heal"] = true
 		store.save_run(st)
-		return {"ok": true, "state": st, "msg": "Squad healed +45% HP!"}
+		return {"ok": true, "state": st, "msg": "Squad healed up to 45% HP!"}
 
 	if action == "promote":
 		if bool(pm.get("used_heal", false)) or bool(pm.get("used_promote", false)):
@@ -668,7 +683,7 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 		st["gold"] = int(st["gold"]) - cost
 		h["tier"] = int(h["tier"]) + 1
 		h["hp_max"] = int(h["hp_max"]) + 4
-		h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + 6)
+		h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + 4)
 		pm["used_promote"] = true
 		store.save_run(st)
 		return {"ok": true, "state": st, "msg": "%s promoted to Tier %d (+1 to all dice)!" % [str(h["name"]), int(h["tier"])]}
@@ -741,24 +756,35 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 	var op: String = str(chosen["op"])
 	var msg: String = "Curio resolved."
 	var outcome_sfx: String = ""
+	var tone: String = "neutral"
 	var squad: Array = st["squad"]
 
 	if op == "hp_for_relic":
 		for h in squad:
 			h["hp"] = maxi(1, int(h["hp"]) - 5)
-		msg = "Claimed %s!" % _grant_relic_or_endless_fallback(st, rng)
+		msg = "crimson font: -5 hp each, claimed %s!" % _grant_relic_or_endless_fallback(st, rng)
+		outcome_sfx = "relic_pickup"
+		tone = "positive"
 	elif op == "gain_gold_55":
 		st["gold"] = int(st["gold"]) + 55
-		msg = "Gained +55 Gold!"
+		msg = "smashed the font: +55 gold!"
+		outcome_sfx = "coin_pickup"
+		tone = "positive"
 	elif op == "gain_gold_45":
 		st["gold"] = int(st["gold"]) + 45
-		msg = "Gained +45 Gold!"
+		msg = "salvaged brass: +45 gold!"
+		outcome_sfx = "coin_pickup"
+		tone = "positive"
 	elif op == "heal_all_4":
 		for h in squad:
 			h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + 4)
-		msg = "All heroes healed +4 HP."
+		msg = "all heroes healed +4 hp!"
+		outcome_sfx = "tavern_heal"
+		tone = "positive"
 	elif op == "leave_curio":
-		msg = "Left the curio untouched."
+		msg = "walked past untouched."
+		outcome_sfx = "page"
+		tone = "neutral"
 	elif op == "promote_lead":
 		var max_t: int = max_hero_tier_for_act(int(st["act"]))
 		if int(squad[0]["tier"]) >= max_t:
@@ -769,7 +795,9 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 		squad[0]["tier"] = int(squad[0]["tier"]) + 1
 		squad[0]["hp_max"] = int(squad[0]["hp_max"]) + 4
 		squad[0]["hp"] = mini(int(squad[0]["hp_max"]), int(squad[0]["hp"]) + 4)
-		msg = "%s tempered to Tier %d!" % [str(squad[0]["name"]), int(squad[0]["tier"])]
+		msg = "%s tempered to tier %d (-30 gold, +4 max hp)!" % [str(squad[0]["name"]), int(squad[0]["tier"])]
+		outcome_sfx = "nat20"
+		tone = "positive"
 	elif op == "open_forge":
 		st["status"] = "forge"
 		st["pending_modal"] = {
@@ -780,83 +808,104 @@ func resolve_curio(run_id: String, choice_id: String) -> Dictionary:
 		}
 		st["rng_state"] = rng.state
 		store.save_run(st)
-		return {"ok": true, "state": st, "msg": "Choose a die face to forge!"}
+		return {"ok": true, "state": st, "msg": "the anvil glows: forge a die face!", "sfx": "nat20", "tone": "positive"}
 	elif op == "buy_relic_45":
 		if int(st["gold"]) < 45:
 			return {"ok": false, "error": "Need 45g"}
 		st["gold"] = int(st["gold"]) - 45
-		msg = "Claimed %s!" % _grant_relic_or_endless_fallback(st, rng)
+		msg = "claimed %s (-45 gold)!" % _grant_relic_or_endless_fallback(st, rng)
+		outcome_sfx = "relic_pickup"
+		tone = "positive"
 	elif op == "heal_half":
 		for h in squad:
 			h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + int(roundf(float(h["hp_max"]) * 0.5)))
-		msg = "Party restored +50% HP!"
+		msg = "party restored +50% hp!"
+		outcome_sfx = "tavern_heal"
+		tone = "positive"
 	elif op == "gold_for_hp":
 		for h in squad:
 			h["hp"] = maxi(1, int(h["hp"]) - 4)
 		st["gold"] = int(st["gold"]) + 75
-		msg = "Gained +75 Gold!"
+		msg = "blood tithe: +75 gold, -4 hp each!"
+		outcome_sfx = "curse_flip"
+		tone = "negative"
 	elif op == "pry_chest":
 		squad[0]["hp"] = maxi(1, int(squad[0]["hp"]) - 3)
 		st["gold"] = int(st["gold"]) + 70
-		msg = "Pried open chest for +70 Gold!"
+		msg = "pried lock: +70 gold, lead -3 hp!"
+		outcome_sfx = "coin_pickup"
+		tone = "positive"
 	elif op == "free_relic":
-		msg = "Found %s!" % _grant_relic_or_endless_fallback(st, rng)
+		msg = "found %s!" % _grant_relic_or_endless_fallback(st, rng)
+		outcome_sfx = "relic_pickup"
+		tone = "positive"
 	elif op == "max_hp_3":
 		for h in squad:
 			h["hp_max"] = int(h["hp_max"]) + 3
 			h["hp"] = int(h["hp"]) + 3
-		msg = "All heroes gained +3 Max HP!"
+		msg = "all heroes gained +3 max hp!"
+		outcome_sfx = "nat20"
+		tone = "positive"
 	elif op == "tarot_random":
 		var roll_t: float = rng.randf()
 		if roll_t < 0.25:
 			msg = "Tarot revealed: %s!" % _grant_relic_or_endless_fallback(st, rng)
 			outcome_sfx = "nat20"
+			tone = "positive"
 		elif roll_t < 0.45:
 			st["gold"] = int(st["gold"]) + 60
 			msg = "Tarot of Coin: gained +60 Gold!"
 			outcome_sfx = "coin_pickup"
+			tone = "positive"
 		elif roll_t < 0.65:
 			for h in squad:
 				h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + int(roundf(float(h["hp_max"]) * 0.5)))
 			msg = "Tarot of Starlight: party healed +50% HP!"
 			outcome_sfx = "tavern_heal"
+			tone = "positive"
 		elif roll_t < 0.80:
 			for h in squad:
 				h["hp_max"] = int(h["hp_max"]) + 3
 				h["hp"] = int(h["hp"]) + 3
 			msg = "Tarot of Vitality: all heroes gained +3 Max HP!"
 			outcome_sfx = "nat20"
+			tone = "positive"
 		elif roll_t < 0.90:
 			for h in squad:
 				h["hp"] = maxi(1, int(h["hp"]) - 4)
 			st["gold"] = int(st["gold"]) + 85
 			msg = "Eclipsed Tarot: +85 Gold, -4 HP each!"
 			outcome_sfx = "curse_flip"
+			tone = "negative"
 		else:
 			squad[0]["hp"] = maxi(1, int(squad[0]["hp"]) - 5)
 			st["gold"] = int(st["gold"]) + 25
 			msg = "Hollow Tarot: trap! Lead -5 HP, +25 Gold."
 			outcome_sfx = "hollowed"
+			tone = "negative"
 	elif op == "blind_chest":
 		var roll_c: float = rng.randf()
 		if roll_c < 0.45:
 			msg = "Found %s!" % _grant_relic_or_endless_fallback(st, rng)
 			outcome_sfx = "relic_pickup"
+			tone = "positive"
 		elif roll_c < 0.75:
 			st["gold"] = int(st["gold"]) + 65
 			msg = "Found a hidden pouch (+65 Gold)!"
 			outcome_sfx = "coin_pickup"
+			tone = "positive"
 		else:
 			squad[0]["hp"] = maxi(1, int(squad[0]["hp"]) - 5)
 			st["gold"] = int(st["gold"]) + 20
 			msg = "Mimic needle trap! Lead -5 HP, +20 Gold."
 			outcome_sfx = "hollowed"
+			tone = "negative"
 
 	st["rng_state"] = rng.state
 	st["status"] = "map"
 	st["pending_modal"] = {}
 	store.save_run(st)
-	var out := {"ok": true, "state": st, "msg": msg}
+	var out := {"ok": true, "state": st, "msg": msg, "tone": tone}
 	if not outcome_sfx.is_empty():
 		out["sfx"] = outcome_sfx
 	return out
@@ -876,9 +925,10 @@ func advance_after_boss(run_id: String, continue_endless: bool = false) -> Dicti
 	# Advance to next Act (Act 2, Act 3, or Endless Act 4+)
 	var rng := _make_rng(int(st["seed"]))
 	rng.state = int(st.get("rng_state", rng.state))
-	var heal_pct: float = 0.50 if int(st["ascension"]) >= 5 else 0.65
+	var act_floor_pct: float = 0.40 if int(st.get("ascension", 0)) >= 5 else 0.50
 	for h in st["squad"]:
-		h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + int(roundf(float(h["hp_max"]) * heal_pct)))
+		var target_hp: int = maxi(1, int(roundf(float(h["hp_max"]) * act_floor_pct)))
+		h["hp"] = maxi(int(h["hp"]), target_hp)
 	st["act"] = cur_act + 1
 	st["current_col"] = -1
 	st["last_node_id"] = ""

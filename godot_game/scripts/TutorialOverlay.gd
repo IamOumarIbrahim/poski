@@ -211,12 +211,12 @@ func _build_tab_map_economy() -> void:
 		{
 			"icon": RogueliteCatalog.icon_res("heal"),
 			"title": "hearth tavern & campfire",
-			"desc": "spend gold at taverns to heal all heroes (+45% hp), promote a hero (+1 to all dice & +4 max hp), or swap in a fresh hero for your squad.",
+			"desc": "spend gold at taverns to heal all heroes (up to 45% hp), promote a hero (+1 to all dice & +4 max hp), or swap in a fresh hero for your squad.",
 		},
 		{
 			"icon": RogueliteCatalog.icon_res("gold"),
-			"title": "vault / merchant & tincture belt",
-			"desc": "buy relics and alchemical tinctures with gold. your belt holds up to 3 tinctures — drink them mid-combat without spending a die!",
+			"title": "vault / merchant & relics",
+			"desc": "buy relics with gold at the vault. your tincture belt holds up to 3 elite-drop tinctures — drink them mid-combat without spending a die!",
 		},
 		{
 			"icon": RogueliteCatalog.icon_res("copy_die"),
@@ -266,12 +266,12 @@ func _build_tab_glossary() -> void:
 		{"icon": RogueliteCatalog.icon_res("poison"),     "title": "poison",   "desc": "deals damage equal to stacks at end of turn, then ticks down."},
 		{"icon": RogueliteCatalog.icon_res("shield"),     "title": "shield",   "desc": "absorbs incoming hp damage until the start of your next turn."},
 		{"icon": RogueliteCatalog.icon_res("shock"),      "title": "shock",    "desc": "reduces the target's outgoing attack damage by its stack count."},
-		{"icon": RogueliteCatalog.icon_res("empower"),    "title": "empower",  "desc": "adds bonus power to the hero's next cast die this turn."},
-		{"icon": RogueliteCatalog.icon_res("cleanse"),    "title": "cleanse",  "desc": "strips negative debuffs (poison, shock, hollow) and blesses allies."},
+		{"icon": RogueliteCatalog.icon_res("empower"),    "title": "empower",  "desc": "adds bonus power to the hero's next cast die. unused empower expires at end of turn unless gained after their die was used."},
+		{"icon": RogueliteCatalog.icon_res("cleanse"),    "title": "cleanse",  "desc": "strips negative debuffs (poison, shock, hollowed, cursed), grants +1 ward, and heals."},
 		{"icon": RogueliteCatalog.icon_res("vampiric"),   "title": "vampiric", "desc": "heals the caster for half of the unblocked damage dealt."},
-		{"icon": RogueliteCatalog.icon_res("execute"),    "title": "execute",  "desc": "deals 2x damage against enemies already below 50% hp."},
+		{"icon": RogueliteCatalog.icon_res("execute"),    "title": "execute",  "desc": "deals 2x damage at or below 50% hp, or 0.75x above 50% hp."},
 		{"icon": RogueliteCatalog.icon_res("revenge"),    "title": "revenge",  "desc": "spurned tavern heroes invade combat; defeat them to redeem them."},
-		{"icon": RogueliteCatalog.icon_res("blank"),      "title": "hollowed", "desc": "corrupts a future roll into a blank miss; cleanse or forge to remove."},
+		{"icon": RogueliteCatalog.icon_res("blank"),      "title": "hollowed", "desc": "corrupts a future roll into a blank miss; cleanse to remove."},
 	]
 	_add_icon_cards_grid(entries, 3)
 
