@@ -1325,10 +1325,16 @@ static func _check_victory(combat: Dictionary) -> void:
 static func compute_incoming_preview(combat: Dictionary) -> Array:
 	var out: Array = []
 	var sim_ward: Array[int] = []
+	var sim_hp: Array[int] = []
+	var sim_sh: Array[int] = []
+	var sim_alive: Array[bool] = []
 	for i in range((combat["heroes"] as Array).size()):
 		var h: Dictionary = combat["heroes"][i]
 		out.append({"damage": 0, "after_shield": 0, "lethal": false, "poison_tick": int(h["statuses"].get("poison", 0))})
 		sim_ward.append(int(h["statuses"].get("ember_ward", 0)))
+		sim_hp.append(int(h.get("hp", 0)))
+		sim_sh.append(int(h.get("shield", 0)))
+		sim_alive.append(bool(h.get("alive", false)))
 	for en in combat["enemies"]:
 		if not bool(en["alive"]):
 			continue
@@ -1341,24 +1347,34 @@ static func compute_incoming_preview(combat: Dictionary) -> Array:
 			continue
 		if kind in ["attack", "shock", "hollow"]:
 			var ti: int = int(it.get("target_hero_idx", 0))
-			if ti < 0 or ti >= out.size() or not bool(combat["heroes"][ti]["alive"]):
+			if ti < 0 or ti >= out.size() or not sim_alive[ti]:
 				ti = -1
 				for fi in range(out.size()):
-					if bool(combat["heroes"][fi]["alive"]):
+					if sim_alive[fi]:
 						ti = fi
 						break
 			if ti >= 0:
 				out[ti]["damage"] = int(out[ti]["damage"]) + val
+				var blk: int = mini(sim_sh[ti], val)
+				sim_sh[ti] -= blk
+				sim_hp[ti] = maxi(0, sim_hp[ti] - (val - blk))
+				if sim_hp[ti] <= 0:
+					sim_alive[ti] = false
 		elif kind == "attack_all":
 			for i in range(out.size()):
-				if bool(combat["heroes"][i]["alive"]):
+				if sim_alive[i]:
 					out[i]["damage"] = int(out[i]["damage"]) + val
+					var blk: int = mini(sim_sh[i], val)
+					sim_sh[i] -= blk
+					sim_hp[i] = maxi(0, sim_hp[i] - (val - blk))
+					if sim_hp[i] <= 0:
+						sim_alive[i] = false
 		elif kind == "poison":
 			var ti: int = int(it.get("target_hero_idx", 0))
-			if ti < 0 or ti >= out.size() or not bool(combat["heroes"][ti]["alive"]):
+			if ti < 0 or ti >= out.size() or not sim_alive[ti]:
 				ti = -1
 				for fi in range(out.size()):
-					if bool(combat["heroes"][fi]["alive"]):
+					if sim_alive[fi]:
 						ti = fi
 						break
 			if ti >= 0:
@@ -1371,7 +1387,7 @@ static func compute_incoming_preview(combat: Dictionary) -> Array:
 		elif kind == "poison_all":
 			for i in range(out.size()):
 				var th: Dictionary = combat["heroes"][i]
-				if bool(th["alive"]) and str(th["id"]) != "pale_inquisitor":
+				if sim_alive[i] and str(th["id"]) != "pale_inquisitor":
 					if sim_ward[i] > 0:
 						sim_ward[i] -= 1
 					else:
@@ -1654,9 +1670,17 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 			_emit_fx(combat, {"type": "buff", "side": "enemy", "idx": ei, "style": "heal", "val": 4})
 	elif kind == "poison":
 		var ti: int = int(it.get("target_hero_idx", 0))
-		_emit_ev(combat, e_pid, "smile", "", "poison", false)
-		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "poison", "dmg": val})
-		_apply_hero_debuff(combat, ti, "poison", val)
+		var h_arr: Array = combat["heroes"]
+		if ti < 0 or ti >= h_arr.size() or not bool(h_arr[ti]["alive"]):
+			ti = -1
+			for fi in range(h_arr.size()):
+				if bool(h_arr[fi]["alive"]):
+					ti = fi
+					break
+		if ti >= 0:
+			_emit_ev(combat, e_pid, "smile", "", "poison", false)
+			_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "poison", "dmg": val})
+			_apply_hero_debuff(combat, ti, "poison", val)
 	elif kind == "poison_all":
 		_emit_ev(combat, e_pid, "smile", "", "poison", false)
 		for hi in range((combat["heroes"] as Array).size()):
