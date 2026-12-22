@@ -581,7 +581,9 @@ static func effective_enemy_intent_value(combat: Dictionary, en: Dictionary) -> 
 	var shock_pen: int = 2 if _has_hero(combat, "eclipse_shadow") else 1
 	var ecl: int = int(combat.get("eclipse", 0))
 	var shock_stacks: int = int(en.get("statuses", {}).get("shock", 0))
-	var val: int = maxi(0, int(it.get("value", 0)) - shock_stacks * shock_pen)
+	var val: int = int(it.get("value", 0))
+	if kind in ["attack", "attack_all"]:
+		val = maxi(0, val - shock_stacks * shock_pen)
 	if val > 0:
 		if kind in ["attack", "attack_all", "shock", "hollow"] and ecl == -2:
 			val += 3
@@ -639,7 +641,7 @@ static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Diction
 	elif kind == "empower":
 		if _has_relic(combat, "relic_academy_crest"):
 			val += 1
-	if int(st.get("shock", 0)) > 0:
+	if int(st.get("shock", 0)) > 0 and kind in ["strike", "cleave", "execute", "shock", "curse_flip"]:
 		val = maxi(1, val - int(st.get("shock", 0)))
 	return maxi(1, val)
 
@@ -1601,7 +1603,7 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		return
 	var kind: String = str(it.get("kind", ""))
 	var val: int = effective_enemy_intent_value(combat, en)
-	en["statuses"]["shock"] = 0
+	en["statuses"]["shock"] = maxi(0, int(en["statuses"].get("shock", 0)) - 1)
 	var e_pid: String = str(en.get("portrait_id", ""))
 	if val <= 0:
 		_emit_ev(combat, e_pid, "awkwardness", "disrupted!", "blank", false)

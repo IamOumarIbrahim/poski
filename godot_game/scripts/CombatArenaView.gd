@@ -1884,7 +1884,7 @@ static func _keyword_tip(kw: String) -> String:
 static func _status_tip(k: String, v: int) -> String:
 	match k:
 		"poison":     return "poison (%d): deals %d damage at end of turn, then decreases by 1" % [v, v]
-		"shock":      return "shock (%d): reduces attacks and die values by 1 (2 with nyxara) for 1 turn" % v
+		"shock":      return "shock (%d): reduces attack damage by 1 per stack (2 with nyxara); decays by 1 per turn" % v
 		"blessed":    return "blessed (%d): adds +%d to every rolled die (x2 with master tori)" % [v, v]
 		"empower":    return "empower (+%d): adds +%d power to this hero's next die cast" % [v, v]
 		"ember_ward": return "ember ward (%d): blocks the next negative status (poison, shock, or hollowed)" % v
@@ -1901,6 +1901,6 @@ static func _intent_tip(ikind: String, ival: int, raw_lbl: String) -> String:
 		"heal_self":  return "%s: enemy restores +%d hp" % [raw_lbl.to_lower(), ival]
 		"poison":     return "%s: inflicts %d poison on target hero (hurts every turn)" % [raw_lbl.to_lower(), ival]
 		"poison_all": return "%s: inflicts %d poison on all heroes (hurts every turn)" % [raw_lbl.to_lower(), ival]
-		"shock":      return "%s: deals %d damage and inflicts shock (-1 die value)" % [raw_lbl.to_lower(), ival]
+		"shock":      return "%s: deals %d damage and inflicts shock (-1 attack damage)" % [raw_lbl.to_lower(), ival]
 		"hollow":     return "%s: deals %d damage and inflicts hollowed (next hero roll turns blank)" % [raw_lbl.to_lower(), ival]
 		_:            return raw_lbl.to_lower()
