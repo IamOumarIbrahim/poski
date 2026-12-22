@@ -631,8 +631,6 @@ static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Diction
 			val += 2
 		if kind == "shock" and _has_relic(combat, "relic_seal_scroll"):
 			val += 2
-		if _has_hero(combat, "shadow_duelist") and (int(combat["counters"].get("casts_turn", 0)) % 2 == 1):
-			val += 3
 	elif kind in ["shield", "shield_all"]:
 		if ecl == 2:
 			val += 2
@@ -653,6 +651,9 @@ static func _effective_face_value(combat: Dictionary, h: Dictionary, rf: Diction
 	elif kind == "empower":
 		if _has_relic(combat, "relic_academy_crest"):
 			val += 1
+	if kind in ["strike", "cleave", "execute", "shock", "curse_flip"]:
+		if _has_hero(combat, "shadow_duelist") and (int(combat["counters"].get("casts_turn", 0)) % 2 == 1):
+			val += 3
 	if int(st.get("shock", 0)) > 0 and kind in ["strike", "cleave", "execute", "shock", "curse_flip"]:
 		val = maxi(1, val - int(st.get("shock", 0)))
 	return maxi(1, val)
