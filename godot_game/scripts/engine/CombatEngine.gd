@@ -1281,9 +1281,14 @@ static func _heal_hero(combat: Dictionary, ally: Dictionary, amount: int, caster
 	if over > 0 and _has_hero(combat, "lumi"):
 		ally["shield"] = int(ally["shield"]) + over
 	if _has_duo(combat, "duo_clockwork_grace"):
-		ally["statuses"]["poison"] = 0
-		ally["statuses"]["shock"] = 0
-		ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
+		var ast: Dictionary = ally["statuses"]
+		if int(ast.get("poison", 0)) > 0:
+			ast["poison"] = int(ast["poison"]) - 1
+		elif int(ast.get("shock", 0)) > 0:
+			ast["shock"] = int(ast["shock"]) - 1
+		elif int(ast.get("hollowed", 0)) > 0:
+			ast["hollowed"] = int(ast["hollowed"]) - 1
+		ast["blessed"] = int(ast.get("blessed", 0)) + 1
 		if bool(ally.get("used", false)):
 			ally["blessed_carry"] = true
 	if _has_duo(combat, "duo_vanguard_coven"):

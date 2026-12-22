@@ -627,7 +627,7 @@ static func get_heroes() -> Dictionary:
 ## 18 Named Duo Synergies (auto-active when both characters are in your 3-hero squad)
 const DUO_SYNERGIES := [
 	{"id": "duo_ember_crow",     "pair": ["mc_default", "feathered_armor"],    "name": "Ember & Crow",      "desc": "First Strike each turn grants +2 Shield to the lowest-HP ally."},
-	{"id": "duo_clockwork_grace","pair": ["gnome_tinkerer", "celeste"],        "name": "Clockwork Grace",   "desc": "Healing an ally also cleanses 1 debuff and grants Blessed (+1)."},
+	{"id": "duo_clockwork_grace","pair": ["gnome_tinkerer", "celeste"],        "name": "Clockwork Grace",   "desc": "Healing an ally removes 1 stack of Poison, then Shock, then Hollowed on them, and grants +1 Blessed."},
 	{"id": "duo_broken_oath",    "pair": ["jinn", "fiddlestik"],               "name": "Broken Oath",       "desc": "Poisoned enemies take +2 bonus damage from all Strikes & Cleaves."},
 	{"id": "duo_twin_blades",    "pair": ["shadow_duelist", "baski"],          "name": "Twin Blades",       "desc": "First Reroll each turn deals 2 damage to a random enemy."},
 	{"id": "duo_heresy_scalpel", "pair": ["alchemist_boss", "pale_inquisitor"],"name": "Heresy & Scalpel",  "desc": "Shocking an enemy grants +2 Shield to the caster."},
