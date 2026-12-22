@@ -839,12 +839,13 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	if kind != "copy_die" and kind != "reroll":
 		combat["counters"]["next_die_bonus"] = 0
 		h["statuses"]["empower"] = 0
-	combat["counters"]["casts_turn"] = int(combat["counters"]["casts_turn"]) + 1
+	if kind != "copy_die":
+		combat["counters"]["casts_turn"] = int(combat["counters"]["casts_turn"]) + 1
 	h["used"] = true
 	h["locked"] = false
 
 	# Duo: Shattered Spire (+1 Empower to next die after Arcanist cast)
-	if _has_duo(combat, "duo_shattered_spire") and str(h.get("role", "")) == "arcanist":
+	if kind != "copy_die" and _has_duo(combat, "duo_shattered_spire") and str(h.get("role", "")) == "arcanist":
 		combat["counters"]["next_die_bonus"] = int(combat["counters"]["next_die_bonus"]) + 1
 
 	# Execute ability
