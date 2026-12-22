@@ -124,10 +124,10 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 	var base_rerolls: int = 1
 	if relics.has("relic_fletch_gear"):
 		base_rerolls += 1
-	if has_duo.call("duo_ashen_eclipse"):
-		base_rerolls += 1
 
 	var turn1_bonus: int = 0
+	if has_duo.call("duo_ashen_eclipse"):
+		turn1_bonus += 1
 	for h in heroes:
 		if bool(h["alive"]) and (str(h["id"]) == "gnome_tinkerer" or str(h["id"]) == "vex"):
 			turn1_bonus += 1
