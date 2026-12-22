@@ -515,7 +515,8 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 	elif kind == "execute":
 		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
 		is_exec_2x = (float(en_hp) <= float(en_max) * thresh)
-		raw_dmg = val * 2 if is_exec_2x else maxi(1, int(round(float(val) * 0.75)))
+		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0)
+		raw_dmg = exec_val * 2 if is_exec_2x else maxi(1, int(round(float(exec_val) * 0.75)))
 		pierce = (kw == "ranged" or str(h["id"]) == "sova")
 	elif kind == "shock":
 		raw_dmg = val
@@ -556,7 +557,7 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 			pierce = true
 
 	var eff_dmg: int = raw_dmg
-	if eff_dmg > 0 and int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
+	if kind != "execute" and eff_dmg > 0 and int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
 		eff_dmg += 1
 	var hp_dmg: int = eff_dmg if pierce else maxi(0, eff_dmg - sh_now)
 	var lethal: bool = (hp_dmg >= en_hp and hp_dmg > 0)
@@ -905,11 +906,12 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	elif kind == "execute":
 		var en: Dictionary = enemies[target_idx]
 		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
-		var dmg: int = val * 2 if (float(en["hp"]) <= float(en["hp_max"]) * thresh) else maxi(1, int(round(float(val) * 0.75)))
+		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0)
+		var dmg: int = exec_val * 2 if (float(en["hp"]) <= float(en["hp_max"]) * thresh) else maxi(1, int(round(float(exec_val) * 0.75)))
 		var pierce: bool = (kw == "ranged" or str(h["id"]) == "sova")
 		_emit_ev(combat, str(h["id"]), "aggression", "", "execute", false)
 		_emit_fx(combat, {"type": "hit", "side": "enemy", "idx": target_idx, "style": "execute", "dmg": dmg})
-		_damage_enemy(combat, en, dmg, pierce, hero_idx)
+		_damage_enemy(combat, en, dmg, pierce, hero_idx, true)
 		_set_hero_expr(combat, h, "laughter" if not bool(en["alive"]) else "aggression", "crit", "", "")
 		_shift_eclipse(combat, -1)
 
@@ -1151,13 +1153,13 @@ static func _highest_hp_living_hero_idx(combat: Dictionary) -> int:
 	return best_idx
 
 
-static func _damage_enemy(combat: Dictionary, en: Dictionary, raw_dmg: int, pierce: bool, attacker_hero_idx: int = -1) -> int:
+static func _damage_enemy(combat: Dictionary, en: Dictionary, raw_dmg: int, pierce: bool, attacker_hero_idx: int = -1, skip_alch: bool = false) -> int:
 	if not bool(en["alive"]) or raw_dmg <= 0:
 		return 0
 	var had_shield: bool = int(en["shield"]) > 0
 	var dmg: int = raw_dmg
 	var blocked: int = 0
-	if int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
+	if not skip_alch and int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss"):
 		dmg += 1
 	if not pierce and had_shield:
 		blocked = mini(int(en["shield"]), dmg)
