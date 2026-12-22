@@ -50,20 +50,23 @@ static func generate_act_map(act: int, ascension: int, rng: RandomNumberGenerato
 			})
 		columns.append(col_nodes)
 
-	# Ensure >= 10 combat nodes per Act without overwriting Column 1 pre-elite freebies
+	# Ensure >= 11 combat nodes per Act
 	var combat_count: int = 0
 	for col_nodes in columns:
 		for n in col_nodes:
 			if str(n["type"]) in ["skirmish", "elite", "boss"]:
 				combat_count += 1
-	if combat_count < 10:
-		for n in columns[4]:
-			if str(n["type"]) == "curio":
-				n["type"] = "skirmish"
-				n["enemies"] = _pick_encounter_enemies(biome_act, "skirmish", ascension, rng, excluded_portrait_ids)
-				combat_count += 1
-				if combat_count >= 10:
-					break
+	if combat_count < 11:
+		for c_idx in [4, 1]:
+			for n in columns[c_idx]:
+				if str(n["type"]) == "curio":
+					n["type"] = "skirmish"
+					n["enemies"] = _pick_encounter_enemies(biome_act, "skirmish", ascension, rng, excluded_portrait_ids)
+					combat_count += 1
+					if combat_count >= 11:
+						break
+			if combat_count >= 11:
+				break
 
 	# Wire forward DAG edges cleanly with zero crossing chaos (strictly planar) and 100% reachability
 	# Hard invariant: ONLY "elite" nodes in cur_col may connect to "vault" or "forge" in nxt_col.
