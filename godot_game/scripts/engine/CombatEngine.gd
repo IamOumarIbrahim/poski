@@ -161,6 +161,7 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 			"straw_charm_shattered": false,
 			"next_die_bonus": 0,
 			"black_cat_used_turn": false,
+			"baski_attack_used_turn": false,
 		},
 		"events": [],
 		"fx_events": [],
@@ -500,11 +501,12 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 	var en_hp: int = int(en.get("hp", 0))
 	var en_max: int = maxi(1, int(en.get("hp_max", 1)))
 
+	var baski_first: bool = (str(h["id"]) == "baski" and not bool(combat["counters"].get("baski_attack_used_turn", false)))
 	if kind == "strike":
 		raw_dmg = val
 		if _has_relic(combat, "relic_iron_dagger") and int(combat["counters"].get("strikes_combat", 0)) == 0:
 			raw_dmg += 3
-		if str(h["id"]) == "baski" and int(combat["counters"].get("strikes_turn", 0)) == 0 and sh_now > 0:
+		if baski_first and sh_now > 0:
 			raw_dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
 			raw_dmg += 2
@@ -513,6 +515,8 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 		pierce = (kw == "ranged" or str(h["id"]) == "sova")
 	elif kind == "cleave":
 		raw_dmg = val
+		if baski_first and sh_now > 0:
+			raw_dmg += 2
 		if _has_duo(combat, "duo_sanctum_guard") and not bool(combat["counters"].get("night_watch_used", false)):
 			raw_dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
@@ -520,7 +524,7 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 	elif kind == "execute":
 		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
 		is_exec_2x = (float(en_hp) <= float(en_max) * thresh)
-		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0)
+		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0) + (2 if (baski_first and sh_now > 0) else 0)
 		raw_dmg = exec_val * 2 if is_exec_2x else maxi(1, int(round(float(exec_val) * 0.75)))
 		pierce = (kw == "ranged")
 	elif kind == "shock":
@@ -855,6 +859,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		combat["counters"]["next_die_bonus"] = int(combat["counters"]["next_die_bonus"]) + 1
 
 	# Execute ability
+	var baski_first: bool = (str(h["id"]) == "baski" and not bool(combat["counters"].get("baski_attack_used_turn", false)))
 	if kind == "strike":
 		var en: Dictionary = enemies[target_idx]
 		var dmg: int = val
@@ -862,8 +867,10 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		combat["counters"]["strikes_turn"] = int(combat["counters"]["strikes_turn"]) + 1
 		if _has_relic(combat, "relic_iron_dagger") and int(combat["counters"]["strikes_combat"]) == 1:
 			dmg += 3
-		if str(h["id"]) == "baski" and int(combat["counters"]["strikes_turn"]) == 1 and int(en["shield"]) > 0:
-			dmg += 2
+		if baski_first:
+			combat["counters"]["baski_attack_used_turn"] = true
+			if int(en["shield"]) > 0:
+				dmg += 2
 		if _has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0:
 			dmg += 2
 		if _has_duo(combat, "duo_sanctum_guard") and kw == "ranged" and not bool(combat["counters"].get("night_watch_used", false)):
@@ -894,6 +901,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		_shift_eclipse(combat, -1)
 
 	elif kind == "cleave":
+		if baski_first:
+			combat["counters"]["baski_attack_used_turn"] = true
 		var any_kill := false
 		var nw_bonus: int = 0
 		if _has_duo(combat, "duo_sanctum_guard") and not bool(combat["counters"].get("night_watch_used", false)):
@@ -904,7 +913,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		for ei in range(enemies.size()):
 			var en: Dictionary = enemies[ei]
 			if bool(en["alive"]):
-				var dmg: int = val + nw_bonus + (2 if (_has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0) else 0)
+				var dmg: int = val + nw_bonus + (2 if (_has_duo(combat, "duo_broken_oath") and int(en["statuses"].get("poison", 0)) > 0) else 0) + (2 if (baski_first and int(en["shield"]) > 0) else 0)
 				_emit_fx(combat, {"type": "hit", "side": "enemy", "idx": ei, "style": "cleave", "dmg": dmg})
 				_damage_enemy(combat, en, dmg, false, hero_idx)
 				if not bool(en["alive"]):
@@ -914,8 +923,10 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 
 	elif kind == "execute":
 		var en: Dictionary = enemies[target_idx]
+		if baski_first:
+			combat["counters"]["baski_attack_used_turn"] = true
 		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
-		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0)
+		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0) + (2 if (baski_first and int(en["shield"]) > 0) else 0)
 		var dmg: int = exec_val * 2 if (float(en["hp"]) <= float(en["hp_max"]) * thresh) else maxi(1, int(round(float(exec_val) * 0.75)))
 		var pierce: bool = (kw == "ranged")
 		_emit_ev(combat, str(h["id"]), "aggression", "", "execute", false)
@@ -1518,6 +1529,7 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	combat["counters"]["night_watch_used"] = false
 	combat["counters"]["brawlers_used"] = false
 	combat["counters"]["black_cat_used_turn"] = false
+	combat["counters"]["baski_attack_used_turn"] = false
 	combat["rerolls_left"] = int(combat["rerolls_max"])
 
 	var keep_half_shield: bool = _has_duo(combat, "duo_iron_wall")

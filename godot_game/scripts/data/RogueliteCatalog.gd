@@ -401,7 +401,7 @@ static func get_heroes() -> Dictionary:
 			"id": "baski", "name": "Baski", "title": "Shadow Duelist", "role": "striker", "hp_max": 20, "particle": "cyan",
 			"theme": "04_gothic_exploration",
 			"motif": {"instrument": "pluck", "notes": [246.94, 293.66, 369.99], "step": 0.13, "blip_hz": 235.0},
-			"passive": {"id": "duelist_tempo", "name": "Quick Riposte", "desc": "First Strike each turn deals +2 vs shielded enemies."},
+			"passive": {"id": "duelist_tempo", "name": "Quick Riposte", "desc": "Baski's first Strike, Cleave, or Execute each turn deals +2 vs shielded enemies."},
 			"barks": {"attack": "too slow!", "crit": "clean parry!", "defend": "missed me.", "hurt": "clipped my cloak!", "blank": "off balance!"},
 			"faces": [
 				face("strike", 6, "thrust 6", "enemy"),
