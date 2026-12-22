@@ -1873,11 +1873,10 @@ func _make_text_sq_btn(txt: String, pos: Vector2, sz: Vector2, tip: String) -> T
 static func _keyword_tip(kw: String) -> String:
 	match kw:
 		"cantrip":  return "cantrip: casts automatically left to right when rolled (spends the die)"
-		"vampiric": return "vampiric: heals the caster for damage dealt to enemy hp"
+		"vampiric": return "vampiric: heals the caster for 50% (rounded up) of damage dealt to enemy hp"
 		"cleave":   return "cleave: hits all living enemies at once"
 		"ranged":   return "ranged: ignores enemy shield"
-		"pain":     return "pain: deals 2 self-damage to caster when used"
-		"heavy":    return "heavy: high-impact single-target blow"
+		"pain":     return "pain: deals 2 self-damage to caster when used (cannot go below 1 hp)"
 		_:          return ""
 
 
@@ -1889,7 +1888,7 @@ static func _status_tip(k: String, v: int) -> String:
 		"empower":    return "empower (+%d): adds +%d power to this hero's next die cast (unused Empower expires at end of turn, unless gained after their die was used)" % [v, v]
 		"ember_ward": return "ember ward (%d): blocks the next negative status (poison, shock, or hollowed)" % v
 		"hollowed":   return "hollowed (%d): turns this hero's next non-blank roll into a blank face" % v
-		"revenge":    return "revenge: spurned at the hearth — 50% chance each turn to act twice!"
+		"revenge":    return "revenge: spurned at the hearth — 50% chance each turn to act twice on the same enemy turn!"
 		_:            return "%s: %d" % [k.replace("_", " "), v]
 
 

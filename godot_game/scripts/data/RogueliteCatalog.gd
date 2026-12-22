@@ -266,7 +266,7 @@ static func get_heroes() -> Dictionary:
 			"id": "feathered_armor", "name": "Morgana", "title": "Raven-Mantled Guide", "role": "warden", "hp_max": 24, "particle": "ash",
 			"theme": "07_tragedy_betrayal",
 			"motif": {"instrument": "musicbox", "notes": [587.33, 698.46, 659.25, 440.0], "step": 0.22, "blip_hz": 220.0},
-			"passive": {"id": "raven_feathers", "name": "Raven Mantle", "desc": "Gains +1 Shield whenever any ally is hit."},
+			"passive": {"id": "raven_feathers", "name": "Raven Mantle", "desc": "Gains +1 Shield whenever any ally takes HP damage (same enemy turn only)."},
 			"barks": {"attack": "the mist answers.", "crit": "remember my blade.", "defend": "behind my feathers.", "hurt": "the curse bites...", "blank": "hollow static..."},
 			"faces": [
 				face("shield", 5, "mantle 5", "ally"),
@@ -326,7 +326,7 @@ static func get_heroes() -> Dictionary:
 			"id": "fiddlestik", "name": "Fiddlestik", "title": "The Red-Eyed", "role": "trickster", "hp_max": 21, "particle": "crimson",
 			"theme": "07_tragedy_betrayal",
 			"motif": {"instrument": "musicbox", "notes": [293.66, 349.23, 329.63], "step": 0.26, "blip_hz": 175.0},
-			"passive": {"id": "straw_grudge", "name": "Red-Eyed Grudge", "desc": "Deals +2 damage on Strikes while below 50% HP."},
+			"passive": {"id": "straw_grudge", "name": "Red-Eyed Grudge", "desc": "Deals +2 damage on Strikes while at or below 50% HP."},
 			"barks": {"attack": "left in the corn...", "crit": "harvest comes!", "defend": "straw bends, never snaps.", "hurt": "tearing seams...", "blank": "just wind..."},
 			"faces": [
 				face("poison", 3, "blight 3", "enemy"),
@@ -670,7 +670,7 @@ const RELICS := {
 	"relic_academy_crest":  {"id": "relic_academy_crest",  "name": "Academy Crest",       "rarity": "uncommon",  "icon": "ui/icons_extra/factions_twists/faction_academy.png", "desc": "Empower faces grant +1 extra Empower."},
 	"relic_court_chalice":  {"id": "relic_court_chalice",  "name": "Crimson Chalice",     "rarity": "rare",      "icon": "ui/icons_extra/factions_twists/faction_crimson_court.png", "desc": "Every kill heals all living heroes +2 HP."},
 	"relic_emerald_ring":   {"id": "relic_emerald_ring",   "name": "Emerald Ring",        "rarity": "uncommon",  "icon": "ui/icons_extra/factions_twists/faction_emerald_empire.png", "desc": "Execute faces trigger threshold increases to 60% enemy HP."},
-	"relic_rebel_banner":   {"id": "relic_rebel_banner",   "name": "Resistance Banner",   "rarity": "rare",      "icon": "ui/icons_extra/factions_twists/faction_resistance.png", "desc": "Heroes below 50% HP gain +2 to all die values."},
+	"relic_rebel_banner":   {"id": "relic_rebel_banner",   "name": "Resistance Banner",   "rarity": "rare",      "icon": "ui/icons_extra/factions_twists/faction_resistance.png", "desc": "Heroes at or below 50% HP gain +2 to all die values."},
 	"relic_blessed_bell":   {"id": "relic_blessed_bell",   "name": "Cathedral Handbell",  "rarity": "uncommon",  "icon": "ui/icons_extra/status_stats/status_blessed.png", "desc": "Cleanse also heals +3 HP."},
 }
 
@@ -884,7 +884,7 @@ static func get_enemies() -> Dictionary:
 		},
 		"boss_camille": {
 			"id": "boss_camille", "name": "Empress Camille, Crimson Monarch", "portrait_id": "empress", "act": 3, "tier": "boss", "hp": 96,
-			"trait": {"name": "Crimson Court", "desc": "Gains +4 Shield in Radiance."},
+			"trait": {"name": "Crimson Court", "desc": "Gains +4 Shield at Dawn (+1) or Radiance (+2)."},
 			"phase2": {"name": "Blood Moon", "desc": "Pulls Eclipse -1 each turn & +8 Shield."},
 			"intents": [
 				{"kind": "attack_all", "value": 8, "label": "murder of crows 8"},
