@@ -214,6 +214,7 @@ func combat_reroll(run_id: String) -> Dictionary:
 	var res := CombatEngine.reroll_dice(st["combat"], rng)
 	if not bool(res["ok"]):
 		return res
+	st["rng_state"] = int(st["combat"].get("rng_state", rng.state))
 	_check_post_combat(st, rng)
 	store.save_run(st)
 	return {"ok": true, "state": st, "events": st["combat"].get("events", [])}
@@ -252,6 +253,7 @@ func combat_end_turn(run_id: String) -> Dictionary:
 	var res := CombatEngine.end_player_turn(st["combat"], rng)
 	if not bool(res["ok"]):
 		return res
+	st["rng_state"] = int(st["combat"].get("rng_state", rng.state))
 	_check_post_combat(st, rng)
 	store.save_run(st)
 	return {"ok": true, "state": st, "events": st["combat"].get("events", [])}
