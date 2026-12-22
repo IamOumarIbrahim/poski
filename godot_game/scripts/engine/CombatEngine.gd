@@ -391,7 +391,7 @@ static func _roll_enemy_intents(combat: Dictionary, rng: RandomNumberGenerator, 
 				val += 1
 			if asc >= 19:
 				val += 1
-			if has_blood_moon_relic:
+			if has_blood_moon_relic and kind in ["attack", "attack_all"]:
 				val += 1
 		if kind in ["attack", "attack_all", "shock", "hollow", "heal_self"]:
 			val += int(en.get("phase2_dmg_bonus", 0))
