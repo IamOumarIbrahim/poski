@@ -211,7 +211,7 @@ func _build_tab_map_economy() -> void:
 		{
 			"icon": RogueliteCatalog.icon_res("heal"),
 			"title": "hearth tavern & campfire",
-			"desc": "spend gold at taverns to heal all heroes (+45% hp), promote a hero (+1 to all dice & +4 max hp), or swap in a fresh hero for your squad.",
+			"desc": "spend gold at taverns to heal all heroes (up to 45% hp), promote a hero (+1 to all dice & +4 max hp), or swap in a fresh hero for your squad.",
 		},
 		{
 			"icon": RogueliteCatalog.icon_res("gold"),
@@ -269,7 +269,7 @@ func _build_tab_glossary() -> void:
 		{"icon": RogueliteCatalog.icon_res("empower"),    "title": "empower",  "desc": "adds bonus power to the hero's next cast die this turn."},
 		{"icon": RogueliteCatalog.icon_res("cleanse"),    "title": "cleanse",  "desc": "strips negative debuffs (poison, shock, hollow) and blesses allies."},
 		{"icon": RogueliteCatalog.icon_res("vampiric"),   "title": "vampiric", "desc": "heals the caster for half of the unblocked damage dealt."},
-		{"icon": RogueliteCatalog.icon_res("execute"),    "title": "execute",  "desc": "deals 2x damage against enemies already below 50% hp."},
+		{"icon": RogueliteCatalog.icon_res("execute"),    "title": "execute",  "desc": "deals 2x damage below 50% hp, or 0.75x above 50% hp."},
 		{"icon": RogueliteCatalog.icon_res("revenge"),    "title": "revenge",  "desc": "spurned tavern heroes invade combat; defeat them to redeem them."},
 		{"icon": RogueliteCatalog.icon_res("blank"),      "title": "hollowed", "desc": "corrupts a future roll into a blank miss; cleanse or forge to remove."},
 	]

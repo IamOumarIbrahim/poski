@@ -594,14 +594,46 @@ func refresh(run_state: Dictionary) -> void:
 	_btn_undo.modulate = Color.WHITE if can_undo else Color(0.55, 0.55, 0.60, 0.65)
 
 
+static func _enemy_targeted_hero_indices(c: Dictionary) -> Dictionary:
+	var targeted := {}
+	var heroes: Array = c.get("heroes", [])
+	var enemies: Array = c.get("enemies", [])
+	for en in enemies:
+		if not bool(en.get("alive", false)):
+			continue
+		var it: Dictionary = en.get("intent", {})
+		if it.is_empty():
+			continue
+		if CombatEngine.effective_enemy_intent_value(c, en) <= 0:
+			continue
+		var ikind: String = str(it.get("kind", ""))
+		if ikind in ["attack_all", "poison_all"]:
+			for hi in range(heroes.size()):
+				if bool(heroes[hi].get("alive", false)):
+					targeted[hi] = true
+		elif ikind in ["attack", "shock", "hollow", "poison"]:
+			var ti: int = int(it.get("target_hero_idx", 0))
+			if ti < 0 or ti >= heroes.size() or not bool(heroes[ti].get("alive", false)):
+				ti = -1
+				for hi_fb in range(heroes.size()):
+					if bool(heroes[hi_fb].get("alive", false)):
+						ti = hi_fb
+						break
+			if ti >= 0:
+				targeted[ti] = true
+	return targeted
+
+
 func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, sel_icon: String) -> void:
 	for ch in _heroes_box.get_children():
 		ch.queue_free()
 	var heroes: Array = c.get("heroes", [])
 	var previews: Array = c.get("preview", [])
+	var targeted_heroes: Dictionary = _enemy_targeted_hero_indices(c)
 	for i in range(heroes.size()):
 		var h: Dictionary = heroes[i]
 		var alive: bool = bool(h.get("alive", false))
+		var is_targeted_by_enemy: bool = alive and bool(targeted_heroes.get(i, false))
 		var is_valid_ally_target: bool = (alive and sel_target_mode == "ally" and _selected_hero_idx >= 0)
 		var is_auto_ally_cast: bool = (alive and sel_target_mode in ["all_allies", "self"] and _selected_hero_idx >= 0 and (sel_target_mode == "all_allies" or i == _selected_hero_idx))
 		if is_valid_ally_target and sel_kind == "copy_die":
@@ -618,9 +650,10 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, s
 		card.custom_minimum_size = Vector2(640, 208)
 		card.disabled = not is_clickable_ally
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if is_clickable_ally else Control.CURSOR_ARROW
+		card.set_meta("enemy_targeted", is_targeted_by_enemy)
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.07, 0.06, 0.09, 0.90) if alive else Color(0.05, 0.04, 0.06, 0.58)
-		# Context-driven glow: ONLY glow heroes when the selected die affects them (self / ally / all_allies)!
+		# Context-driven glow: gold/emerald when selected die targets hero, red when targeted by enemy intent!
 		var is_self_glow: bool = (is_auto_ally_cast and sel_target_mode == "self")
 		if is_self_glow:
 			sb.border_color = Color(0.98, 0.84, 0.36)
@@ -632,19 +665,41 @@ func _rebuild_heroes(c: Dictionary, sel_target_mode: String, sel_kind: String, s
 			sb.shadow_color = Color(0.18, 0.86, 0.58, 0.50)
 			sb.shadow_size = 18
 			_pulse_boxes.append({"sb": sb, "base": Color(0.24, 0.78, 0.58), "hi": Color(0.66, 1.0, 0.86)})
+		elif is_targeted_by_enemy:
+			sb.border_color = Color(0.96, 0.24, 0.24)
+			sb.shadow_color = Color(0.96, 0.14, 0.18, 0.78)
+			sb.shadow_size = 22
+			_pulse_boxes.append({"sb": sb, "base": Color(0.76, 0.16, 0.18), "hi": Color(1.0, 0.40, 0.36)})
 		else:
 			sb.border_color = Color(0.42, 0.36, 0.28)
 			sb.shadow_color = Color(0, 0, 0, 0.65)
 			sb.shadow_size = 12
-		sb.set_border_width_all(3 if is_clickable_ally else 2)
+		sb.set_border_width_all(3 if (is_clickable_ally or is_targeted_by_enemy) else 2)
 		sb.set_corner_radius_all(8)
-		sb.shadow_offset = Vector2(0, 6)
+		sb.shadow_offset = Vector2(0, 0) if (is_self_glow or is_clickable_ally or is_targeted_by_enemy) else Vector2(0, 6)
 		card.add_theme_stylebox_override("normal", sb)
 		card.add_theme_stylebox_override("disabled", sb)
 		var sbh := sb.duplicate() as StyleBoxFlat
 		sbh.border_color = Color(0.60, 1.0, 0.72)
 		card.add_theme_stylebox_override("hover", sbh)
 		card.add_theme_stylebox_override("pressed", sbh)
+
+		if is_targeted_by_enemy:
+			var pt_glow := Panel.new()
+			pt_glow.position = Vector2(10, 10)
+			pt_glow.size = Vector2(266, 188)
+			pt_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var pgsb := StyleBoxFlat.new()
+			pgsb.bg_color = Color(0.96, 0.14, 0.18, 0.10)
+			pgsb.border_color = Color(0.96, 0.24, 0.24, 0.90)
+			pgsb.set_border_width_all(2)
+			pgsb.set_corner_radius_all(6)
+			pgsb.shadow_color = Color(0.96, 0.14, 0.18, 0.55)
+			pgsb.shadow_size = 10
+			pgsb.shadow_offset = Vector2(0, 0)
+			pt_glow.add_theme_stylebox_override("panel", pgsb)
+			_pulse_boxes.append({"sb": pgsb, "base": Color(0.76, 0.16, 0.18, 0.88), "hi": Color(1.0, 0.40, 0.36, 0.98)})
+			card.add_child(pt_glow)
 
 		# Living Portrait
 		var pt := TextureRect.new()
@@ -1030,11 +1085,16 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 		dsbh.bg_color = Color(0.20, 0.16, 0.10, 0.96)
 		die_btn.add_theme_stylebox_override("hover", dsbh)
 		die_btn.add_theme_stylebox_override("pressed", dsbh)
+		var base_v: int = int(rf.get("value", 0))
 		var eff_v: int = CombatEngine._effective_face_value(c, h, rf) if (alive and not is_blank) else 0
 		var kw_tip_str: String = _keyword_tip(str(rf.get("keyword", "")))
-		die_btn.tooltip_text = "%s (%s)%s" % [
+		var val_delta_tip: String = ""
+		if alive and not is_blank and kind != "copy_die" and eff_v != base_v:
+			val_delta_tip = "\nvalue: %d (base %d, %+d)" % [eff_v, base_v, eff_v - base_v]
+		die_btn.tooltip_text = "%s (%s)%s%s" % [
 			str(rf.get("label", kind)).to_lower(),
 			str(rf.get("target", "")).replace("_", " "),
+			val_delta_tip,
 			("\n" + kw_tip_str) if not kw_tip_str.is_empty() else "",
 		]
 
@@ -1050,7 +1110,8 @@ func _rebuild_dice_tray(c: Dictionary) -> void:
 		die_btn.add_child(ico)
 
 		var v_txt: String = "done" if used else ("-" if (is_blank or not alive or kind == "copy_die") else str(eff_v))
-		var vl := _make_lbl(v_txt, Vector2(146, 28), Vector2(180, 68), 54 if not used else 32, Color(0.55, 0.55, 0.60) if (used or is_blank) else Color(0.98, 0.88, 0.48))
+		var v_col: Color = Color(0.55, 0.55, 0.60) if (used or is_blank or not alive or kind == "copy_die") else (Color(0.56, 1.0, 0.56) if eff_v > base_v else (Color(1.0, 0.44, 0.42) if eff_v < base_v else Color(0.98, 0.88, 0.48)))
+		var vl := _make_lbl(v_txt, Vector2(146, 28), Vector2(180, 68), 54 if not used else 32, v_col)
 		vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		die_btn.add_child(vl)
 
@@ -1820,7 +1881,7 @@ static func _status_tip(k: String, v: int) -> String:
 		"poison":     return "poison (%d): deals %d damage at end of turn, then decreases by 1" % [v, v]
 		"shock":      return "shock (%d): reduces attacks and die values by 1 (2 with nyxara) for 1 turn" % v
 		"blessed":    return "blessed (%d): adds +%d to every rolled die (x2 with master tori)" % [v, v]
-		"empower":    return "empower (+%d): adds +%d power to the next die cast this turn" % [v, v]
+		"empower":    return "empower (+%d): adds +%d power to this hero's next die cast" % [v, v]
 		"ember_ward": return "ember ward (%d): blocks the next negative status (poison, shock, or hollowed)" % v
 		"hollowed":   return "hollowed (%d): turns this hero's next non-blank roll into a blank face" % v
 		"revenge":    return "revenge: spurned at the hearth — 50% chance each turn to act twice!"

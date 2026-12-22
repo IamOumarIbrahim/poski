@@ -205,19 +205,26 @@ static func run() -> String:
 	st_r = store.load_run(rid_r)
 	st_r["status"] = "tavern"
 	st_r["gold"] = 200
-	st_r["squad"][0]["hp"] = 5
+	var h0_max: int = int(st_r["squad"][0]["hp_max"])
+	var h1_max: int = int(st_r["squad"][1]["hp_max"])
+	st_r["squad"][0]["hp"] = int(roundf(float(h0_max) * 0.40))
+	st_r["squad"][1]["hp"] = h1_max
 	st_r["pending_modal"] = {"kind": "tavern", "recruits": [base_rec], "used_heal": false, "used_promote": false, "used_recruit": false, "heal_cost": 20, "promote_cost": 40}
 	store.save_run(st_r)
 	var r_heal := eng.tavern_action(rid_r, "heal", 0, 0)
 	if not bool(r_heal["ok"]):
 		store.delete_run(rid_r)
 		return "Regression: Tavern rest failed: %s" % str(r_heal)
+	var expected_45: int = maxi(1, int(roundf(float(h0_max) * 0.45)))
+	if int(r_heal["state"]["squad"][0]["hp"]) != expected_45 or int(r_heal["state"]["squad"][1]["hp"]) != h1_max:
+		store.delete_run(rid_r)
+		return "Regression: Tavern rest should cap at 45%% HP (%d) and keep full-HP ally at %d, got %d and %d" % [expected_45, h1_max, int(r_heal["state"]["squad"][0]["hp"]), int(r_heal["state"]["squad"][1]["hp"])]
 	var r_prom_after_heal := eng.tavern_action(rid_r, "promote", 0, 0)
 	if bool(r_prom_after_heal["ok"]):
 		store.delete_run(rid_r)
 		return "Regression: Tavern allowed BOTH rest and promote in the same visit!"
 
-	# 7. Relic Merchant multi-buy, insufficient-gold rejection, and leaving via claim_bonus_gold_or_skip
+	# 7. Relic Merchant: 3 mutually exclusive options, no restock, insufficient-gold rejection, and leaving via claim_bonus_gold_or_skip
 	st_r = store.load_run(rid_r)
 	st_r["status"] = "vault"
 	st_r["relics"] = []
@@ -230,24 +237,32 @@ static func run() -> String:
 	o2["bought"] = false
 	o2["is_boon"] = false
 	var o3: Dictionary = (RogueliteCatalog.RELICS["relic_ancient_map"] as Dictionary).duplicate(true)
-	o3["price"] = 80
+	o3["price"] = 120
 	o3["bought"] = false
 	o3["is_boon"] = false
 	st_r["gold"] = 100
-	st_r["pending_modal"] = {"kind": "vault", "offers": [o1, o2, o3], "reroll_cost": 25}
+	st_r["pending_modal"] = {"kind": "vault", "offers": [o1, o2, o3]}
 	store.save_run(st_r)
-	var buy1 := eng.claim_relic(rid_r, "relic_ember_lantern")
-	if not bool(buy1["ok"]) or int(buy1["state"]["gold"]) != 60 or str(buy1["state"]["status"]) != "vault":
-		store.delete_run(rid_r)
-		return "Regression: Relic Merchant first buy failed or left vault prematurely"
-	var buy2 := eng.claim_relic(rid_r, "relic_tori_tome")
-	if not bool(buy2["ok"]) or int(buy2["state"]["gold"]) != 10 or str(buy2["state"]["status"]) != "vault":
-		store.delete_run(rid_r)
-		return "Regression: Relic Merchant multi-buy second purchase failed"
 	var buy_poor := eng.claim_relic(rid_r, "relic_ancient_map")
-	if bool(buy_poor["ok"]) or int(store.load_run(rid_r)["gold"]) != 10:
+	if bool(buy_poor["ok"]) or int(store.load_run(rid_r)["gold"]) != 100 or str(store.load_run(rid_r)["status"]) != "vault":
 		store.delete_run(rid_r)
 		return "Regression: Relic Merchant allowed purchase with insufficient gold!"
+	var restock_v := eng.reroll_draft_offers(rid_r)
+	if bool(restock_v["ok"]):
+		store.delete_run(rid_r)
+		return "Regression: Relic Merchant should not allow restock/reroll!"
+	var buy1 := eng.claim_relic(rid_r, "relic_ember_lantern")
+	if not bool(buy1["ok"]) or int(buy1["state"]["gold"]) != 60 or str(buy1["state"]["status"]) != "map":
+		store.delete_run(rid_r)
+		return "Regression: Relic Merchant purchase should deduct gold and return to map immediately!"
+	var buy2 := eng.claim_relic(rid_r, "relic_tori_tome")
+	if bool(buy2["ok"]):
+		store.delete_run(rid_r)
+		return "Regression: Relic Merchant options must be mutually exclusive!"
+	st_r = store.load_run(rid_r)
+	st_r["status"] = "vault"
+	st_r["pending_modal"] = {"kind": "vault", "offers": [o1, o2, o3]}
+	store.save_run(st_r)
 	var leave_v := eng.claim_bonus_gold_or_skip(rid_r)
 	if not bool(leave_v["ok"]) or str(leave_v["state"]["status"]) != "map":
 		store.delete_run(rid_r)
@@ -386,6 +401,25 @@ static func run() -> String:
 	if not bool(retire4["ok"]) or str(retire4["state"]["status"]) != "victory":
 		store.delete_run(rid_r)
 		return "Regression: Retiring victorious from Act 4 did not set status == 'victory'!"
+
+	# 12. Post-boss advance_after_boss recovers fallen/wounded heroes to 50% max HP (not full) and keeps 80% HP heroes at 80%
+	st_r = store.load_run(rid_r)
+	st_r["status"] = "act_victory"
+	st_r["act"] = 1
+	var b0_max: int = int(st_r["squad"][0]["hp_max"])
+	var b1_max: int = int(st_r["squad"][1]["hp_max"])
+	var b1_80: int = int(roundf(float(b1_max) * 0.80))
+	st_r["squad"][0]["hp"] = maxi(1, int(roundf(float(b0_max) * 0.25)))
+	st_r["squad"][1]["hp"] = b1_80
+	store.save_run(st_r)
+	var adv_cap := eng.advance_after_boss(rid_r, true)
+	if not bool(adv_cap["ok"]):
+		store.delete_run(rid_r)
+		return "Regression: advance_after_boss failed: %s" % str(adv_cap)
+	var expected_50: int = maxi(1, int(roundf(float(b0_max) * 0.50)))
+	if int(adv_cap["state"]["squad"][0]["hp"]) != expected_50 or int(adv_cap["state"]["squad"][1]["hp"]) != b1_80:
+		store.delete_run(rid_r)
+		return "Regression: Post-boss recovery expected 50%% (%d) and 80%% (%d), got %d and %d" % [expected_50, b1_80, int(adv_cap["state"]["squad"][0]["hp"]), int(adv_cap["state"]["squad"][1]["hp"])]
 
 	store.delete_run(rid_r)
 	return ""

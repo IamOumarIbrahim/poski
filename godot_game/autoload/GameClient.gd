@@ -8,7 +8,7 @@ signal combat_events(events: Array)
 signal saves_loaded(runs: Array)
 signal meta_updated(profile: Dictionary)
 signal request_failed(message: String)
-signal toast_feedback(message: String)
+signal toast_feedback(message: String, tone: String)
 
 var engine: RogueliteEngine
 var current_state: Dictionary = {}
@@ -138,7 +138,7 @@ func _handle(res: Dictionary) -> void:
 	if res.has("sfx") and not str(res["sfx"]).is_empty():
 		AudioManager.play_sfx(str(res["sfx"]), 0.04)
 	if res.has("msg"):
-		toast_feedback.emit(str(res["msg"]).to_lower())
+		toast_feedback.emit(str(res["msg"]).to_lower(), str(res.get("tone", "positive")))
 	current_state = res["state"]
 	profile = engine.store.load_profile()
 	meta_updated.emit(profile)
