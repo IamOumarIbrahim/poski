@@ -1886,7 +1886,7 @@ static func _status_tip(k: String, v: int) -> String:
 		"poison":     return "poison (%d): deals %d damage at end of turn, then decreases by 1" % [v, v]
 		"shock":      return "shock (%d): reduces attack damage by 1 per stack (2 with nyxara); decays by 1 per turn" % v
 		"blessed":    return "blessed (%d): adds +%d to every rolled die (x2 with master tori)" % [v, v]
-		"empower":    return "empower (+%d): adds +%d power to this hero's next die cast" % [v, v]
+		"empower":    return "empower (+%d): adds +%d power to this hero's next die cast (unused Empower expires at end of turn, unless gained after their die was used)" % [v, v]
 		"ember_ward": return "ember ward (%d): blocks the next negative status (poison, shock, or hollowed)" % v
 		"hollowed":   return "hollowed (%d): turns this hero's next non-blank roll into a blank face" % v
 		"revenge":    return "revenge: spurned at the hearth — 50% chance each turn to act twice!"

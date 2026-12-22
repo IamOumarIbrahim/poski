@@ -849,6 +849,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	if kind != "copy_die" and kind != "reroll":
 		combat["counters"]["next_die_bonus"] = 0
 		h["statuses"]["empower"] = 0
+		h["empower_carry"] = false
 	if kind != "copy_die":
 		combat["counters"]["casts_turn"] = int(combat["counters"]["casts_turn"]) + 1
 	h["used"] = true
@@ -887,6 +888,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			_emit_fx(combat, {"type": "buff", "side": "hero", "idx": hero_idx, "style": "heal", "val": vheal})
 			if _has_duo(combat, "duo_two_empresses"):
 				h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
+				if bool(h.get("used", false)):
+					h["empower_carry"] = true
 				_emit_fx(combat, {"type": "callout", "text": "two empresses: +1 power!", "color": "gold"})
 		if kw == "pain":
 			h["hp"] = maxi(1, int(h["hp"]) - 2)
@@ -1005,6 +1008,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 				_emit_fx(combat, {"type": "callout", "text": "under-root: +2 heal!", "color": "emerald"})
 		if landed and _has_duo(combat, "duo_two_empresses"):
 			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
+			if bool(h.get("used", false)):
+				h["empower_carry"] = true
 			_emit_fx(combat, {"type": "callout", "text": "two empresses: +1 power!", "color": "gold"})
 		_set_hero_expr(combat, h, "smile", "attack", "", "")
 		_shift_eclipse(combat, -1)
@@ -1044,6 +1049,8 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	elif kind == "empower":
 		var ally: Dictionary = heroes[target_idx]
 		ally["statuses"]["empower"] = int(ally["statuses"].get("empower", 0)) + val
+		if bool(ally.get("used", false)):
+			ally["empower_carry"] = true
 		ally["expression"] = "smile"
 		_emit_fx(combat, {"type": "buff", "side": "hero", "idx": target_idx, "style": "empower", "val": val})
 		_trigger_vorgath_eleven_eyes(combat)
@@ -1213,6 +1220,8 @@ static func _damage_enemy(combat: Dictionary, en: Dictionary, raw_dmg: int, pier
 				if bool(hh["alive"]):
 					hh["shield"] = int(hh["shield"]) + 2
 					hh["statuses"]["empower"] = int(hh["statuses"].get("empower", 0)) + 1
+					if bool(hh.get("used", false)):
+						hh["empower_carry"] = true
 			_emit_fx(combat, {"type": "callout", "text": "house on the bend: +2 sh & +1 pwr!", "color": "gold"})
 	elif dmg > 0:
 		_emit_ev(combat, e_pid, "discomfort", "", "", false, "hurt")
@@ -1549,6 +1558,10 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 			h["blessed_carry"] = false
 		else:
 			h["statuses"]["blessed"] = 0
+		if bool(h.get("empower_carry", false)):
+			h["empower_carry"] = false
+		else:
+			h["statuses"]["empower"] = 0
 		if _has_relic(combat, "relic_clock_pendulum") and int(combat["turn"]) >= 3:
 			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 
