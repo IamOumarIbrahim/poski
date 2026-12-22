@@ -1046,10 +1046,6 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		ally["statuses"]["hollowed"] = 0
 		ally["statuses"]["cursed"] = 0
 		ally["statuses"]["ember_ward"] = int(ally["statuses"].get("ember_ward", 0)) + 1
-		if str(h["id"]) == "eclipse_light":
-			ally["statuses"]["blessed"] = int(ally["statuses"].get("blessed", 0)) + 1
-			if bool(ally.get("used", false)):
-				ally["blessed_carry"] = true
 		var c_heal: int = val + (3 if _has_relic(combat, "relic_blessed_bell") else 0)
 		_heal_hero(combat, ally, c_heal, h)
 		_emit_fx(combat, {"type": "buff", "side": "hero", "idx": target_idx, "style": "cleanse", "val": c_heal})
