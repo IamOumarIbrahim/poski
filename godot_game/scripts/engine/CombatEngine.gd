@@ -1579,10 +1579,10 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	return {"ok": true, "combat": combat}
 
 
-static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: String) -> void:
+static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: String, debuff_stacks: int = 1) -> int:
 	var heroes: Array = combat["heroes"]
 	if hero_idx < 0 or hero_idx >= heroes.size():
-		return
+		return 0
 	var h: Dictionary = heroes[hero_idx]
 	if not bool(h["alive"]):
 		# Retarget first living hero so intents don't whiff into corpses
@@ -1591,7 +1591,7 @@ static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: S
 				h = alt
 				break
 	if not bool(h["alive"]):
-		return
+		return 0
 	var dmg: int = raw_dmg
 	var blocked: int = 0
 	if int(h["shield"]) > 0:
@@ -1614,7 +1614,8 @@ static func _hit_hero(combat: Dictionary, hero_idx: int, raw_dmg: int, debuff: S
 				if str(ally["id"]) == "feathered_armor" and bool(ally["alive"]):
 					ally["shield"] = int(ally["shield"]) + 1
 	if not debuff.is_empty() and bool(h["alive"]):
-		_apply_hero_debuff(combat, heroes.find(h), debuff, 1)
+		_apply_hero_debuff(combat, heroes.find(h), debuff, debuff_stacks)
+	return dmg
 
 
 static func _apply_hero_debuff(combat: Dictionary, hero_idx: int, status_key: String, amount: int) -> void:
@@ -1702,7 +1703,7 @@ static func _execute_enemy_intent(combat: Dictionary, ei: int, asc: int) -> void
 		var ti: int = int(it.get("target_hero_idx", 0))
 		_emit_ev(combat, e_pid, "aggression", "", "shock", false)
 		_emit_fx(combat, {"type": "hit", "side": "hero", "idx": ti, "style": "shock", "dmg": val})
-		_hit_hero(combat, ti, val, "shock")
+		_hit_hero(combat, ti, val, "shock", 2 if asc >= 17 else 1)
 	elif kind == "hollow":
 		var ti: int = int(it.get("target_hero_idx", 0))
 		_emit_ev(combat, e_pid, "aggression", "", "hollowed", false)
