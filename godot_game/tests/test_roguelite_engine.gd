@@ -416,10 +416,11 @@ static func run() -> String:
 	if not bool(adv_cap["ok"]):
 		store.delete_run(rid_r)
 		return "Regression: advance_after_boss failed: %s" % str(adv_cap)
-	var expected_50: int = maxi(1, int(roundf(float(b0_max) * 0.50)))
-	if int(adv_cap["state"]["squad"][0]["hp"]) != expected_50 or int(adv_cap["state"]["squad"][1]["hp"]) != b1_80:
+	var pct: float = 0.40 if int(st_r.get("ascension", 0)) >= 5 else 0.50
+	var expected_floor: int = maxi(1, int(roundf(float(b0_max) * pct)))
+	if int(adv_cap["state"]["squad"][0]["hp"]) != expected_floor or int(adv_cap["state"]["squad"][1]["hp"]) != b1_80:
 		store.delete_run(rid_r)
-		return "Regression: Post-boss recovery expected 50%% (%d) and 80%% (%d), got %d and %d" % [expected_50, b1_80, int(adv_cap["state"]["squad"][0]["hp"]), int(adv_cap["state"]["squad"][1]["hp"])]
+		return "Regression: Post-boss recovery expected %d%% (%d) and 80%% (%d), got %d and %d" % [int(pct * 100.0), expected_floor, b1_80, int(adv_cap["state"]["squad"][0]["hp"]), int(adv_cap["state"]["squad"][1]["hp"])]
 
 	store.delete_run(rid_r)
 	return ""

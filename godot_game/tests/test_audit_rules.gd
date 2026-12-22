@@ -303,6 +303,7 @@ func _test_f7_heresy_scalpel_ward_vs_kill() -> String:
 	c["enemies"][0]["statuses"]["ember_ward"] = 0
 	c["heroes"][1]["rolled_face"] = RogueliteCatalog.face("shock", 3, "sh3", "enemy")
 	c["heroes"][1]["used"] = false
+	c["eclipse"] = 0
 	var pv2 := CombatEngine.preview_attack_on_enemy(c, 1, 0)
 	CombatEngine.allocate_die(c, 1, "enemy", 0)
 	if int(pv2.get("raw_dmg", -1)) != 3 or not bool(pv2.get("lethal", false)):
@@ -1075,6 +1076,7 @@ func _test_q29_baski_own_first_attack() -> String:
 	if int(pv.get("raw_dmg", -1)) != 6 or int(c["enemies"][0]["shield"]) != 2:
 		return "Baski own first Strike expected 6 dmg (shield 8->2), got pv=%d sh=%d" % [int(pv.get("raw_dmg", -1)), int(c["enemies"][0]["shield"])]
 	c["heroes"][1]["used"] = false
+	c["eclipse"] = 0
 	var pv2 := CombatEngine.preview_attack_on_enemy(c, 1, 0)
 	if int(pv2.get("raw_dmg", -1)) != 4:
 		return "Baski 2nd Strike must get +0, got %d" % int(pv2.get("raw_dmg", -1))
@@ -1207,6 +1209,7 @@ func _test_c1_empower_expiry_and_enemy_turn_sources() -> String:
 	c["heroes"][1]["used"] = false
 	CombatEngine.allocate_die(c, 1, "enemy", 0)
 	# Spawn 2nd enemy so combat continues, and have it hit Brynn (Hero 2) for 4 HP -> Brynn gains +1 Empower on enemy turn
+	c["status"] = "active"
 	c["enemies"][0]["alive"] = true
 	c["enemies"][0]["hp"] = 30
 	c["enemies"][0]["intent"] = {"kind": "attack", "value": 4, "label": "strike 4", "target_hero_idx": 2}
@@ -1253,8 +1256,8 @@ func _test_c2_all_poison_sources_python_and_shard() -> String:
 		return "Blight Vial + Shard expected +5 Poison, got +%d" % (int(c["enemies"][0]["statuses"]["poison"]) - p_before)
 	if int(c["enemies"][0]["hp"]) != hp_before - 1:
 		return "Blight Vial + Python expected 1 dmg, got %d" % (hp_before - int(c["enemies"][0]["hp"]))
-	# Ward blocks Rouge Curse Flip Poison -> 0 Poison, 0 Python dmg
-	c["enemies"][0]["statuses"]["ember_ward"] = 1
+	# Ward blocks Rouge Curse Flip Poison -> 0 Poison, 0 Python dmg (1st Ward blocks Curse Flip's Shock, 2nd blocks Poison)
+	c["enemies"][0]["statuses"]["ember_ward"] = 2
 	c["enemies"][0]["hp"] = 20
 	c["enemies"][0]["shield"] = 0
 	c["heroes"][1]["rolled_face"] = RogueliteCatalog.face("curse_flip", 3, "cf3", "enemy")
@@ -1315,6 +1318,7 @@ func _test_c4_cassian_every_2nd_cast() -> String:
 	if int(pv2.get("raw_dmg", -1)) != 6 or int(c["enemies"][0]["hp"]) != 90:
 		return "2nd cast (curse_flip) expected 6 dmg (hp=90), got pv=%d hp=%d" % [int(pv2.get("raw_dmg", -1)), int(c["enemies"][0]["hp"])]
 	# Cast 3 (casts_turn 2->3): +0
+	c["eclipse"] = 0
 	c["heroes"][1]["rolled_face"] = RogueliteCatalog.face("strike", 4, "s4", "enemy")
 	c["heroes"][1]["used"] = false
 	var pv3 := CombatEngine.preview_attack_on_enemy(c, 1, 0)
@@ -1322,6 +1326,7 @@ func _test_c4_cassian_every_2nd_cast() -> String:
 	if int(pv3.get("raw_dmg", -1)) != 4 or int(c["enemies"][0]["hp"]) != 86:
 		return "3rd cast expected 4 dmg (+0) in preview & combat, got pv=%d hp=%d" % [int(pv3.get("raw_dmg", -1)), int(c["enemies"][0]["hp"])]
 	# Cast 4 (casts_turn 3->4): +3
+	c["eclipse"] = 0
 	c["heroes"][1]["used"] = false
 	var pv4 := CombatEngine.preview_attack_on_enemy(c, 1, 0)
 	CombatEngine.allocate_die(c, 1, "enemy", 0)

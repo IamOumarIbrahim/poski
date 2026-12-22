@@ -138,15 +138,15 @@ static func run() -> String:
 	if not bool(ss_res0["ok"]) or int(css["enemies"][0]["hp"]) != ss_en_hp0 or int(css["heroes"][0]["shield"]) != ss_h_sh0:
 		return "steal_shield on 0-shield enemy must deal 0 HP dmg and grant 0 shield!"
 
-	# 6. steal_shield when en.shield > 0: strips stolen = mini(en.shield, val), grants stolen*2 shield, 0 HP dmg
+	# 6. steal_shield when en.shield > 0: strips stolen = mini(en.shield, val), grants stolen (1x) shield, 0 HP dmg
 	css["enemies"][0]["shield"] = 3
 	var ss_en_hp1: int = int(css["enemies"][0]["hp"])
 	var ss_h_sh1: int = int(css["heroes"][0]["shield"])
 	css["heroes"][0]["used"] = false
 	css["heroes"][0]["rolled_face"] = RogueliteCatalog.face("steal_shield", 5, "steal 5", "enemy")
 	var ss_res1 := CombatEngine.allocate_die(css, 0, "enemy", 0)
-	if not bool(ss_res1["ok"]) or int(css["enemies"][0]["shield"]) != 0 or int(css["heroes"][0]["shield"]) != ss_h_sh1 + 6 or int(css["enemies"][0]["hp"]) != ss_en_hp1:
-		return "steal_shield on shielded enemy must strip 3, grant 6 (2x) shield, and deal 0 HP dmg! (en_sh=%d h_sh=%d->%d hp=%d->%d)" % [int(css["enemies"][0]["shield"]), ss_h_sh1, int(css["heroes"][0]["shield"]), ss_en_hp1, int(css["enemies"][0]["hp"])]
+	if not bool(ss_res1["ok"]) or int(css["enemies"][0]["shield"]) != 0 or int(css["heroes"][0]["shield"]) != ss_h_sh1 + 3 or int(css["enemies"][0]["hp"]) != ss_en_hp1:
+		return "steal_shield on shielded enemy must strip 3, grant 3 (1x) shield, and deal 0 HP dmg! (en_sh=%d h_sh=%d->%d hp=%d->%d)" % [int(css["enemies"][0]["shield"]), ss_h_sh1, int(css["heroes"][0]["shield"]), ss_en_hp1, int(css["enemies"][0]["hp"])]
 
 	# 7. Boss Phase II triggers at <= 50% HP on Act bosses
 	var p2_run := run_st.duplicate(true)
@@ -432,15 +432,20 @@ static func run() -> String:
 	if int(cb_sol["enemies"][0]["phase"]) != 2 or int(cb_sol["enemies"][0]["phase2_dmg_bonus"]) != 3 or int(cb_sol["enemies"][0]["intent"]["value"]) != 11:
 		return "Solenne Phase 2 failed to boost active intent +3 or set phase2_dmg_bonus!"
 
-	# 12c. Jinn Phase 2 heals +4 HP on hollow (betrayal 8) & Oathbreaker triggers on hollowed blanks
+	# 12c. Jinn Phase 2 does NOT heal on hollow, heals +4 HP on landed attack & Oathbreaker triggers on hollowed blanks
 	var cb_jinn := CombatEngine.start_combat(math_run, ["boss_jinn"], "boss", "05_shattered_spire.png", rng)
 	cb_jinn["enemies"][0]["phase"] = 2
 	cb_jinn["enemies"][0]["hp"] = 20
 	cb_jinn["enemies"][0]["hp_max"] = 72
 	cb_jinn["enemies"][0]["intent"] = {"kind": "hollow", "value": 8, "label": "betrayal 8", "target_hero_idx": 0}
 	CombatEngine._execute_enemy_intent(cb_jinn, 0, 0)
+	if int(cb_jinn["enemies"][0]["hp"]) != 20:
+		return "Jinn Phase 2 should NOT heal on hollow intent (expected 20, got %d)" % int(cb_jinn["enemies"][0]["hp"])
+	cb_jinn["heroes"][0]["shield"] = 0
+	cb_jinn["enemies"][0]["intent"] = {"kind": "attack", "value": 6, "label": "oathbreak 6", "target_hero_idx": 0}
+	CombatEngine._execute_enemy_intent(cb_jinn, 0, 0)
 	if int(cb_jinn["enemies"][0]["hp"]) != 24:
-		return "Jinn Phase 2 should heal +4 HP on hollow intent (20 -> 24, got %d)" % int(cb_jinn["enemies"][0]["hp"])
+		return "Jinn Phase 2 should heal +4 HP on landed attack (20 -> 24, got %d)" % int(cb_jinn["enemies"][0]["hp"])
 	cb_jinn["enemies"][0]["intent"] = {"kind": "attack", "value": 10, "label": "oathbreak 10", "target_hero_idx": 0}
 	cb_jinn["heroes"][0]["statuses"]["hollowed"] = 1
 	cb_jinn["heroes"][0]["locked"] = false
