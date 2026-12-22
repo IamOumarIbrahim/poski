@@ -380,7 +380,7 @@ func _check_post_combat(st: Dictionary, rng: RandomNumberGenerator) -> void:
 				"endless_trophy": endless_trophy,
 			}
 	else:
-		st["score"] = _compute_score(st, false)
+		st["score"] = _compute_score(st, bool(st.get("act3_cleared", false)) or int(st.get("act", 1)) >= 4)
 		st["status"] = "reward"
 		var pm_reward := {
 			"kind": "reward",
