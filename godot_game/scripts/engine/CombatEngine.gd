@@ -1081,7 +1081,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		var en: Dictionary = enemies[target_idx]
 		var stolen: int = mini(int(en["shield"]), val)
 		if stolen > 0:
-			var gained: int = stolen * 2
+			var gained: int = stolen
 			en["shield"] = int(en["shield"]) - stolen
 			h["shield"] = int(h["shield"]) + gained
 			_emit_ev(combat, str(h["id"]), "laughter", "", "steal_shield", false)
