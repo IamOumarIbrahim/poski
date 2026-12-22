@@ -1322,9 +1322,11 @@ static func _check_victory(combat: Dictionary) -> void:
 
 static func compute_incoming_preview(combat: Dictionary) -> Array:
 	var out: Array = []
+	var sim_ward: Array[int] = []
 	for i in range((combat["heroes"] as Array).size()):
 		var h: Dictionary = combat["heroes"][i]
 		out.append({"damage": 0, "after_shield": 0, "lethal": false, "poison_tick": int(h["statuses"].get("poison", 0))})
+		sim_ward.append(int(h["statuses"].get("ember_ward", 0)))
 	for en in combat["enemies"]:
 		if not bool(en["alive"]):
 			continue
@@ -1349,6 +1351,29 @@ static func compute_incoming_preview(combat: Dictionary) -> Array:
 			for i in range(out.size()):
 				if bool(combat["heroes"][i]["alive"]):
 					out[i]["damage"] = int(out[i]["damage"]) + val
+		elif kind == "poison":
+			var ti: int = int(it.get("target_hero_idx", 0))
+			if ti < 0 or ti >= out.size() or not bool(combat["heroes"][ti]["alive"]):
+				ti = -1
+				for fi in range(out.size()):
+					if bool(combat["heroes"][fi]["alive"]):
+						ti = fi
+						break
+			if ti >= 0:
+				var th: Dictionary = combat["heroes"][ti]
+				if str(th["id"]) != "pale_inquisitor":
+					if sim_ward[ti] > 0:
+						sim_ward[ti] -= 1
+					else:
+						out[ti]["poison_tick"] = int(out[ti]["poison_tick"]) + val
+		elif kind == "poison_all":
+			for i in range(out.size()):
+				var th: Dictionary = combat["heroes"][i]
+				if bool(th["alive"]) and str(th["id"]) != "pale_inquisitor":
+					if sim_ward[i] > 0:
+						sim_ward[i] -= 1
+					else:
+						out[i]["poison_tick"] = int(out[i]["poison_tick"]) + val
 	for i in range(out.size()):
 		var h: Dictionary = combat["heroes"][i]
 		if not bool(h["alive"]):
