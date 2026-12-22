@@ -98,7 +98,7 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 			"hp": final_hp,
 			"hp_max": final_hp,
 			"shield": 4 if (tier_s == "elite" and asc >= 4) else 0,
-			"statuses": {"poison": 2 if relics.has("relic_fog_censer") else 0, "shock": 0, "blessed": 0, "ember_ward": ew_start},
+			"statuses": {"poison": 0, "shock": 0, "blessed": 0, "ember_ward": ew_start},
 			"intents": (tmpl["intents"] as Array).duplicate(true),
 			"intent": {},
 			"expression": "aggression" if tier_s == "boss" else "calm",
@@ -168,6 +168,9 @@ static func start_combat(run_state: Dictionary, enemy_ids: Array, node_type: Str
 		"rng_state": rng.state,
 	}
 
+	if relics.has("relic_fog_censer"):
+		for en in combat["enemies"]:
+			_apply_enemy_debuff(combat, en, "poison", 2)
 	_roll_enemy_intents(combat, rng)
 	_roll_hero_dice(combat, rng, false)
 	if not revenge_callout.is_empty():
@@ -229,7 +232,7 @@ static func _build_revenge_enemy(hero_id: String, act: int, asc: int, endless_mu
 		"hp": hp,
 		"hp_max": hp,
 		"shield": 4 if asc >= 4 else 0,
-		"statuses": {"poison": 2 if has_fog else 0, "shock": 0, "blessed": 0, "ember_ward": 0, "revenge": 1},
+		"statuses": {"poison": 0, "shock": 0, "blessed": 0, "ember_ward": 0, "revenge": 1},
 		"intents": intents,
 		"intent": {},
 		"expression": "aggression",
@@ -561,7 +564,7 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 			"stolen": 0,
 		}
 	elif kind == "poison":
-		if str(h["id"]) == "emerald_sorceress" and int(en["statuses"].get("ember_ward", 0)) == 0:
+		if _has_hero(combat, "emerald_sorceress") and int(en["statuses"].get("ember_ward", 0)) == 0:
 			raw_dmg = 1
 			pierce = true
 
@@ -996,11 +999,9 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			var en: Dictionary = enemies[ei]
 			if bool(en["alive"]):
 				_emit_fx(combat, {"type": "hit", "side": "enemy", "idx": ei, "style": "poison", "dmg": val})
-				if _apply_enemy_debuff(combat, en, "poison", val):
+				if _apply_enemy_debuff(combat, en, "poison", val, true):
 					landed = true
 					en["expression"] = "disgust"
-					if str(h["id"]) == "emerald_sorceress":
-						_damage_enemy(combat, en, 1, true, hero_idx)
 		if landed and _has_duo(combat, "duo_under_root"):
 			var low_a: Dictionary = _lowest_hp_hero(combat)
 			if not low_a.is_empty():
@@ -1146,7 +1147,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 	return {"ok": true, "combat": combat}
 
 
-static func _apply_enemy_debuff(combat: Dictionary, en: Dictionary, status_key: String, amount: int) -> bool:
+static func _apply_enemy_debuff(combat: Dictionary, en: Dictionary, status_key: String, amount: int, from_poison_face: bool = false) -> bool:
 	if not bool(en["alive"]) or amount <= 0:
 		return false
 	if int(en["statuses"].get("ember_ward", 0)) > 0:
@@ -1155,6 +1156,11 @@ static func _apply_enemy_debuff(combat: Dictionary, en: Dictionary, status_key: 
 		_emit_ev(combat, str(en.get("portrait_id", "")), "calm", "warded!", "ward_block", false)
 		return false
 	en["statuses"][status_key] = int(en["statuses"].get(status_key, 0)) + amount
+	if status_key == "poison":
+		if not from_poison_face and _has_relic(combat, "relic_emerald_shard"):
+			en["statuses"]["poison"] = int(en["statuses"]["poison"]) + 1
+		if _has_hero(combat, "emerald_sorceress"):
+			_damage_enemy(combat, en, 1, true)
 	return true
 
 
