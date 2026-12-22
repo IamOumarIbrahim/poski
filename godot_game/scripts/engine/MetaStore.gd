@@ -110,11 +110,26 @@ func save_run(run_state: Dictionary) -> bool:
 	if rid.is_empty():
 		return false
 	run_state["updated_at"] = Time.get_unix_time_from_system()
-	return _write_json_atomic(_run_path(rid), run_state)
+	var payload: Dictionary = run_state.duplicate(false)
+	if payload.has("rng_state"):
+		payload["rng_state"] = str(int(payload["rng_state"]))
+	if payload.has("combat") and payload["combat"] is Dictionary:
+		var c_copy: Dictionary = (payload["combat"] as Dictionary).duplicate(false)
+		if c_copy.has("rng_state"):
+			c_copy["rng_state"] = str(int(c_copy["rng_state"]))
+		payload["combat"] = c_copy
+	return _write_json_atomic(_run_path(rid), payload)
 
 
 func load_run(run_id: String) -> Dictionary:
-	return _read_json(_run_path(run_id))
+	var st: Dictionary = _read_json(_run_path(run_id))
+	if st.has("rng_state"):
+		st["rng_state"] = str(st["rng_state"]).to_int() if st["rng_state"] is String else int(st["rng_state"])
+	if st.has("combat") and st["combat"] is Dictionary:
+		var c: Dictionary = st["combat"]
+		if c.has("rng_state"):
+			c["rng_state"] = str(c["rng_state"]).to_int() if c["rng_state"] is String else int(c["rng_state"])
+	return st
 
 
 func delete_run(run_id: String) -> bool:
