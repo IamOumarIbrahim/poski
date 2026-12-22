@@ -1453,10 +1453,14 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 	var ecl: int = int(combat.get("eclipse", 0))
 	var rad_bonus: int = 2 if ecl == 2 else 0
 
-	# Expire prior-turn hero shock before enemies act so newly applied shock lasts into the upcoming player turn
+	# Expire prior-turn hero shock & unused empower before enemies act so newly applied enemy-turn statuses/empower last into the upcoming player turn
 	for h in combat["heroes"]:
 		if bool(h["alive"]):
 			h["statuses"]["shock"] = maxi(0, int(h["statuses"].get("shock", 0)) - 1)
+			if bool(h.get("empower_carry", false)):
+				h["empower_carry"] = false
+			else:
+				h["statuses"]["empower"] = 0
 
 	# 1. Poison ticks on enemies
 	for en in combat["enemies"]:
@@ -1565,10 +1569,6 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 			h["blessed_carry"] = false
 		else:
 			h["statuses"]["blessed"] = 0
-		if bool(h.get("empower_carry", false)):
-			h["empower_carry"] = false
-		else:
-			h["statuses"]["empower"] = 0
 		if _has_relic(combat, "relic_clock_pendulum") and int(combat["turn"]) >= 3:
 			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 
