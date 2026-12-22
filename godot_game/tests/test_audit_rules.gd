@@ -398,6 +398,8 @@ func _test_f13_curse_flip_attacks_only_and_ward() -> String:
 	if int(c["enemies"][0]["intent"]["value"]) != 6:
 		return "Curse Flip intent cut must hit attacks only (shield 6 stayed %d)" % int(c["enemies"][0]["intent"]["value"])
 	# Attack intent should be cut by 2 (7 -> 5, minus 1 Shock = 4 in preview & combat)
+	c["eclipse"] = 0
+	c["enemies"][0]["statuses"]["shock"] = 0
 	c["enemies"][0]["intent"] = {"kind": "attack", "value": 7, "label": "strike 7", "target_hero_idx": 0}
 	c["heroes"][0]["hp"] = 20
 	c["heroes"][0]["shield"] = 0

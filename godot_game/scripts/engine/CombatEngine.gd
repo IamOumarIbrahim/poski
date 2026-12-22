@@ -1103,7 +1103,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		_damage_enemy(combat, en, val, false, hero_idx)
 		if bool(en["alive"]):
 			_apply_enemy_debuff(combat, en, "shock", 1)
-			if not (en["intent"] as Dictionary).is_empty() and str(en["intent"].get("kind", "")) in ["attack", "attack_all", "hollow", "shock", "shield", "heal_self", "poison", "poison_all"]:
+			if not (en["intent"] as Dictionary).is_empty() and str(en["intent"].get("kind", "")) in ["attack", "attack_all"]:
 				en["intent"]["value"] = maxi(0, int(en["intent"]["value"]) - 2)
 			if str(h["id"]) == "rouge":
 				_apply_enemy_debuff(combat, en, "poison", 2)
