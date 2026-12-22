@@ -992,7 +992,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 			if not low_a.is_empty():
 				_heal_hero(combat, low_a, 2, h)
 				_emit_fx(combat, {"type": "callout", "text": "under-root: +2 heal!", "color": "emerald"})
-		if _has_duo(combat, "duo_two_empresses"):
+		if landed and _has_duo(combat, "duo_two_empresses"):
 			h["statuses"]["empower"] = int(h["statuses"].get("empower", 0)) + 1
 			_emit_fx(combat, {"type": "callout", "text": "two empresses: +1 power!", "color": "gold"})
 		_set_hero_expr(combat, h, "smile", "attack", "", "")
