@@ -434,7 +434,7 @@ func _build_tavern() -> void:
 
 	# Mid: Mutually exclusive Heal 45% OR Promote Selected Hero + Continue — exact 3x482 + 2x21 = 1488px flush grid!
 	var heal_cost: int = int(pm.get("heal_cost", 20))
-	var prom_cost: int = int(pm.get("promote_cost", 40))
+	var prom_cost: int = int(pm.get("promote_cost", 55))
 	var hearth_done: bool = bool(pm.get("used_heal", false)) or bool(pm.get("used_promote", false))
 	var any_below_45 := false
 	for sh in squad:

@@ -649,6 +649,14 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 	if action == "heal":
 		if bool(pm.get("used_heal", false)) or bool(pm.get("used_promote", false)):
 			return {"ok": false, "error": "Already used hearth action (rest or promote) here"}
+		var any_below_45 := false
+		for h in squad:
+			var cap_hp: int = maxi(1, int(roundf(float(h["hp_max"]) * 0.45)))
+			if int(h["hp"]) < cap_hp:
+				any_below_45 = true
+				break
+		if not any_below_45:
+			return {"ok": false, "error": "All heroes are already at or above 45% HP"}
 		var cost: int = int(pm.get("heal_cost", 20))
 		if int(st["gold"]) < cost:
 			return {"ok": false, "error": "Need %dg to rest" % cost}
@@ -675,7 +683,7 @@ func tavern_action(run_id: String, action: String, hero_idx: int = 0, recruit_id
 		st["gold"] = int(st["gold"]) - cost
 		h["tier"] = int(h["tier"]) + 1
 		h["hp_max"] = int(h["hp_max"]) + 4
-		h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + 6)
+		h["hp"] = mini(int(h["hp_max"]), int(h["hp"]) + 4)
 		pm["used_promote"] = true
 		store.save_run(st)
 		return {"ok": true, "state": st, "msg": "%s promoted to Tier %d (+1 to all dice)!" % [str(h["name"]), int(h["tier"])]}
