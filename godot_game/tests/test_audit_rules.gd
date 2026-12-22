@@ -283,7 +283,12 @@ func _test_f6_two_empresses_poison_ward_blocked() -> String:
 func _test_f7_heresy_scalpel_ward_vs_kill() -> String:
 	var rng := _make_rng(707)
 	var run := _make_run(["alchemist_boss", "pale_inquisitor", "lumi"])
-	var c := CombatEngine.start_combat(run, ["boss_isolde"], "boss", "01_cathedral_plaza.png", rng)
+	var c := CombatEngine.start_combat(run, ["en_synod_acolyte"], "skirmish", "01_cathedral_plaza.png", rng)
+	c["enemies"][0]["hp"] = 20
+	c["enemies"][0]["shield"] = 0
+	c["enemies"][0]["statuses"]["ember_ward"] = 2
+	c["heroes"][0]["shield"] = 0
+	c["heroes"][1]["shield"] = 0
 	c["heroes"][0]["rolled_face"] = RogueliteCatalog.face("shock", 3, "sh3", "enemy")
 	c["heroes"][0]["used"] = false
 	var pv1 := CombatEngine.preview_attack_on_enemy(c, 0, 0)

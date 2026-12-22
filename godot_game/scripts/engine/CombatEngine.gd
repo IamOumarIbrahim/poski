@@ -1006,6 +1006,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		else:
 			target_idxs.append(target_idx)
 		var landed := false
+		var any_kill := false
 		_emit_ev(combat, str(h["id"]), "aggression", "", "shock", false)
 		for ei in target_idxs:
 			var en: Dictionary = enemies[ei]
@@ -1016,7 +1017,9 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 					if _apply_enemy_debuff(combat, en, "shock", 1):
 						landed = true
 						en["expression"] = "discomfort"
-		if _has_duo(combat, "duo_heresy_scalpel"):
+				else:
+					any_kill = true
+		if (landed or any_kill) and _has_duo(combat, "duo_heresy_scalpel"):
 			h["shield"] = int(h["shield"]) + 2
 			_emit_fx(combat, {"type": "buff", "side": "hero", "idx": hero_idx, "style": "shield", "val": 2})
 			_emit_fx(combat, {"type": "callout", "text": "heresy & scalpel: +2 shield!", "color": "cyan"})
