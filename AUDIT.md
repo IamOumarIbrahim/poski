@@ -151,3 +151,14 @@ All confirmed-rule fixes and text fixes have been committed on `audit/rules-and-
 | 6 | Blood Moon enemy intent (`CombatEngine.gd`) | Apply `+1` to all offensive intents (not attacks only) | `test_d_blood_moon_attacks_only`: `Blood Moon must NOT boost hollow intent (expected 5, got 6)` |
 | 7 | Jinn Phase 2 heal (`CombatEngine.gd`) | Remove `dealt > 0` guard on `attack` | `test_d_jinn_phase2_heals_only_on_landed`: `Jinn P2 blocked attack expected pv=0 and Jinn HP=30, got pv=0 hp=34` |
 | 8 | 64-bit `rng_state` JSON save (`MetaStore.gd`) | Store `int(...)` instead of `str(int(...))` | `test_p1_rng_state_64bit_roundtrip`: `64-bit rng_state corrupted across JSON save/load: expected 1152921504606859321, got 1152921504606859264` |
+
+---
+
+## Final Verification & Merge to `main`
+
+- Commit `cf6e0e4`: `fix(c1): expire unused Empower before enemy turn so Brynn iron_grit lasts` (discovered when `test_c1` ran to completion).
+- Commit `00f45ce`: `test: fix 4 audit test setups and update outdated RunTests assertions to match confirmed rules` (updated 4 `test_audit_rules.gd` setups plus `steal_shield` `1x`, Jinn Phase 2 `hollow` non-heal, Asc 5 `40%` floor, and Sova `ranged` Execute in `RunTests.gd` suites).
+- **Command:** `/home/oumar/.local/bin/godot --headless --path godot_game --script res://tests/test_audit_rules.gd && /home/oumar/.local/bin/godot --headless --path godot_game --script res://tests/RunTests.gd`
+- **Observed Result:**
+  - `test_audit_rules.gd`: `AUDIT_TEST_TOTALS: PASS=51 FAIL=0` (exit code `0`)
+  - `RunTests.gd`: `ALL POSKI ROGUELITE V-MODEL TESTS PASSED!` (all 12 V-Model suites passed, exit code `0`)
