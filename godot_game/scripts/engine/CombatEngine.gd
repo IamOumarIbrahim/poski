@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Pure deterministic Portrait-Combat Dice-Allocation Engine (Slice & Dice x Darkest Dungeon).
 ## - Supports 3-Hero Party vs 1-3 Living-Portrait Enemies/Bosses
-## - Custom 6-face Ability Dice per hero with Lock + 2 Rerolls + Cantrip auto-triggers
+## - Custom 6-face Ability Dice per hero with Lock + 1 Reroll + Cantrip auto-triggers
 ## - Anti-scum Undo Stack (reverts die allocations freely; clears on Reroll)
 ## - All 16 Face Kinds, 8 Statuses, 24 Relics, 6 Tinctures, 14 Duo Synergies, 20 Ascensions, Boss Phase II & Revenge Enemies
 ## - Live Incoming / Lethal Preview + 12-Expression Snaps & 5-Word Combat Bark Event Stream

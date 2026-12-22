@@ -276,7 +276,7 @@ func _build_ui() -> void:
 	var ctrl_x: float = 1176.0
 	_btn_reroll = _make_action_btn(
 		_tex(RogueliteCatalog.ui_icon_res("icon_reroll", "ui/controls/icons/icon_d20_die.png")),
-		"reroll (2)", Vector2(ctrl_x, 18), Vector2(332, 74), "reroll all unlocked dice"
+		"reroll (1)", Vector2(ctrl_x, 18), Vector2(332, 74), "reroll all unlocked dice"
 	)
 	_reroll_lbl = _btn_reroll.get_meta("_lbl")
 	_btn_reroll.pressed.connect(func() -> void:
