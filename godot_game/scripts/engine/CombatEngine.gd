@@ -522,7 +522,7 @@ static func preview_attack_on_enemy(combat: Dictionary, hero_idx: int, enemy_idx
 		is_exec_2x = (float(en_hp) <= float(en_max) * thresh)
 		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0)
 		raw_dmg = exec_val * 2 if is_exec_2x else maxi(1, int(round(float(exec_val) * 0.75)))
-		pierce = (kw == "ranged" or str(h["id"]) == "sova")
+		pierce = (kw == "ranged")
 	elif kind == "shock":
 		raw_dmg = val
 	elif kind == "steal_shield":
@@ -917,7 +917,7 @@ static func allocate_die(combat: Dictionary, hero_idx: int, target_side: String,
 		var thresh: float = 0.60 if _has_relic(combat, "relic_emerald_ring") else 0.50
 		var exec_val: int = val + (1 if (int(en["statuses"].get("shock", 0)) > 0 and _has_hero(combat, "alchemist_boss")) else 0)
 		var dmg: int = exec_val * 2 if (float(en["hp"]) <= float(en["hp_max"]) * thresh) else maxi(1, int(round(float(exec_val) * 0.75)))
-		var pierce: bool = (kw == "ranged" or str(h["id"]) == "sova")
+		var pierce: bool = (kw == "ranged")
 		_emit_ev(combat, str(h["id"]), "aggression", "", "execute", false)
 		_emit_fx(combat, {"type": "hit", "side": "enemy", "idx": target_idx, "style": "execute", "dmg": dmg})
 		_damage_enemy(combat, en, dmg, pierce, hero_idx, true)
