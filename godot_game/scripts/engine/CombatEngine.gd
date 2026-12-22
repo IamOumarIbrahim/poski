@@ -1401,7 +1401,8 @@ static func end_player_turn(combat: Dictionary, rng: RandomNumberGenerator) -> D
 		var en: Dictionary = combat["enemies"][ei]
 		if not bool(en["alive"]):
 			continue
-		en["shield"] = rad_bonus # Total Radiance grants enemies +2 fortification if player turtles!
+		var it_kind_e: String = str((en.get("intent", {}) as Dictionary).get("kind", ""))
+		en["shield"] = 0 if it_kind_e == "shield" else rad_bonus # Total Radiance grants +2 fortification (shield intents already get +2 in effective_enemy_intent_value)
 		if str(en.get("id", "")) == "boss_camille" and ecl > 0:
 			en["shield"] = int(en["shield"]) + 4
 		_execute_enemy_intent(combat, ei, asc)
